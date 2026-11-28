@@ -43,6 +43,7 @@ import { CapitalVaultManager } from './CapitalVaultManager';
 import { TradeReplayModal } from './TradeReplayModal';
 import { BrokerBridgeModal } from './BrokerBridgeModal';
 import { TaxAndChargesModal } from './TaxAndChargesModal';
+import { MobileOptionsChainCard } from './MobileOptionsChainCard';
 
 export const OptionsDeskView: React.FC = () => {
   const { language, t } = useLanguage();
@@ -772,7 +773,20 @@ export const OptionsDeskView: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto mt-4">
+        {/* Mobile View: 1-Thumb Touch-Friendly Strike Cards */}
+        {chain?.strikes && (
+          <div className="mt-3 md:hidden">
+            <MobileOptionsChainCard
+              strikes={chain.strikes}
+              atmStrike={chain.atm_strike}
+              onBuyOption={handleBuy}
+              loading={actionLoading}
+            />
+          </div>
+        )}
+
+        {/* Desktop View: Wide Greeks Table */}
+        <div className="hidden md:block overflow-x-auto mt-4">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-950/80 text-slate-400 border-b border-slate-800">

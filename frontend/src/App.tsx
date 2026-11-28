@@ -3,7 +3,10 @@ import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { TradingProvider, useTrading } from './context/TradingContext';
 import { Navbar } from './components/layout/Navbar';
-import { MobileTabs } from './components/layout/MobileTabs';
+import { MobileHeader } from './components/layout/MobileHeader';
+import { MobileBottomNav } from './components/layout/MobileBottomNav';
+import { LoginModal } from './components/auth/LoginModal';
+import { AccountModal } from './components/layout/AccountModal';
 import { HeroPortfolioCard } from './components/dashboard/HeroPortfolioCard';
 import { ThreeOptionCards } from './components/dashboard/ThreeOptionCards';
 import { OpenPositionsCard } from './components/dashboard/OpenPositionsCard';
@@ -607,6 +610,42 @@ const MainContent: React.FC = () => {
   );
 };
 
+
+const AppShell: React.FC = () => {
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+
+  return (
+    <div className="min-h-screen bg-[#0A0F1D] text-slate-100 relative overflow-hidden flex flex-col">
+      {/* Animated Liquid Ambient Orbs & Fluid Mesh */}
+      <div className="liquid-mesh-overlay" />
+      <div className="orb-container">
+        <div className="orb-blue" />
+        <div className="orb-violet" />
+        <div className="orb-cyan" />
+      </div>
+
+      {/* Mobile Native Header (< md) */}
+      <MobileHeader
+        onOpenAccount={() => setShowAccountModal(true)}
+        onOpenLogin={() => setShowLoginModal(true)}
+      />
+
+      {/* Desktop Navigation Header (>= md) */}
+      <Navbar onOpenTour={() => window.dispatchEvent(new CustomEvent('open-product-tour'))} />
+
+      <MainContent />
+
+      {/* Mobile Native Bottom Dock (< md) */}
+      <MobileBottomNav />
+
+      {/* Modals */}
+      {showAccountModal && <AccountModal onClose={() => setShowAccountModal(false)} />}
+      <LoginModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
+    </div>
+  );
+};
+
 export const App: React.FC = () => {
   useEffect(() => {
     const handleVisibility = () => {
@@ -624,19 +663,7 @@ export const App: React.FC = () => {
     <AuthProvider>
       <LanguageProvider>
         <TradingProvider>
-          <div className="min-h-screen bg-[#0A0F1D] text-slate-100 relative overflow-hidden flex flex-col">
-            {/* Animated Liquid Ambient Orbs & Fluid Mesh */}
-            <div className="liquid-mesh-overlay" />
-            <div className="orb-container">
-              <div className="orb-blue" />
-              <div className="orb-violet" />
-              <div className="orb-cyan" />
-            </div>
-
-            <Navbar onOpenTour={() => window.dispatchEvent(new CustomEvent('open-product-tour'))} />
-            <MainContent />
-            <MobileTabs />
-          </div>
+          <AppShell />
         </TradingProvider>
       </LanguageProvider>
     </AuthProvider>

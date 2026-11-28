@@ -53,7 +53,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-[#080B12]/95 backdrop-blur-md border-b border-white/[0.08]">
+    <header className="hidden md:block sticky top-0 z-40 bg-[#080B12]/95 backdrop-blur-md border-b border-white/[0.08]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Brand */}
