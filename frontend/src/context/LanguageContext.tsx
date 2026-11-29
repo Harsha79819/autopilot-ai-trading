@@ -14,7 +14,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<AppLanguage>(() => {
     const saved = localStorage.getItem('autopilot_language');
-    return saved === 'en' ? 'en' : 'te';
+    return saved === 'te' ? 'te' : 'en';
   });
 
   const setLanguage = (lang: AppLanguage) => {

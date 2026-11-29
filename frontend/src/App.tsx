@@ -637,7 +637,7 @@ const AppShell: React.FC = () => {
       <MainContent />
 
       {/* Mobile Native Bottom Dock (< md) */}
-      <MobileBottomNav />
+      <MobileBottomNav onOpenProfile={() => setShowLoginModal(true)} />
 
       {/* Modals */}
       {showAccountModal && <AccountModal onClose={() => setShowAccountModal(false)} />}

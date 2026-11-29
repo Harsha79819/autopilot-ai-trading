@@ -76,25 +76,25 @@ class WhatsAppAlertService:
         target_gain_rs = max(0.0, (target - premium) * quantity)
         sl_risk_rs = max(0.0, (premium - stop_loss) * quantity)
 
-        strat_badge = "🛡️ హెడ్జ్డ్ స్ప్రెడ్ (Hedged Spread)" if strategy != "NAKED" else "⚡ ఆప్షన్ కొనుగోలు (1-Lot Buy)"
+        strat_badge = "🛡️ Hedged Spread" if strategy != "NAKED" else "⚡ 1-Lot Naked Buy"
 
         return (
-            f"👋 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, ప్రెసెంట్ అప్‌డేట్:* 📊\n"
+            f"⚡ *AutoPilot AI Telemetry | Real-Time Execution Alert* 🟢\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"⚡ *కొత్త ఆప్షన్స్ ట్రేడ్ తీసుకున్నాం!* 🟢\n"
-            f"📌 *రకం:* {strat_badge}\n\n"
-            f"📊 *ఏం కొన్నాం:* *{underlying}* ({opt_name} @ {strike_fmt})\n"
-            f"🏷️ *కాంట్రాక్ట్:* `{symbol}`\n"
-            f"💵 *కొన్న ప్రీమియం ధర:* ₹{premium:.2f}\n"
-            f"📦 *పరిమాణం (Qty):* {quantity} షేర్లు (1 Lot)\n"
-            f"💼 *వాడిన పెట్టుబడి:* ₹{margin:,.2f}\n\n"
-            f"🎯 *లాభం టార్గెట్ (+40%):* ₹{target:.2f} (+₹{target_gain_rs:,.2f} లాభం రావచ్చు)\n"
-            f"🛑 *స్టాప్ లాస్ రక్షణ (-20%):* ₹{stop_loss:.2f} (రిస్క్ లిమిట్: -₹{sl_risk_rs:,.2f})\n\n"
-            f"💡 *కొనడానికి కారణం:* {reason}\n"
-            f"⏰ *సమయం:* {time_str}\n"
+            f"⚡ *New Autonomous Options Order Executed* 🟢\n"
+            f"📌 *Strategy:* {strat_badge}\n\n"
+            f"📊 *Underlying:* *{underlying}* ({opt_name} @ {strike_fmt})\n"
+            f"🏷️ *Contract:* `{symbol}`\n"
+            f"💵 *Fill Premium:* ₹{premium:.2f}\n"
+            f"📦 *Lot Size:* {quantity} shares (1 Lot)\n"
+            f"💼 *Capital Deployed:* ₹{margin:,.2f}\n\n"
+            f"🎯 *Profit Target (+40%):* ₹{target:.2f} (+₹{target_gain_rs:,.2f} projected gain)\n"
+            f"🛑 *Stop-Loss Protection (-20%):* ₹{stop_loss:.2f} (max risk: -₹{sl_risk_rs:,.2f})\n\n"
+            f"💡 *AI Thesis:* {reason}\n"
+            f"⏰ *Timestamp:* {time_str}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🛡️ _రక్షణ నిబంధన: ఈ రోజు మధ్యాహ్నం 03:10 PM కల్లా ఆటోమేటిక్‌గా క్లోజ్ అవుతుంది. ఓవర్‌నైట్ రిస్క్ ఏమీ ఉండదు._\n"
-            f"🎧 _వాయిస్ అప్‌డేట్ కింద వినండి!_"
+            f"🛡️ _Autonomous Risk Rule: Mandatory EOD square-off at 15:10 IST. Zero overnight exposure._\n"
+            f"🎧 _Audio briefing attached below._"
         )
 
     @classmethod
@@ -108,41 +108,41 @@ class WhatsAppAlertService:
         current_balance: Optional[float] = None,
         entry_price: Optional[float] = None
     ) -> str:
-        """Format an exit / profit booking / stop-loss WhatsApp message in simple Telugu."""
+        """Format an exit / profit booking / stop-loss WhatsApp message in professional English."""
         is_profit = realized_pnl >= 0
         icon = "🎉" if is_profit else "🛑"
         sign = "+" if is_profit else ""
         time_str = cls.get_ist_time_str()
 
         reason_display = {
-            "TARGET_HIT": "🎯 టార్గెట్ రీచ్ అయ్యింది! పూర్తి లాభం బుక్ చేశాం",
-            "STOP_LOSS_HIT": "🛑 స్టాప్‌లాస్ ట్రిగ్గర్ అయ్యింది - క్యాపిటల్ రక్షించబడింది",
-            "TRAILING_STOP_HIT": "🟡 ట్రైలింగ్ స్టాప్‌లాస్ హిట్ అయ్యింది - గరిష్ట లాభం లాక్ చేశాం",
-            "INTRADAY_SQUARE_OFF": "⚡ 15:10 IST ముగింపు - ఓవర్‌నైట్ రిస్క్ లేకుండా క్లోజ్ చేశాం",
-            "MANUAL_EXIT": "👤 మీ ఆదేశానుసారం క్లోజ్ చేయబడింది"
+            "TARGET_HIT": "🎯 Target Attained (+40%) - Full Profit Booked",
+            "STOP_LOSS_HIT": "🛑 Stop-Loss Triggered - Capital Shield Activated",
+            "TRAILING_STOP_HIT": "🟡 Trailing Stop-Loss Hit - Maximum Profit Locked",
+            "INTRADAY_SQUARE_OFF": "⚡ 15:10 IST Mandatory Square-Off - Zero Overnight Exposure",
+            "MANUAL_EXIT": "👤 User Initiated Manual Exit"
         }.get(exit_reason, exit_reason)
 
-        header = "ఆప్షన్స్ లాభం బుక్ చేశాం (Profit Booked) 💰" if is_profit else "స్టాప్‌లాస్ రక్షణ (Position Closed) 🛡️"
-        pnl_badge = f"🟢 *వచ్చిన నికర లాభం (Net Profit):* +₹{realized_pnl:,.2f} (+{return_pct:.1f}%)" if is_profit else f"🔴 *ముగిసిన ఫలితం:* -₹{abs(realized_pnl):,.2f} ({return_pct:.1f}%)"
+        header = "Options Profit Booked 💰" if is_profit else "Stop-Loss Capital Shield 🛡️"
+        pnl_badge = f"🟢 *Realized Net Profit:* +₹{realized_pnl:,.2f} (+{return_pct:.1f}%)" if is_profit else f"🔴 *Realized Net Outcome:* -₹{abs(realized_pnl):,.2f} ({return_pct:.1f}%)"
 
-        entry_line = f"📥 *కొన్న ప్రీమియం ధర:* ₹{entry_price:.2f}\n" if entry_price is not None else ""
-        bal_line = f"💼 *ప్రస్తుత ఖాతా నగదు బ్యాలెన్స్:* ₹{current_balance:,.2f}\n" if current_balance else ""
+        entry_line = f"📥 *Entry Fill:* ₹{entry_price:.2f}\n" if entry_price is not None else ""
+        bal_line = f"💼 *Available Cash Balance:* ₹{current_balance:,.2f}\n" if current_balance else ""
 
         return (
-            f"👋 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, ప్రెసెంట్ అప్‌డేట్:* 📊\n"
+            f"⚡ *AutoPilot AI Telemetry | Real-Time Execution Alert* 📊\n"
             f"━━━━━━━━━━━━━━━━━━\n"
             f"{icon} *{header}*\n\n"
-            f"📊 *ట్రేడ్:* `{symbol}`\n"
+            f"📊 *Contract:* `{symbol}`\n"
             f"{entry_line}"
-            f"📤 *అమ్మిన ప్రీమియం ధర:* ₹{exit_price:.2f}\n"
+            f"📤 *Exit Fill Price:* ₹{exit_price:.2f}\n"
             f"{pnl_badge}\n\n"
-            f"📋 *క్లోజ్ అయిన కారణం:* {reason_display}\n"
+            f"📋 *Trigger Reason:* {reason_display}\n"
             f"{bal_line}"
-            f"⏰ *సమయం:* {time_str}\n"
-            f"🌐 *లైవ్ ప్లాట్‌ఫారమ్:* https://autopilot-ai-trading.onrender.com\n"
+            f"⏰ *Timestamp:* {time_str}\n"
+            f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"✅ _పెట్టుబడి మరియు లాభం మొత్తం మీ ఖాతాలో సురక్షితంగా జమ అయ్యాయి._\n"
-            f"🎧 _వాయిస్ అప్‌డేట్ కింద వినండి!_"
+            f"✅ _Capital and realized gains credited immediately to trading balance._\n"
+            f"🎧 _Audio briefing attached below._"
         )
 
     @classmethod
@@ -153,18 +153,18 @@ class WhatsAppAlertService:
         current_premium: float,
         profit_pct: float
     ) -> str:
-        """Format a trailing stop loss elevation alert in simple Telugu."""
+        """Format a trailing stop loss elevation alert in professional English."""
         time_str = cls.get_ist_time_str()
         return (
-            f"👋 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, ప్రెసెంట్ అప్‌డేట్:* 📊\n"
+            f"⚡ *AutoPilot AI Telemetry | Dynamic Risk Adjustment* 📈\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🟡 *లాభం రక్షణ పెంచబడింది (Trailing Stop Locked)* 📈\n\n"
-            f"⚡ *ట్రేడ్:* `{symbol}`\n"
-            f"🚀 *ప్రస్తుత ధర:* ₹{current_premium:.2f} (+{profit_pct:.1f}% లాభంలో దూసుకుపోతోంది)\n"
-            f"🔒 *కొత్త స్టాప్‌లాస్ రక్షణ ఫ్లోర్:* ₹{new_sl:.2f}\n\n"
-            f"⏰ *సమయం:* {time_str}\n"
+            f"🟡 *Trailing Stop Floor Elevated (Profit Locked)* 📈\n\n"
+            f"⚡ *Contract:* `{symbol}`\n"
+            f"🚀 *Current Market Premium:* ₹{current_premium:.2f} (+{profit_pct:.1f}% gain)\n"
+            f"🔒 *Elevated Stop-Loss Floor:* ₹{new_sl:.2f}\n\n"
+            f"⏰ *Timestamp:* {time_str}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"💡 _85% గరిష్ట లాభం లాక్ చేయబడింది. మార్కెట్ ఎటు కదిలినా మీ లాభం సురక్షితం!_"
+            f"💡 _85% peak profit lock rule active. Downside locked regardless of volatility._"
         )
 
     @classmethod
@@ -175,25 +175,24 @@ class WhatsAppAlertService:
         win_rate: float,
         total_trades: int,
         realized_pnl: float,
-        open_pos_str: str = "ఏమీ లేవు (Zero Risk)"
+        open_pos_str: str = "None (Zero Exposure)"
     ) -> str:
-        """Format a periodic daily summary digest in simple Telugu."""
+        """Format a periodic daily summary digest in professional English."""
         sign = "+" if realized_pnl >= 0 else ""
         time_str = cls.get_ist_time_str()
         return (
-            f"👋 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, ప్రెసెంట్ అప్‌డేట్:* 📊\n"
+            f"📊 *AutoPilot AI Telemetry | Portfolio Intelligence Digest* 🕒\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"📊 *పోర్ట్‌ఫోలియో తాజా స్థితి (Live Digest)* 🕒\n\n"
-            f"💼 *నగదు బ్యాలెన్స్:* ₹{cash_balance:,.2f}\n"
-            f"📈 *మొత్తం పోర్ట్‌ఫోలియో విలువ:* ₹{total_equity:,.2f}\n"
-            f"🏆 *విజయం రేటు (Win Rate):* {win_rate:.1f}% ({total_trades} ట్రేడ్లు)\n"
-            f"💵 *నికర లాభనష్టం:* {sign}₹{realized_pnl:,.2f}\n"
-            f"🎯 *యాక్టివ్ పొజిషన్లు:* {open_pos_str}\n\n"
-            f"⏰ *సమయం:* {time_str}\n"
-            f"🌐 *లైవ్ ప్లాట్‌ఫారమ్:* https://autopilot-ai-trading.onrender.com\n"
+            f"💼 *Available Cash Balance:* ₹{cash_balance:,.2f}\n"
+            f"📈 *Total Portfolio Equity:* ₹{total_equity:,.2f}\n"
+            f"🏆 *Win Rate:* {win_rate:.1f}% ({total_trades} trades executed)\n"
+            f"💵 *Net Realized P&L:* {sign}₹{realized_pnl:,.2f}\n"
+            f"🎯 *Active Open Positions:* {open_pos_str}\n\n"
+            f"⏰ *Timestamp:* {time_str}\n"
+            f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🤖 _AutoPilot AI రక్షణ వ్యవస్థ 100% యాక్టివ్‌గా ఉంది._\n"
-            f"🎧 _వాయిస్ అప్‌డేట్ కింద వినండి!_"
+            f"🤖 _AutoPilot AI autonomous risk sentinel: 100% ACTIVE._\n"
+            f"🎧 _Audio briefing attached below._"
         )
 
     @classmethod
@@ -209,22 +208,21 @@ class WhatsAppAlertService:
     ) -> str:
         """Format an equity stock buy order WhatsApp message."""
         time_str = cls.get_ist_time_str()
-        sl_str = f"₹{stop_loss:.2f} (-2.0% SL)" if stop_loss else "ఆటోమేటిక్ డైనమిక్ SL"
-        tp_str = f"₹{take_profit:.2f} (+4.0% TP)" if take_profit else "ట్రైలింగ్ రన్నర్"
+        sl_str = f"₹{stop_loss:.2f} (-2.0% SL)" if stop_loss else "Autonomous Dynamic SL"
+        tp_str = f"₹{take_profit:.2f} (+4.0% TP)" if take_profit else "Trailing Runner"
         return (
-            f"👋 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, ప్రెసెంట్ అప్‌డేట్:* 📊\n"
+            f"📈 *AutoPilot AI Telemetry | Equity Execution Order* 🟢\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"📈 *ఈక్విటీ స్టాక్ కొనుగోలు (Equity Buy)* 🟢\n\n"
-            f"📊 *స్టాక్:* *{symbol}* ({quantity} షేర్లు)\n"
-            f"💵 *కొన్న ధర:* ₹{price:.2f}\n"
-            f"💼 *మొత్తం వాడిన పెట్టుబడి:* ₹{total_value:,.2f}\n"
-            f"🛑 *స్టాప్ లాస్ రక్షణ:* {sl_str}\n"
-            f"🎯 *టార్గెట్ లాభం:* {tp_str}\n"
-            f"💡 *కారణం:* {reason}\n"
-            f"⏰ *సమయం:* {time_str}\n"
+            f"📊 *Symbol:* *{symbol}* ({quantity} shares)\n"
+            f"💵 *Entry Fill Price:* ₹{price:.2f}\n"
+            f"💼 *Capital Deployed:* ₹{total_value:,.2f}\n"
+            f"🛑 *Stop-Loss Protection:* {sl_str}\n"
+            f"🎯 *Take Profit Target:* {tp_str}\n"
+            f"💡 *Thesis:* {reason}\n"
+            f"⏰ *Timestamp:* {time_str}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🛡️ _క్రమశిక్షణతో కూడిన స్వింగ్ ట్రేడింగ్ రక్షణ యాక్టివ్‌గా ఉంది._\n"
-            f"🎧 _వాయిస్ అప్‌డేట్ కింద వినండి!_"
+            f"🛡️ _Disciplined algorithmic swing strategy active._\n"
+            f"🎧 _Audio briefing attached below._"
         )
 
     @classmethod
@@ -242,25 +240,25 @@ class WhatsAppAlertService:
         is_profit = realized_pnl >= 0
         icon = "🎉" if is_profit else "🛑"
         time_str = cls.get_ist_time_str()
-        header = "ఈక్విటీ లాభం బుక్ చేశాం (Profit Booked) 💰" if is_profit else "ఈక్విటీ పొజిషన్ క్లోజ్ అయ్యింది 🛡️"
-        pnl_badge = f"🟢 *నికర లాభం (Net Profit):* +₹{realized_pnl:,.2f} (+{return_pct:.2f}%)" if is_profit else f"🔴 *ముగిసిన ఫలితం:* -₹{abs(realized_pnl):,.2f} ({return_pct:.2f}%)"
+        header = "Equity Profit Booked 💰" if is_profit else "Equity Position Closed 🛡️"
+        pnl_badge = f"🟢 *Net Realized Profit:* +₹{realized_pnl:,.2f} (+{return_pct:.2f}%)" if is_profit else f"🔴 *Realized Outcome:* -₹{abs(realized_pnl):,.2f} ({return_pct:.2f}%)"
 
-        buy_line = f"📥 *కొన్న ధర:* ₹{buy_price:.2f}\n" if buy_price is not None else ""
+        buy_line = f"📥 *Entry Fill:* ₹{buy_price:.2f}\n" if buy_price is not None else ""
 
         return (
-            f"👋 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, ప్రెసెంట్ అప్‌డేట్:* 📊\n"
+            f"⚡ *AutoPilot AI Telemetry | Equity Execution Closed* 📊\n"
             f"━━━━━━━━━━━━━━━━━━\n"
             f"{icon} *{header}*\n\n"
-            f"📊 *స్టాక్:* *{symbol}* ({quantity} షేర్లు)\n"
+            f"📊 *Symbol:* *{symbol}* ({quantity} shares)\n"
             f"{buy_line}"
-            f"📤 *అమ్మిన ధర:* ₹{exit_price:.2f}\n"
+            f"📤 *Exit Fill Price:* ₹{exit_price:.2f}\n"
             f"{pnl_badge}\n\n"
-            f"📋 *కారణం:* {reason}\n"
-            f"⏰ *సమయం:* {time_str}\n"
-            f"🌐 *లైవ్ ప్లాట్‌ఫారమ్:* https://autopilot-ai-trading.onrender.com\n"
+            f"📋 *Reason:* {reason}\n"
+            f"⏰ *Timestamp:* {time_str}\n"
+            f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"💡 _పెట్టుబడి నగదు మీ ఈక్విటీ బ్యాలెన్స్‌లో జమ చేయబడింది._\n"
-            f"🎧 _వాయిస్ అప్‌డేట్ కింద వినండి!_"
+            f"💡 _Net funds credited to primary equity cash balance._\n"
+            f"🎧 _Audio briefing attached below._"
         )
 
     @classmethod
@@ -270,19 +268,18 @@ class WhatsAppAlertService:
         reason: str,
         portfolio_value: Optional[float] = None
     ) -> str:
-        """Format a critical risk management alert in simple Telugu."""
+        """Format a critical risk management alert in professional English."""
         time_str = cls.get_ist_time_str()
-        val_str = f"\n💼 *పోర్ట్‌ఫోలియో విలువ:* ₹{portfolio_value:,.2f}" if portfolio_value else ""
+        val_str = f"\n💼 *Portfolio Equity:* ₹{portfolio_value:,.2f}" if portfolio_value else ""
         return (
-            f"👋 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, ప్రెసెంట్ అప్‌డేట్:* 📊\n"
+            f"⚠️ *AutoPilot AI Telemetry | Sentinel Risk Guardian Alert* 🛑\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"⚠️ *అత్యవసర భద్రతా అలర్ట్ (Risk Guardian Alert)* 🛑\n\n"
-            f"🚨 *ఈవెంట్:* {event_type}\n"
-            f"📋 *వివరాలు:* {reason}{val_str}\n"
-            f"🔒 *ట్రేడింగ్ రక్షణ వ్యవస్థ ఆన్ చేయబడింది - క్యాపిటల్ పూర్తిగా సురక్షితం.*\n"
-            f"⏰ *సమయం:* {time_str}\n"
+            f"🚨 *Event:* {event_type}\n"
+            f"📋 *Details:* {reason}{val_str}\n"
+            f"🔒 *Autonomous Risk Sentinel engaged - Capital preservation locked.*\n"
+            f"⏰ *Timestamp:* {time_str}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🎧 _వాయిస్ అప్‌డేట్ కింద వినండి!_"
+            f"🎧 _Audio briefing attached below._"
         )
 
     @classmethod
@@ -398,10 +395,10 @@ class WhatsAppAlertService:
         spoken = '. '.join(lines)
         if has_telugu:
             if not any(spoken.startswith(g) for g in ["హలో", "నమస్కారం", "శుభోదయం"]):
-                spoken = f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. ప్రెసెంట్ అప్‌డేట్: {spoken}"
+                spoken = f"ఆటోపైలట్ AI అప్‌డేట్: {spoken}"
         else:
-            if not spoken.startswith("Hello Harsha"):
-                spoken = f"Hello Harsha garu! Nenu mee friend ni, present update: {spoken}"
+            if not spoken.startswith("AutoPilot AI"):
+                spoken = f"AutoPilot AI Telemetry update: {spoken}"
         return spoken
 
     @classmethod

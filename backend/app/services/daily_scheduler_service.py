@@ -137,98 +137,100 @@ class DailySchedulerService:
 
         if slot_key == "MORNING_BRIEF":
             text = (
-                f"🌅 *హలో హర్ష గారు! నేను మీ ఫ్రెండ్ ని, మార్నింగ్ అప్‌డేట్...* 📊\n"
+                f"🌅 *AutoPilot AI | Pre-Market Intelligence Briefing* 📊\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"⏰ *Date:* {date_str} | {time_str}\n"
-                f"📊 *మార్కెట్ స్టేటస్:* 9:15 AM కు మార్కెట్ ఓపెన్ అవుతుంది ⚡\n"
+                f"📊 *Market Status:* NSE Session opens at 09:15 AM IST ⚡\n"
                 f"━━━━━━━━━━━━━━━━━━\n\n"
-                f"💼 *క్యాపిటల్ సిద్ధంగా ఉంది:*\n"
-                f"• ఆప్షన్స్ బ్యాలెన్స్: ₹{cash:,.2f}\n"
-                f"• సేఫ్టీ వాల్ట్: ₹{vault:,.2f}\n"
-                f"• రక్షణ నిబంధనలు: -20% Stop Loss, +40% Target\n\n"
-                f"🛡️ *ఈ రోజు ప్లాన్:* బలమైన మొమెంటం ఉన్న కాల్/పుట్ లేదా హెడ్జ్డ్ స్ప్రెడ్స్ మాత్రమే స్కాన్ చేసి ట్రేడ్ చేస్తుంది. "
-                f"ట్రేడ్ పడగానే వెంటనే వాట్సాప్ అలర్ట్ వస్తుంది!\n"
+                f"💼 *Capital Ready for Autonomous Deployment:*\n"
+                f"• Options Balance: ₹{cash:,.2f}\n"
+                f"• Safety Vault: ₹{vault:,.2f}\n"
+                f"• Active Guardrails: -20% Stop Loss | +40% Profit Target\n\n"
+                f"🛡️ *Execution Plan:* Scanning high-conviction ATM options and hedged spreads. "
+                f"Execution alerts dispatch instantly upon order fill.\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
-                f"_AutoPilot AI • Morning Briefing_"
+                f"_AutoPilot AI • Pre-Market Briefing_"
             )
             voice = (
-                f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. ఈ రోజు మార్కెట్ ప్రారంభం కాబోతోంది. "
-                f"మీ ఐదు వేల రూపాయల క్యాపిటల్ సురక్షితంగా సిద్ధంగా ఉంది. "
-                f"స్టాప్ లాస్ మరియు టార్గెట్ రూల్స్ యాక్టివ్ గా ఉన్నాయి. మంచి ట్రేడ్ దొరికిన వెంటనే అలర్ట్ పంపుతాను. హ్యాపీ ట్రేడింగ్!"
+                f"Hello Trader, this is AutoPilot AI with your pre-market briefing. NSE opens at 9:15 AM IST. "
+                f"Capital is deployed and safety stop loss rules are active. Have a disciplined trading session."
             )
 
         elif slot_key == "MARKET_WRAP":
             text = (
-                f"🏁 *హలో హర్ష గారు! మార్కెట్ ముగింపు నివేదిక (Market Close Wrap)* 📊\n"
+                f"🏁 *AutoPilot AI | Market Close Session Summary* 📊\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
-                f"⏰ *Time:* {time_str} | {date_str}\n"
-                f"🔔 *మార్కెట్ క్లోజ్ అయ్యింది (3:30 PM)*\n"
+                f"⏰ *Timestamp:* {time_str} | {date_str}\n"
+                f"🔔 *Market Status:* Session Closed (15:30 IST)\n"
                 f"━━━━━━━━━━━━━━━━━━\n\n"
-                f"📈 *ఈ రోజు ట్రేడింగ్ ఫలితం:*\n"
-                f"• ఆప్షన్స్ బ్యాలెన్స్: ₹{cash:,.2f}\n"
-                f"• నేటి P&L: {'+' if realized_pnl >= 0 else ''}₹{realized_pnl:,.2f}\n"
-                f"• ఓపెన్ పొజిషన్లు: 0 (15:10 IST నాటికే ఆటో స్క్వేర్-ఆఫ్ పూర్తి)\n\n"
-                f"✅ ఓవర్‌నైట్ రిస్క్ లేకుండా క్యాపిటల్ క్లీన్‌గా ప్రొటెక్ట్ చేయబడింది!\n"
-                f"🌐 *లైవ్ డ్యాష్‌బోర్డ్:* https://autopilot-ai-trading.onrender.com\n"
+                f"📈 *Session Performance Summary:*\n"
+                f"• Options Balance: ₹{cash:,.2f}\n"
+                f"• Session Realized P&L: {'+' if realized_pnl >= 0 else ''}₹{realized_pnl:,.2f}\n"
+                f"• Open Positions: 0 (15:10 IST Auto Square-Off Completed)\n\n"
+                f"✅ Zero overnight exposure. Capital preserved cleanly.\n"
+                f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
-                f"_AutoPilot AI • Market Wrap_"
+                f"_AutoPilot AI • Market Close Wrap_"
             )
             voice = (
-                f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. నేటి మార్కెట్ సమయం ముగిసింది. "
-                f"అన్ని పొజిషన్లు స్క్వేర్ ఆఫ్ చేయబడ్డాయి. ఓవర్ నైట్ రిస్క్ ఏమీ లేదు. "
-                f"వివరాలు స్క్రీన్ పై చూడవచ్చు. థాంక్యూ!"
+                f"Hello Trader, this is AutoPilot AI. The trading session has concluded. "
+                f"All positions were automatically squared off at 15:10 IST with zero overnight exposure."
             )
 
         elif slot_key == "EVENING_DIGEST":
             text = (
-                f"📊 *హలో హర్ష గారు! ఈ రోజు సమగ్ర నివేదిక (Evening EOD Digest)* 🌙\n"
+                f"📊 *AutoPilot AI | End-Of-Day Portfolio Digest* 🌙\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
-                f"⏰ *Time:* {time_str} | {date_str}\n"
+                f"⏰ *Timestamp:* {time_str} | {date_str}\n"
                 f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone}\n"
                 f"━━━━━━━━━━━━━━━━━━\n\n"
-                f"⚡ *1. ఆప్షన్స్ డెస్క్ (Options Desk):*\n"
-                f"• ప్రస్తుత నగదు: ₹{cash:,.2f}\n"
-                f"• సేఫ్టీ వాల్ట్ బ్యాలెన్స్: ₹{vault:,.2f}\n"
-                f"• నేటి నికర లాభనష్టం: {'+' if realized_pnl >= 0 else ''}₹{realized_pnl:,.2f}\n\n"
-                f"🏦 *2. మెయిన్ ఈక్విటీ డెస్క్ (Main Equity):*\n"
-                f"• నగదు బ్యాలెన్స్: ₹{(main_port.cash_balance if main_port else 3670.26):,.2f}\n\n"
-                f"🎯 *3. 30-రోజుల క్రమశిక్షణ లక్ష్యం:* క్యాపిటల్ రక్షణే ప్రథమ ప్రాధాన్యం!\n"
-                f"🌐 *లైవ్ డ్యాష్‌బోర్డ్:* https://autopilot-ai-trading.onrender.com\n"
+                f"⚡ *1. Options Desk:*\n"
+                f"• Available Cash: ₹{cash:,.2f}\n"
+                f"• Safety Vault: ₹{vault:,.2f}\n"
+                f"• Session Realized P&L: {'+' if realized_pnl >= 0 else ''}₹{realized_pnl:,.2f}\n\n"
+                f"🏦 *2. Main Equity Desk:*\n"
+                f"• Available Balance: ₹{(main_port.cash_balance if main_port else 3670.26):,.2f}\n\n"
+                f"🎯 *3. Protocol:* Capital preservation and mathematical risk limits strictly enforced.\n"
+                f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"_AutoPilot AI • EOD Digest_"
             )
+            voice = (
+                f"Hello Trader, this is AutoPilot AI. Your end-of-day portfolio digest is ready. "
+                f"Capital is secure with zero open overnight positions."
+            )
         elif slot_key == "EOD_SQUARE_OFF":
             text = (
-                f"⚡ *హలో హర్ష గారు! 15:10 IST ఆటోమేటిక్ స్క్వేర్-ఆఫ్ పూర్తయింది* 🛡️\n"
+                f"⚡ *AutoPilot AI | 15:10 IST Autonomous Square-Off Confirmed* 🛡️\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
-                f"⏰ *Time:* {time_str} | {date_str}\n"
-                f"💼 *ఆప్షన్స్ నగదు బ్యాలెన్స్:* ₹{cash:,.2f}\n"
+                f"⏰ *Timestamp:* {time_str} | {date_str}\n"
+                f"💼 *Options Cash Balance:* ₹{cash:,.2f}\n"
                 f"━━━━━━━━━━━━━━━━━━\n\n"
-                f"✅ ఓవర్‌నైట్ తీటా డికే (Theta Decay) రిస్క్ లేకుండా రక్షించబడింది.\n"
-                f"🌐 *లైవ్ డ్యాష్‌బోర్డ్:* https://autopilot-ai-trading.onrender.com\n"
+                f"✅ Intraday positions closed. Zero overnight theta decay exposure.\n"
+                f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"_AutoPilot AI • 15:10 Square-Off_"
             )
             voice = (
-                f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. మధ్యాహ్నం మూడు గంటల పది నిమిషాల ఆటోమేటిక్ స్క్వేర్ ఆఫ్ పూర్తయింది. "
-                f"ఓవర్ నైట్ రిస్క్ లేకుండా మీ క్యాపిటల్ పూర్తిగా సురక్షితంగా ఉంది."
+                f"Hello Trader, this is AutoPilot AI. 15:10 IST automated square-off completed. "
+                f"All intraday positions are closed to eliminate overnight theta decay."
             )
 
         elif slot_key == "EOD_WATCHDOG":
             text = (
-                f"🛡️ *హలో హర్ష గారు! 15:12 IST వాచ్‌డాగ్ సేఫ్టీ చెక్* 🔍\n"
+                f"🛡️ *AutoPilot AI | 15:12 IST Sentinel Safety Watchdog Check* 🔍\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
-                f"⏰ *Time:* {time_str} | {date_str}\n"
-                f"💼 *ఆప్షన్స్ నగదు బ్యాలెన్స్:* ₹{cash:,.2f}\n"
-                f"• ఓపెన్ పొజిషన్లు: 0 (జీరో రిస్క్ వెరిఫైడ్)\n"
-                f"━━━━━━━━━━━━━━━━━━\n"
-                f"✅ రేపటి సెషన్ కోసం క్యాపిటల్ సురక్షితంగా లాక్ చేయబడింది.\n"
+                f"⏰ *Timestamp:* {time_str} | {date_str}\n"
+                f"💼 *Options Cash Balance:* ₹{cash:,.2f}\n"
+                f"• Active Positions: 0 (Zero exposure verified)\n"
+                f"━━━━━━━━━━━━━━━━━━\n\n"
+                f"✅ Capital safely locked and ready for next session.\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"_AutoPilot AI • Watchdog Audit_"
             )
             voice = (
-                f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. పదిహేను గంటల పన్నెండు నిమిషాల వాచ్ డాగ్ చెక్ పూర్తయింది. "
-                f"ఓపెన్ పొజిషన్లు ఏమీ లేవు, మీ క్యాపిటల్ పూర్తిగా సేఫ్ గా ఉంది."
+                f"Hello Trader, this is AutoPilot AI. 15:12 IST watchdog check completed. "
+                f"Zero open positions verified. Capital is fully protected."
             )
 
         elif slot_key in ("WEEKEND_MORNING", "WEEKEND_EVENING"):
@@ -236,101 +238,93 @@ class DailySchedulerService:
             _load_calendar_data()
             date_str_iso = now_ist.strftime("%Y-%m-%d")
             is_weekend = now_ist.weekday() >= 5
-            holiday_name = _HOLIDAYS_MAP.get(date_str_iso, "స్టాక్ ఎక్స్ఛేంజ్ అధికారిక సెలవు")
+            holiday_name = _HOLIDAYS_MAP.get(date_str_iso, "Official Exchange Trading Holiday")
             next_open = get_next_open_time(now_ist)
             days_until_open = (next_open.date() - now_ist.date()).days
-            next_day_telugu = "రేపు" if days_until_open == 1 else ("సోమవారం" if next_open.weekday() == 0 else next_open.strftime("%A"))
             next_day_name = next_open.strftime("%A, %d-%b")
 
             if slot_key == "WEEKEND_MORNING":
                 if not is_weekend:
-                    # Weekday National Trading Holiday (e.g. Guru Nanak Jayanti, Diwali, Republic Day)
                     text = (
-                        f"🏝️ *హలో హర్ష గారు! స్టాక్ మార్కెట్ సెలవు దినం (Trading Holiday)* ☀️\n"
+                        f"🏝️ *AutoPilot AI | Official Exchange Holiday Briefing* ☀️\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"⏰ *Date:* {date_str} | {time_str}\n"
-                        f"🌴 *మార్కెట్ హాలిడే:* నేడు *{holiday_name}* సందర్భంగా ఎక్స్ఛేంజ్ సెలవు\n"
+                        f"🌴 *Exchange Status:* Markets closed in observance of *{holiday_name}*\n"
                         f"━━━━━━━━━━━━━━━━━━\n\n"
-                        f"🛡️ *సిస్టమ్ రక్షణ స్థితి:*\n"
-                        f"• ఆప్షన్స్ క్యాపిటల్: ₹{cash:,.2f} (100% సేఫ్)\n"
-                        f"• ఓపెన్ రిస్క్: 0.00% (జీరో హోల్డింగ్స్ - జీరో థీటా డికే)\n"
-                        f"• మోడ్: హాలిడే స్టాండ్‌బై (Holiday Standby)\n\n"
-                        f"🚀 *తదుపరి ట్రేడింగ్ సెషన్:* {next_day_telugu} ({next_day_name}) ఉదయం 09:15 AM కు మార్కెట్ ఓపెన్ అవుతుంది!\n"
-                        f"ఆటోమేటిక్ ట్రేడింగ్ మరియు లైవ్ అలర్ట్స్ తిరిగి {next_day_telugu} ఉదయం 9:00 AM నుండే మొదలవుతాయి.\n"
+                        f"🛡️ *System Safety Status:*\n"
+                        f"• Options Balance: ₹{cash:,.2f} (100% Protected)\n"
+                        f"• Open Exposure: ₹0.00 (Zero theta decay)\n"
+                        f"• Engine Mode: Holiday Standby\n\n"
+                        f"🚀 *Next Trading Session:* {next_day_name} at 09:15 AM IST.\n"
+                        f"Autonomous monitoring and alerts resume at 09:00 AM on next trading day.\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"_AutoPilot AI • Holiday Standby_"
                     )
                     voice = (
-                        f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. ఈ రోజు {holiday_name} సందర్భంగా స్టాక్ మార్కెట్ సెలవు కాబట్టి ట్రేడింగ్ ఉండదు. "
-                        f"మన సిస్టమ్ సేఫ్ మోడ్ లో ఉంది. మీ ఐదు వేల రూపాయల క్యాపిటల్ పూర్తిగా సురక్షితం. "
-                        f"తిరిగి {next_day_telugu} ఉదయం తొమ్మిది గంటల పదిహేను నిమిషాలకు మార్కెట్ ప్రారంభం కాగానే లైవ్ అలర్ట్స్ మొదలవుతాయి. హ్యాపీ హాలిడే!"
+                        f"Hello Trader, this is AutoPilot AI. Markets are closed today in observance of {holiday_name}. "
+                        f"System is in safe standby mode with zero open risk. Next session opens {next_day_name}."
                     )
                 else:
-                    # Actual Saturday / Sunday Weekend
                     text = (
-                        f"🏖️ *హలో హర్ష గారు! వీకెండ్ స్టేటస్ అప్‌డేట్ (Weekend Standby)* ☀️\n"
+                        f"🏖️ *AutoPilot AI | Weekend Standby Intelligence Briefing* ☀️\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"⏰ *Date:* {date_str} | {time_str}\n"
-                        f"🌴 *మార్కెట్ హాలిడే:* ఈ రోజు శని/ఆదివారాల వల్ల మార్కెట్ సెలవు\n"
+                        f"🌴 *Exchange Status:* Weekend Standby (NSE / BSE Closed)\n"
                         f"━━━━━━━━━━━━━━━━━━\n\n"
-                        f"🛡️ *సిస్టమ్ రక్షణ స్థితి:*\n"
-                        f"• ఆప్షన్స్ క్యాపిటల్: ₹{cash:,.2f} (100% సేఫ్)\n"
-                        f"• ఓపెన్ రిస్క్: 0.00% (జీరో హోల్డింగ్స్)\n"
-                        f"• మోడ్: వీకెండ్ స్లీప్ మోడ్ (Weekend Standby)\n\n"
-                        f"మీ వీకెండ్‌ను ప్రశాంతంగా ఎంజాయ్ చేయండి! సోమవారం ఉదయం మార్కెట్ మొదలవుతుంది.\n"
+                        f"🛡️ *System Safety Status:*\n"
+                        f"• Options Balance: ₹{cash:,.2f} (100% Protected)\n"
+                        f"• Open Exposure: ₹0.00 (Zero holdings)\n"
+                        f"• Engine Mode: Weekend Standby\n\n"
+                        f"Next live trading session opens Monday at 09:15 AM IST.\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"_AutoPilot AI • Weekend Standby_"
                     )
                     voice = (
-                        f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. ఈ రోజు వీకెండ్ హాలిడే కాబట్టి స్టాక్ మార్కెట్ క్లోజ్ అయి ఉంది. "
-                        f"మన సిస్టమ్ సేఫ్ మోడ్ లో ఉంది. మీ ఇన్వెస్ట్‌మెంట్ పూర్తిగా సురక్షితం. హ్యాపీ వీకెండ్!"
+                        f"Hello Trader, this is AutoPilot AI. Markets are closed for the weekend. "
+                        f"System is in standby with zero open exposure. Have a great weekend!"
                     )
 
             else:  # WEEKEND_EVENING
                 if not is_weekend:
                     text = (
-                        f"🏖️ *హలో హర్ష గారు! హాలిడే ఈవెనింగ్ బ్రీఫింగ్ (Holiday Wrap)* 🌙\n"
+                        f"🏖️ *AutoPilot AI | Holiday Evening Audit Briefing* 🌙\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"⏰ *Date:* {date_str} | {time_str}\n"
-                        f"🌴 *మార్కెట్ స్థితి:* నేడు *{holiday_name}* వల్ల మార్కెట్ సెలవు\n"
+                        f"🌴 *Exchange Status:* Closed ({holiday_name})\n"
                         f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone}\n"
                         f"━━━━━━━━━━━━━━━━━━\n\n"
-                        f"🛡️ *క్యాపిటల్ సేఫ్టీ ఆడిట్ రిపోర్ట్:*\n"
-                        f"• ఆప్షన్స్ ట్రేడింగ్ బ్యాలెన్స్: ₹{cash:,.2f} (పూర్తిగా సిద్ధం)\n"
-                        f"• సేఫ్టీ వాల్ట్: ₹{vault:,.2f}\n"
-                        f"• ఓపెన్ మార్కెట్ రిస్క్: ₹0.00 (సురక్షితంగా రక్షించబడింది)\n\n"
-                        f"🚀 *తదుపరి సెషన్:* {next_day_telugu} ({next_day_name}) ఉదయం 09:15 AM కు మార్కెట్ ఓపెన్ అవుతుంది.\n"
-                        f"ఆటోమేటిక్ ట్రేడింగ్ మరియు లైవ్ అలర్ట్స్ {next_day_telugu} ఉదయం నుండే మళ్లీ మొదలవుతాయి!\n"
-                        f"🌐 *లైవ్ డ్యాష్‌బోర్డ్:* https://autopilot-ai-trading.onrender.com\n"
+                        f"🛡️ *Capital Safety Audit:*\n"
+                        f"• Options Balance: ₹{cash:,.2f} (Fully Deployed & Secure)\n"
+                        f"• Safety Vault: ₹{vault:,.2f}\n"
+                        f"• Open Market Risk: ₹0.00\n\n"
+                        f"🚀 *Next Live Session:* {next_day_name} at 09:15 AM IST.\n"
+                        f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"_AutoPilot AI • Holiday Wrap_"
                     )
                     voice = (
-                        f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. హాలిడే ఈవెనింగ్ బ్రీఫింగ్ అందిస్తున్నాను. "
-                        f"మీ ఐదు వేల రూపాయల క్యాపిటల్ పూర్తిగా సురక్షితంగా ఉంది. "
-                        f"ఎలాంటి ఓపెన్ రిస్క్ లేదు. {next_day_telugu} ఉదయం తొమ్మిది గంటల పదిహేను నిమిషాలకు మార్కెట్ ప్రారంభం కాగానే లైవ్ అలర్ట్స్ మొదలవుతాయి. గుడ్ నైట్!"
+                        f"Hello Trader, this is AutoPilot AI. Holiday evening audit complete. "
+                        f"Zero open risk. Markets resume {next_day_name} at 9:15 AM. Good evening!"
                     )
                 else:
                     text = (
-                        f"🏖️ *హలో హర్ష గారు! వీకెండ్ ఈవెనింగ్ బ్రీఫింగ్ (Weekend Wrap)* 🌙\n"
+                        f"🏖️ *AutoPilot AI | Weekend Evening Audit Briefing* 🌙\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"⏰ *Date:* {date_str} | {time_str}\n"
                         f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone}\n"
                         f"━━━━━━━━━━━━━━━━━━\n\n"
-                        f"🛡️ *ఈ వారం సేఫ్టీ ఆడిట్ రిపోర్ట్:*\n"
-                        f"• ఆప్షన్స్ ట్రేడింగ్ బ్యాలెన్స్: ₹{cash:,.2f} (పూర్తిగా సిద్ధం)\n"
-                        f"• సేఫ్టీ వాల్ట్: ₹{vault:,.2f}\n"
-                        f"• ఓపెన్ మార్కెట్ రిస్క్: ₹0.00 (సురక్షితంగా రక్షించబడింది)\n\n"
-                        f"🚀 *తదుపరి సెషన్:* సోమవారం ఉదయం 09:15 AM కు మార్కెట్ ఓపెన్ అవుతుంది.\n"
-                        f"ఆటోమేటిక్ ట్రేడింగ్ మరియు లైవ్ అలర్ట్స్ సోమవారం ఉదయం నుండి మళ్లీ మొదలవుతాయి!\n"
-                        f"🌐 *లైవ్ డ్యాష్‌బోర్డ్:* https://autopilot-ai-trading.onrender.com\n"
+                        f"🛡️ *Weekend Safety Audit:*\n"
+                        f"• Options Balance: ₹{cash:,.2f} (Fully Protected)\n"
+                        f"• Safety Vault: ₹{vault:,.2f}\n"
+                        f"• Open Market Risk: ₹0.00\n\n"
+                        f"🚀 *Next Live Session:* Monday at 09:15 AM IST.\n"
+                        f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"_AutoPilot AI • Weekend Wrap_"
                     )
                     voice = (
-                        f"హలో హర్ష గారు, నేను మీ ఫ్రెండ్ ని. వీకెండ్ ఈవెనింగ్ బ్రీఫింగ్ అందిస్తున్నాను. "
-                        f"మీ ఐదు వేల రూపాయల క్యాపిటల్ పూర్తిగా సురక్షితంగా ఉంది. "
-                        f"ఎలాంటి ఓపెన్ రిస్క్ లేదు. సోమవారం ఉదయం తొమ్మిది గంటల పదిహేను నిమిషాలకు మార్కెట్ ప్రారంభం కాగానే లైవ్ అలర్ట్స్ మొదలవుతాయి. గుడ్ నైట్!"
+                        f"Hello Trader, this is AutoPilot AI. Weekend audit complete. "
+                        f"Zero open exposure. Next trading session begins Monday at 9:15 AM. Good evening!"
                     )
 
         else:
