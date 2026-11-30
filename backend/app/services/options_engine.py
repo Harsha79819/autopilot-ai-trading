@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from backend.app.models.options_models import OptionsPortfolio, OptionPosition, OptionTrade
 from backend.app.models.portfolio import Portfolio
 from backend.app.models.trade import Trade
-from backend.app.market_data import demo_provider
+from backend.app.market_data import market_provider
 from backend.app.market_data.market_calendar import to_ist_datetime, is_trading_day
 from backend.app.scanner.universe import UNIVERSE_SYMBOLS
 from backend.app.services.whatsapp_service import WhatsAppAlertService
@@ -223,7 +223,7 @@ class OptionsEngine:
 
         if cfg["type"] == "STOCK" and sym in UNIVERSE_SYMBOLS:
             try:
-                quote = demo_provider.get_quote(sym)
+                quote = market_provider.get_quote(sym)
                 if quote and quote.current_price > 0:
                     cls._spot_cache[sym] = (round(quote.current_price, 2), round(quote.change_pct, 2))
                     return cls._spot_cache[sym]
@@ -235,7 +235,7 @@ class OptionsEngine:
             return cls._spot_cache[sym]
 
         # For Indices or fallback stocks:
-        quotes = demo_provider.get_quotes(UNIVERSE_SYMBOLS)
+        quotes = market_provider.get_quotes(UNIVERSE_SYMBOLS)
         if quotes:
             avg_change = sum(q.change_pct for q in quotes.values()) / len(quotes)
         else:

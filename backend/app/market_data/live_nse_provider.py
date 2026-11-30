@@ -30,6 +30,7 @@ class LiveNseMarketDataProvider(MarketDataProvider):
         self._candle_cache_time: Dict[str, float] = {}
         self._is_fetching = False
         self._fetch_lock = threading.Lock()
+        self._live_symbols: set = set()
 
         # Initialize with baseline prices from universe
         self._last_known_prices: Dict[str, float] = {
@@ -135,6 +136,7 @@ class LiveNseMarketDataProvider(MarketDataProvider):
                 from backend.app.database import SessionLocal
                 from backend.app.models.user import User
                 from backend.app.models.position import Position
+                from backend.app.models.options_models import OptionPosition
                 db = SessionLocal()
                 user = db.query(User).filter(User.is_active == True).first()
                 if user and user.portfolio:
@@ -142,6 +144,11 @@ class LiveNseMarketDataProvider(MarketDataProvider):
                     positions = db.query(Position).filter(Position.portfolio_id == user.portfolio.id).all()
                     for p in positions:
                         open_symbols.add(p.symbol)
+                # Also include active OptionPosition underlyings so F&O tickers always receive live spot ticks
+                opt_positions = db.query(OptionPosition).filter(OptionPosition.is_open == True).all()
+                for op in opt_positions:
+                    if op.underlying:
+                        open_symbols.add(op.underlying.upper().replace(".NS", ""))
                 db.close()
             except Exception:
                 pass
@@ -202,18 +209,43 @@ class LiveNseMarketDataProvider(MarketDataProvider):
                                             "volume": vol,
                                             "prev_close": prev_close
                                         }
+                                        self._live_symbols.add(sym)
                             else:
                                 if 'Close' in data and not data['Close'].empty:
                                     close_series = data['Close'].dropna()
                                     if not close_series.empty:
                                         price = float(close_series.iloc[-1])
                                         self._last_known_prices[sym] = price
+                                        self._live_symbols.add(sym)
                         except Exception as e:
                             logger.debug(f"Error parsing ticker {yt}: {e}")
 
                 self._last_fetch_time = current_time
             except Exception as e:
-                logger.warning(f"Live NSE fetch encountered error, using cached tick data: {e}")
+                logger.warning(f"Live NSE fetch encountered error ({e}), falling back to fast_info per ticker.")
+                for yt, sym in ticker_map.items():
+                    try:
+                        tick = yf.Ticker(yt)
+                        fi = tick.fast_info
+                        last_p = getattr(fi, "last_price", None) or fi.get("lastPrice")
+                        if last_p is not None and float(last_p) > 0:
+                            prev_c = getattr(fi, "previous_close", None) or fi.get("previousClose") or last_p
+                            open_p = getattr(fi, "open", None) or fi.get("open") or last_p
+                            high_p = getattr(fi, "day_high", None) or fi.get("dayHigh") or last_p
+                            low_p = getattr(fi, "day_low", None) or fi.get("dayLow") or last_p
+                            vol = getattr(fi, "last_volume", None) or fi.get("lastVolume") or 100000
+                            self._last_known_prices[sym] = float(last_p)
+                            self._last_known_ohlc[sym] = {
+                                "open": float(open_p),
+                                "high": float(high_p),
+                                "low": float(low_p),
+                                "volume": int(vol),
+                                "prev_close": float(prev_c)
+                            }
+                            self._live_symbols.add(sym)
+                    except Exception as err:
+                        logger.debug(f"Fast info fallback failed for {sym}: {err}")
+                self._last_fetch_time = current_time
             finally:
                 # Always refresh Quote cache with the freshest values
                 for sym in symbols_to_fetch:
@@ -248,8 +280,46 @@ class LiveNseMarketDataProvider(MarketDataProvider):
 
     def get_quote(self, symbol: str) -> Quote:
         sym_clean = symbol.upper().replace(".NS", "")
-        if sym_clean in self._quote_cache:
+        now_time = time.time()
+        if (sym_clean in self._live_symbols and sym_clean in self._quote_cache 
+                and not self._quote_cache[sym_clean].is_stale 
+                and (now_time - self._last_fetch_time < self._cache_ttl_seconds)):
             return self._quote_cache[sym_clean]
+
+        # If not cached or stale, attempt fast_info lookup immediately
+        if sym_clean in NSE_STOCKS:
+            try:
+                yt = NSE_STOCKS[sym_clean]["yahoo_ticker"]
+                fi = yf.Ticker(yt).fast_info
+                last_p = getattr(fi, "last_price", None) or fi.get("lastPrice")
+                if last_p is not None and float(last_p) > 0:
+                    prev_c = getattr(fi, "previous_close", None) or fi.get("previousClose") or last_p
+                    open_p = getattr(fi, "open", None) or fi.get("open") or last_p
+                    high_p = getattr(fi, "day_high", None) or fi.get("dayHigh") or last_p
+                    low_p = getattr(fi, "day_low", None) or fi.get("dayLow") or last_p
+                    vol = getattr(fi, "last_volume", None) or fi.get("lastVolume") or 100000
+                    self._last_known_prices[sym_clean] = float(last_p)
+                    self._last_known_ohlc[sym_clean] = {
+                        "open": float(open_p),
+                        "high": float(high_p),
+                        "low": float(low_p),
+                        "volume": int(vol),
+                        "prev_close": float(prev_c)
+                    }
+                    self._live_symbols.add(sym_clean)
+                    quote = self._build_quote(
+                        symbol=sym_clean,
+                        price=float(last_p),
+                        open_p=float(open_p),
+                        high_p=float(high_p),
+                        low_p=float(low_p),
+                        volume=int(vol),
+                        prev_close=float(prev_c)
+                    )
+                    self._quote_cache[sym_clean] = quote
+                    return quote
+            except Exception as e:
+                logger.debug(f"Direct fast_info quote fetch failed for {sym_clean}: {e}")
 
         # Trigger background refresh if not present
         self._refresh_quotes_batch()
