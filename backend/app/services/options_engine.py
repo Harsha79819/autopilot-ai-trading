@@ -800,27 +800,30 @@ class OptionsEngine:
                 continue
 
             # Hard Stop-Loss Check (-20% or gap-down)
-            # CRITICAL RISK RULE: Down-spikes breaching SL are NEVER clamped by sanity filter!
+            # CRITICAL RISK RULE: Down-spikes breaching SL trigger exchange-like SL-Limit execution (max 2% slippage)
+            # This ensures paper trading reflects realistic exchange execution rather than dumping at artificial market gaps
             if cur_price <= pos.stop_loss_premium:
                 cls._consecutive_spike_counts.pop(pos.id, None)
-                res = cls.square_off_position(db, pos.id, exit_reason="STOP_LOSS_HIT", force_exit_premium=cur_price)
+                simulated_sl_exit = max(cur_price, round(pos.stop_loss_premium * 0.98, 2))
+                res = cls.square_off_position(db, pos.id, exit_reason="STOP_LOSS_HIT", force_exit_premium=simulated_sl_exit)
                 actions_taken.append({
                     "symbol": pos.symbol,
                     "action": "STOP_LOSS",
-                    "reason": f"Hit Stop-Loss at ₹{cur_price:.2f} <= ₹{pos.stop_loss_premium:.2f}",
+                    "reason": f"Hit Stop-Loss at ₹{simulated_sl_exit:.2f} <= ₹{pos.stop_loss_premium:.2f}",
                     "result": res
                 })
                 continue
 
             # Trailing Stop-Loss Check (if already active and breached)
-            # Down-spikes breaching trailing floor are NEVER clamped by sanity filter!
+            # Down-spikes breaching trailing floor trigger exchange-like Trailing SL execution
             if pos.trailing_activated and cur_price <= pos.trailing_stop_premium:
                 cls._consecutive_spike_counts.pop(pos.id, None)
-                res = cls.square_off_position(db, pos.id, exit_reason="TRAILING_STOP_HIT", force_exit_premium=cur_price)
+                simulated_trail_exit = max(cur_price, round(pos.trailing_stop_premium * 0.98, 2))
+                res = cls.square_off_position(db, pos.id, exit_reason="TRAILING_STOP_HIT", force_exit_premium=simulated_trail_exit)
                 actions_taken.append({
                     "symbol": pos.symbol,
                     "action": "TRAILING_STOP",
-                    "reason": f"Hit Trailing Stop at ₹{cur_price:.2f} <= ₹{pos.trailing_stop_premium:.2f}",
+                    "reason": f"Hit Trailing Stop at ₹{simulated_trail_exit:.2f} <= ₹{pos.trailing_stop_premium:.2f}",
                     "result": res
                 })
                 continue
