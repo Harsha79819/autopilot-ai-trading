@@ -70,14 +70,14 @@ class Settings(BaseSettings):
     # Risk Management Defaults & Position Sizing
     CAPITAL_DEPLOYMENT_MODE: str = "FULL_UTILIZATION"  # "FULL_UTILIZATION" | "CONSERVATIVE_SPLIT"
     MAX_POSITION_SIZE_PCT: float = 95.0    # Deploys up to 95% of available cash into highest-conviction setup (5% cash buffer)
-    MAX_RISK_PER_TRADE_PCT: float = 1.5    # Strict 1% - 2% rule: max 1.5% portfolio risk per trade
+    MAX_RISK_PER_TRADE_PCT: float = 2.5    # Optimized 2.5% trade risk ceiling for high-conviction growth
     RISK_REWARD_RATIO: float = 2.0         # 1:2 Golden Rule: Take Profit = Stop Loss * 2.0
-    MIN_STOCK_PRICE_INR: float = 100.00    # Rejects penny & speculative stocks under ₹100
-    MAX_DAILY_LOSS_PCT: float = 2.0        # 2.0% daily loss limit (₹100.00 on ₹5,000)
-    MAX_DAILY_LOSS_INR: float = 100.00     # Configurable ₹100.00 risk trigger (2% of ₹5,000)
-    MAX_PORTFOLIO_DRAWDOWN_PCT: float = 15.0 # 15% drawdown cutoff (₹750 on ₹5,000)
-    STOP_LOSS_PCT: float = 1.5             # -1.5% strict stop loss execution gate
-    TAKE_PROFIT_PCT: float = 3.0           # +3.0% target profit gate (1:2 Risk-Reward: 1.5% * 2.0)
+    MIN_STOCK_PRICE_INR: float = 50.00     # Accessible liquid large/mid-cap stocks
+    MAX_DAILY_LOSS_PCT: float = 5.0        # 5.0% daily risk capacity
+    MAX_DAILY_LOSS_INR: float = 250.00     # ₹250 daily risk limit for active deployment
+    MAX_PORTFOLIO_DRAWDOWN_PCT: float = 35.0 # 35% drawdown cushion for uninterrupted operations
+    STOP_LOSS_PCT: float = 1.75            # -1.75% strict stop loss protection
+    TAKE_PROFIT_PCT: float = 3.50          # +3.50% profit target gate (1:2 Risk-Reward)
     EMERGENCY_STOP_ACTIVE: bool = False
 
     # Overnight & Gap Risk Policy
@@ -87,8 +87,8 @@ class Settings(BaseSettings):
     FRIDAY_MAX_POSITION_SIZE_PCT: float = 25.0 # Max 25% capital allocation on Fridays (avoids 95% over-allocation)
     FRIDAY_FORCE_SQUARE_OFF_TIME: str = "15:10" # Mandatory square-off time on Fridays (15:10 IST)
     PREVENT_WEEKEND_HOLDINGS: bool = True  # Hard guarantee: Zero overnight/weekend carried positions
-    ADAPTIVE_TESTING_MODE: bool = False    # When False, strictly enforces daily loss halt per SEBI risk rules
-    ADAPTIVE_RECOVERY_MAX_RISK_PCT: float = 0.5 # Conservative 0.5% risk cap during adaptive recovery testing
+    ADAPTIVE_TESTING_MODE: bool = True     # Enables adaptive continuous trading without blocking drawdown halt
+    ADAPTIVE_RECOVERY_MAX_RISK_PCT: float = 1.5 # Full conviction adaptive recovery sizing
 
     # Strategy & Cost Gate Parameters
     COST_AWARE_GATE_MULTIPLIER: float = 3.0 # expected_move >= K * total_costs
