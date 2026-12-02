@@ -153,12 +153,15 @@ class LiveNseMarketDataProvider(MarketDataProvider):
             except Exception:
                 pass
 
-            # Only fetch quotes strictly for eligible candidate symbols and open positions
+            # Always include F&O option stock underlyings alongside eligible equity symbols
+            fno_stocks = {"RELIANCE", "TCS", "INFY", "SBIN", "HDFCBANK", "TATAMOTORS", "ITC"}
             min_price = getattr(settings, "MIN_STOCK_PRICE_INR", 100.0)
             symbols_to_fetch = [
                 s for s in UNIVERSE_SYMBOLS
                 if s in NSE_STOCKS and (
-                    s in open_symbols or (
+                    s in open_symbols
+                    or s in fno_stocks
+                    or (
                         self._last_known_prices.get(s, 999999.0) <= available_cash
                         and self._last_known_prices.get(s, 0.0) >= min_price
                     )
@@ -281,60 +284,29 @@ class LiveNseMarketDataProvider(MarketDataProvider):
     def get_quote(self, symbol: str) -> Quote:
         sym_clean = symbol.upper().replace(".NS", "")
         now_time = time.time()
-        if (sym_clean in self._live_symbols and sym_clean in self._quote_cache 
-                and not self._quote_cache[sym_clean].is_stale 
-                and (now_time - self._last_fetch_time < self._cache_ttl_seconds)):
+
+        # Trigger non-blocking background refresh if TTL expired
+        if now_time - self._last_fetch_time >= self._cache_ttl_seconds:
+            self._refresh_quotes_batch()
+
+        if sym_clean in self._quote_cache:
             return self._quote_cache[sym_clean]
-
-        # If not cached or stale, attempt fast_info lookup immediately
-        if sym_clean in NSE_STOCKS:
-            try:
-                yt = NSE_STOCKS[sym_clean]["yahoo_ticker"]
-                fi = yf.Ticker(yt).fast_info
-                last_p = getattr(fi, "last_price", None) or fi.get("lastPrice")
-                if last_p is not None and float(last_p) > 0:
-                    prev_c = getattr(fi, "previous_close", None) or fi.get("previousClose") or last_p
-                    open_p = getattr(fi, "open", None) or fi.get("open") or last_p
-                    high_p = getattr(fi, "day_high", None) or fi.get("dayHigh") or last_p
-                    low_p = getattr(fi, "day_low", None) or fi.get("dayLow") or last_p
-                    vol = getattr(fi, "last_volume", None) or fi.get("lastVolume") or 100000
-                    self._last_known_prices[sym_clean] = float(last_p)
-                    self._last_known_ohlc[sym_clean] = {
-                        "open": float(open_p),
-                        "high": float(high_p),
-                        "low": float(low_p),
-                        "volume": int(vol),
-                        "prev_close": float(prev_c)
-                    }
-                    self._live_symbols.add(sym_clean)
-                    quote = self._build_quote(
-                        symbol=sym_clean,
-                        price=float(last_p),
-                        open_p=float(open_p),
-                        high_p=float(high_p),
-                        low_p=float(low_p),
-                        volume=int(vol),
-                        prev_close=float(prev_c)
-                    )
-                    self._quote_cache[sym_clean] = quote
-                    return quote
-            except Exception as e:
-                logger.debug(f"Direct fast_info quote fetch failed for {sym_clean}: {e}")
-
-        # Trigger background refresh if not present
-        self._refresh_quotes_batch()
 
         # Fallback quote if symbol not in universe
         base_p = NSE_STOCKS.get(sym_clean, {}).get("base_price", 50.0)
         return self._build_quote(sym_clean, base_p, base_p, base_p * 1.01, base_p * 0.99, 100000, base_p, is_stale=True)
 
     def get_quotes(self, symbols: List[str]) -> Dict[str, Quote]:
-        # Trigger non-blocking refresh if TTL expired
+        # Trigger non-blocking refresh if TTL expired and return cached quotes immediately
         self._refresh_quotes_batch()
         result = {}
         for s in symbols:
             clean = s.upper().replace(".NS", "")
-            result[clean] = self.get_quote(clean)
+            if clean in self._quote_cache:
+                result[clean] = self._quote_cache[clean]
+            else:
+                base_p = NSE_STOCKS.get(clean, {}).get("base_price", 50.0)
+                result[clean] = self._build_quote(clean, base_p, base_p, base_p * 1.01, base_p * 0.99, 100000, base_p, is_stale=True)
         return result
 
     def get_historical_candles(self, symbol: str, timeframe: str = "1m", limit: int = 100) -> List[Candle]:

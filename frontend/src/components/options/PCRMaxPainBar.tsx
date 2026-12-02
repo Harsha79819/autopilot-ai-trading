@@ -157,13 +157,13 @@ export const PCRMaxPainBar: React.FC<PCRMaxPainBarProps> = ({ data, loading }) =
           </span>
         </div>
 
-        <div className="grid grid-cols-6 sm:grid-cols-11 gap-1.5">
+        <div className="flex sm:grid sm:grid-cols-11 gap-1.5 overflow-x-auto touch-scroll no-scrollbar pb-1 sm:pb-0">
           {data.pain_levels.map((lvl) => {
             const isSpotNear = Math.abs(lvl.strike - data.spot_price) <= 25;
             return (
               <div
                 key={lvl.strike}
-                className={`py-1.5 px-1 rounded-lg text-center transition-all ${
+                className={`min-w-[66px] sm:min-w-0 shrink-0 py-1.5 px-1.5 sm:px-1 rounded-lg text-center transition-all ${
                   lvl.is_max_pain
                     ? 'bg-cyan-500/20 border-2 border-cyan-400 text-cyan-300 font-bold shadow-md shadow-cyan-500/20 scale-105'
                     : isSpotNear

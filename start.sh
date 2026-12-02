@@ -46,9 +46,9 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# Wait up to 10 seconds for backend to become healthy
+# Wait up to 25 seconds for backend to become healthy
 echo "Waiting for backend services to initialize..."
-for i in {1..10}; do
+for i in {1..25}; do
     if curl -s http://127.0.0.1:8000/api/health > /dev/null; then
         echo "✅ Backend Engine is active and healthy!"
         break
@@ -68,4 +68,4 @@ echo "=========================================================="
 echo ""
 
 # Start frontend in Vite preview mode (low resource consumption)
-npx --prefix frontend vite preview --host --port 5173
+npm --prefix frontend run preview -- --host --port 5173

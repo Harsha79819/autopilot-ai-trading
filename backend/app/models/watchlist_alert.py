@@ -1,6 +1,6 @@
 """Database models for Watchlists, Price Alerts & In-App Notifications."""
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from backend.app.database import Base
 
@@ -41,7 +41,7 @@ class NotificationLog(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     title = Column(String(100), nullable=False)
-    message = Column(String(500), nullable=False)
+    message = Column(Text, nullable=False)
     severity = Column(String(20), default="INFO")  # INFO, WARNING, CRITICAL, SUCCESS
     category = Column(String(50), default="SYSTEM")  # PRICE_ALERT, RISK_BREACH, AI_BRIEFING, SYSTEM
     is_read = Column(Boolean, default=False, nullable=False)

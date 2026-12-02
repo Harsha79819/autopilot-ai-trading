@@ -11,7 +11,7 @@ export const FloatingChatButton: React.FC<FloatingChatButtonProps> = ({ onClick,
   if (isOpen) return null;
 
   return (
-    <div className="fixed right-4 sm:right-6 bottom-20 md:bottom-6 z-40 flex items-center gap-2">
+    <div className="hidden md:flex fixed right-4 sm:right-6 bottom-20 md:bottom-6 z-40 items-center gap-2">
       {/* Voice Mode Quick Launch Button ("Hey Darling") */}
       {onOpenVoice && (
         <button

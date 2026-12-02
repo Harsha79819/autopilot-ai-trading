@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Vault,
   ShieldCheck,
@@ -69,8 +69,11 @@ export const CapitalVaultManager: React.FC<CapitalVaultManagerProps> = ({ onTran
   const [newPinInput, setNewPinInput] = useState<string>('');
   const [confirmPinInput, setConfirmPinInput] = useState<string>('');
   const [changePinError, setChangePinError] = useState<string | null>(null);
+  const isFetchingVaultRef = useRef<boolean>(false);
 
   const fetchVault = async () => {
+    if (isFetchingVaultRef.current) return;
+    isFetchingVaultRef.current = true;
     try {
       const res = await api.getVaultStatus();
       setVaultData(res);
@@ -84,13 +87,17 @@ export const CapitalVaultManager: React.FC<CapitalVaultManagerProps> = ({ onTran
     } catch (err) {
       console.error('Failed to fetch vault status:', err);
     } finally {
+      isFetchingVaultRef.current = false;
       setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchVault();
-    const interval = setInterval(fetchVault, 5000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchVault();
+    }, 10000);
     return () => clearInterval(interval);
   }, []);
 

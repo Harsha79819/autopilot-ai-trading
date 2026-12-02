@@ -113,7 +113,7 @@ export const ProCommandBar: React.FC<ProCommandBarProps> = ({
             </span>
             <span className={`text-[11px] font-semibold flex items-center gap-0.5 ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
               {isPositive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-              {isPositive ? '+' : ''}{formatPct(netReturnPct)}
+              {formatPct(netReturnPct)}
             </span>
           </div>
 

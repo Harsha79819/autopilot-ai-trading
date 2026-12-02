@@ -803,14 +803,17 @@ class AutoPilotRunner:
 
                     # Immediate WhatsApp Alert on Circuit Breaker / Trading Halt
                     try:
+                        from backend.app.database import day_bounds_from_str
                         from backend.app.models.options_models import OptionsPortfolio
                         from backend.app.models.watchlist_alert import NotificationLog
                         from backend.app.services.whatsapp_service import WhatsAppAlertService
                         opt_port = db.query(OptionsPortfolio).filter(OptionsPortfolio.id == 1).first()
                         today_str = now_ist.strftime("%Y-%m-%d")
+                        day_start, day_end = day_bounds_from_str(today_str)
                         already_alerted = db.query(NotificationLog).filter(
                             NotificationLog.category == "TRADING_HALTED_ALERT",
-                            NotificationLog.created_at.like(f"{today_str}%")
+                            NotificationLog.created_at >= day_start,
+                            NotificationLog.created_at < day_end,
                         ).first()
 
                         if opt_port and opt_port.whatsapp_alerts_enabled and opt_port.whatsapp_phone and not already_alerted:

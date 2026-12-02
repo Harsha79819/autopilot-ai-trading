@@ -60,7 +60,12 @@ export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return true;
     }
   });
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      return 'options';
+    }
+    return 'dashboard';
+  });
   const [lastPortfolioUpdate, setLastPortfolioUpdate] = useState<number>(Date.now());
 
   const refreshPortfolio = useCallback(async () => {

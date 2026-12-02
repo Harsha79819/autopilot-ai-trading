@@ -64,12 +64,19 @@ const MainContent: React.FC = () => {
   // Pro Terminal Sub-Tabs: Instant tab switching & multi-tab split view
   type DashboardSubTab = 'ledger' | 'trading' | 'charts' | 'brain' | 'options' | 'split' | 'all';
   const [dashboardTab, setDashboardTab] = useState<DashboardSubTab>(() => {
-    return (localStorage.getItem('autopilot_dashboard_pro_tab') as DashboardSubTab) || 'all';
+    const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
+    const saved = localStorage.getItem('autopilot_dashboard_pro_tab') as DashboardSubTab | null;
+    if (isMobileView) {
+      return saved && saved !== 'all' && saved !== 'split' ? saved : 'trading';
+    }
+    return saved || 'all';
   });
   const [splitLeftTab, setSplitLeftTab] = useState<'ledger' | 'trading' | 'charts' | 'brain' | 'options'>('ledger');
   const [splitRightTab, setSplitRightTab] = useState<'ledger' | 'trading' | 'charts' | 'brain' | 'options'>('options');
   const [isExpandedHero, setIsExpandedHero] = useState<boolean>(() => {
+    const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
     const cached = localStorage.getItem('autopilot_expanded_hero');
+    if (isMobileView) return false;
     return cached !== null ? cached === 'true' : true;
   });
 
@@ -235,7 +242,7 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <main className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-5 pb-24 md:pb-12 relative z-10">
+    <main className="w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2.5 sm:py-5 pb-24 md:pb-12 relative z-10 overflow-x-hidden">
       {/* Persistent Delayed Data Warning Banner */}
       {aiStatus && aiStatus.is_realtime === false && (
         <div className="mb-3.5 w-full bg-amber-500/15 border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 shadow-lg animate-fade-in">
@@ -251,10 +258,10 @@ const MainContent: React.FC = () => {
         </div>
       )}
 
-      {/* Risk modal trigger floating button */}
+      {/* Risk modal trigger floating button (Desktop only; mobile accesses via More -> Risk Centre) */}
       <button
         onClick={() => setShowRiskModal(true)}
-        className="fixed right-4 sm:right-6 bottom-36 md:bottom-22 z-40 p-3 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/10 shadow-2xl transition-all cursor-pointer"
+        className="hidden md:flex fixed right-4 sm:right-6 bottom-36 md:bottom-22 z-40 p-3 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/10 shadow-2xl transition-all cursor-pointer"
         title="Open Risk Settings"
       >
         <Sliders className="w-5 h-5 text-accent-cyan" />
@@ -267,8 +274,8 @@ const MainContent: React.FC = () => {
         onOpenVoice={() => setShowVoiceModal(true)}
       />
 
-      {/* Master 2-Tab Dual Desk Navigation: 1. Main Equity Trading Desk | 2. Options Trading Desk */}
-      <div className="bg-[#0b0f19]/90 backdrop-blur-md border border-white/10 p-1.5 sm:p-2 rounded-2xl shadow-xl mb-4">
+      {/* Master 2-Tab Dual Desk Navigation (Desktop >= md; Mobile uses native MobileBottomNav) */}
+      <div className="hidden md:block bg-[#0b0f19]/90 backdrop-blur-md border border-white/10 p-1.5 sm:p-2 rounded-2xl shadow-xl mb-4">
         <div className="grid grid-cols-2 gap-2">
           {/* Tab 1: Main Trading Desk */}
           <button
@@ -405,8 +412,8 @@ const MainContent: React.FC = () => {
               </button>
             </div>
 
-            {/* Right: Multi-Tab Split Mode and Show All buttons */}
-            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+            {/* Right: Multi-Tab Split Mode and Show All buttons (Desktop only) */}
+            <div className="hidden md:flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
               <button
                 type="button"
                 onClick={() => handleSetDashboardTab(dashboardTab === 'split' ? 'ledger' : 'split')}

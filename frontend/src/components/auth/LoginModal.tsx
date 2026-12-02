@@ -44,13 +44,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Switch to Primary Demo Profile (Preserves ₹6,702.43 + all history)
+  // Switch to Primary Demo Profile (Preserves primary trading history)
   const handleSelectPrimaryProfile = async () => {
     setFeedback(null);
     try {
       await login('demo@autopilot.ai', 'demo1234');
       await refreshPortfolio();
-      setFeedback({ type: 'success', message: 'Switched to Primary Trading Desk (₹6,702.43 Cash Active)' });
+      setFeedback({ type: 'success', message: 'Switched to Primary Trading Desk' });
       setTimeout(() => {
         setFeedback(null);
         onClose();
@@ -219,15 +219,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
                 <div className="grid grid-cols-2 gap-2 pt-3 text-xs">
                   <div className="bg-slate-950/60 p-2.5 rounded-xl border border-white/5">
-                    <span className="text-slate-500 text-[10px] block">Options Available Cash</span>
+                    <span className="text-slate-500 text-[10px] block">Equity Available Cash</span>
                     <span className="text-sm font-mono font-bold text-white">
-                      {formatINR(portfolio?.cash_balance ?? 6702.43)}
+                      {formatINR(portfolio?.cash_balance ?? 0)}
                     </span>
                   </div>
                   <div className="bg-slate-950/60 p-2.5 rounded-xl border border-white/5">
-                    <span className="text-slate-500 text-[10px] block">Equity Net Realized</span>
-                    <span className="text-sm font-mono font-bold text-emerald-400">
-                      +{formatINR(portfolio?.realized_pnl ?? 1702.43)}
+                    <span className="text-slate-500 text-[10px] block">Equity Net P&L</span>
+                    <span className={`text-sm font-mono font-bold ${(portfolio?.metrics?.net_pnl ?? portfolio?.realized_pnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {(portfolio?.metrics?.net_pnl ?? portfolio?.realized_pnl ?? 0) >= 0 ? '+' : ''}
+                      {formatINR(portfolio?.metrics?.net_pnl ?? portfolio?.realized_pnl ?? 0)}
                     </span>
                   </div>
                 </div>
@@ -357,7 +358,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     <span className="text-xs font-bold text-white">Primary Trading Profile</span>
                   </div>
                   <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold">
-                    ₹6,702.43
+                    PRIMARY
                   </span>
                 </div>
 

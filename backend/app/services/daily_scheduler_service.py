@@ -16,10 +16,11 @@ from datetime import datetime, time, timedelta
 from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
 
-from backend.app.database import SessionLocal
+from backend.app.database import SessionLocal, day_bounds_from_str
 from backend.app.market_data.market_calendar import to_ist_datetime, is_trading_day
 from backend.app.models.options_models import OptionsPortfolio, OptionTrade
 from backend.app.models.portfolio import Portfolio
+from backend.app.models.runner_lock import RunnerLock
 from backend.app.models.watchlist_alert import NotificationLog
 from backend.app.services.whatsapp_service import WhatsAppAlertService
 
@@ -94,11 +95,13 @@ class DailySchedulerService:
     def has_slot_dispatched_today(cls, db: Session, slot_key: str, today_str: str) -> bool:
         """Checks if a scheduled message slot has already been dispatched today."""
         category = f"SCHEDULED_{slot_key}"
+        day_start, day_end = day_bounds_from_str(today_str)
         log_entry = (
             db.query(NotificationLog)
             .filter(
                 NotificationLog.category == category,
-                NotificationLog.created_at.like(f"{today_str}%")
+                NotificationLog.created_at >= day_start,
+                NotificationLog.created_at < day_end,
             )
             .first()
         )
@@ -397,6 +400,23 @@ class DailySchedulerService:
         if not force and cls.has_slot_dispatched_today(db, slot_key, today_str):
             logger.info(f"Slot {slot_key} already dispatched today ({today_str}). Skipping.")
             return {"success": False, "reason": "Already dispatched today"}
+
+        # Atomic DB lock prevents simultaneous multi-instance WhatsApp duplicate sends
+        if not force:
+            lock_key = f"sched_{slot_key}_{today_str}"[:50]
+            try:
+                now_utc = datetime.utcnow()
+                db.add(RunnerLock(
+                    lock_key=lock_key,
+                    owner_id=f"scheduler_{today_str}",
+                    heartbeat=now_utc,
+                    expires_at=now_utc + timedelta(hours=24),
+                ))
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.info(f"Slot {slot_key} already claimed by another instance ({today_str}). Skipping.")
+                return {"success": False, "reason": "Claimed by another instance"}
 
         payload = cls.build_message_and_voice(slot_key, now_ist, opt_port, main_port)
         text_message = payload["text"]

@@ -29,9 +29,13 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAccount, onOpe
         <div>
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-black text-white leading-tight tracking-tight">AutoPilot AI</span>
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-[8px] font-extrabold text-cyan-300 font-mono">
+            <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full border text-[8px] font-extrabold font-mono ${
+              aiStatus?.status === 'PAUSED' || isStopped
+                ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                : 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300'
+            }`}>
               <BrainCircuit className="w-2.5 h-2.5 animate-pulse text-cyan-400" />
-              94% AI
+              {isStopped ? 'HALTED' : aiStatus?.status === 'PAUSED' ? 'PAUSED' : 'AI LIVE'}
             </span>
           </div>
           <div className="flex items-center gap-1 text-[9px] text-emerald-400 font-mono font-medium">

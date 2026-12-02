@@ -259,17 +259,64 @@ export const DashboardDailyLedgerCard: React.FC = () => {
         );
       })()}
 
-      {/* Mobile Swipe Guidance Banner */}
-      <div className="sm:hidden flex items-center justify-between text-[11px] text-blue-300 bg-blue-950/50 border border-blue-500/20 px-3 py-1.5 rounded-lg mb-2.5">
-        <span className="flex items-center gap-1.5 font-medium">
-          <span>👈 👉</span>
-          <span>{t('అన్ని 11 కాలమ్స్ చూడటానికి స్క్రోల్ చేయండి', 'Swipe horizontally to view all 11 columns')}</span>
-        </span>
-        <span className="text-[10px] text-slate-400 font-mono">11 {t('కాలమ్స్', 'Cols')}</span>
+      {/* Mobile Card List (< sm) */}
+      <div className="sm:hidden space-y-2">
+        {displayData.length === 0 ? (
+          <div className="py-8 text-center text-slate-400 bg-slate-950/50 rounded-xl border border-white/10">
+            <Calendar className="w-7 h-7 text-slate-600 mx-auto mb-2" />
+            <p className="text-xs font-semibold text-slate-300">
+              {loading ? t('లోడ్ అవుతోంది...', 'Loading daily ledger...') : t('డేటా లభించలేదు', 'No daily ledger records yet')}
+            </p>
+          </div>
+        ) : (
+          displayData.map((row) => {
+            const isProfit = row.net_pnl > 0;
+            const isLoss = row.net_pnl < 0;
+            const isSelected = selectedDay?.day_number === row.day_number;
+            return (
+              <div
+                key={row.day_number}
+                onClick={() => setSelectedDay(isSelected ? null : row)}
+                className={`p-3 rounded-xl border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-blue-950/40 border-blue-500/40'
+                    : 'bg-slate-950/60 border-white/10'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                      row.day_number === maxRecordedDay
+                        ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
+                        : 'bg-white/5 text-slate-200'
+                    }`}>
+                      D{row.day_number}
+                    </span>
+                    <span className="text-xs text-slate-300 font-medium">{row.date}</span>
+                    {row.day_number === maxRecordedDay && (
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/20 text-amber-300">
+                        {t('నేడు', 'Latest')}
+                      </span>
+                    )}
+                  </div>
+                  <span className={`text-xs font-mono font-bold ${
+                    isProfit ? 'text-emerald-400' : isLoss ? 'text-rose-400' : 'text-slate-400'
+                  }`}>
+                    {isProfit ? `+${formatINR(row.net_pnl)}` : formatINR(row.net_pnl)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                  <span>Equity: <strong className="text-white">{formatINR(row.total_equity ?? row.closing_capital)}</strong></span>
+                  <span>{row.buys_count}B / {row.sells_count}S</span>
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
 
-      {/* Main Table Responsive Container */}
-      <div className="overflow-x-auto touch-scroll rounded-xl border border-white/10 bg-slate-950/60 shadow-inner">
+      {/* Main Table Responsive Container (Desktop >= sm) */}
+      <div className="hidden sm:block overflow-x-auto touch-scroll rounded-xl border border-white/10 bg-slate-950/60 shadow-inner">
         <table className="w-full min-w-[880px] text-left text-xs whitespace-nowrap">
           <thead className="bg-slate-900/90 text-slate-300 border-b border-white/10 text-[11px] uppercase tracking-wider">
             <tr>

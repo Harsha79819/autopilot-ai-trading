@@ -2,8 +2,11 @@
 import math
 import json
 import logging
+import threading
+import time as _time
 from datetime import datetime, date, time, timedelta
 from typing import Dict, List, Optional, Any, Tuple
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from backend.app.models.options_models import OptionsPortfolio, OptionPosition, OptionTrade
@@ -24,11 +27,16 @@ TP2_PERCENTAGE = 0.60  # +60% Realistic Exchange Upper Circuit Target Cap
 TRAILING_ACTIVATION_PCT = 0.25  # Activate trailing SL at +25% profit
 TRAILING_GIVEBACK_PCT = 0.12  # Keep 88% of peak gains (12% trailing distance)
 
+INDEX_YAHOO_TICKERS: Dict[str, str] = {
+    "NIFTY": "^NSEI",
+    "BANKNIFTY": "^NSEBANK",
+}
+
 SUPPORTED_UNDERLYINGS: Dict[str, Dict[str, Any]] = {
     "NIFTY": {
         "name": "NIFTY 50",
         "type": "INDEX",
-        "base_spot": 24150.0,
+        "base_spot": 25625.0,
         "lot_size": 25,
         "strike_step": 50,
         "iv_base": 0.135
@@ -36,7 +44,7 @@ SUPPORTED_UNDERLYINGS: Dict[str, Dict[str, Any]] = {
     "BANKNIFTY": {
         "name": "BANK NIFTY",
         "type": "INDEX",
-        "base_spot": 51200.0,
+        "base_spot": 63713.0,
         "lot_size": 15,
         "strike_step": 100,
         "iv_base": 0.160
@@ -195,6 +203,41 @@ class OptionsEngine:
     """Manages Multi-Asset Option Chains, Greeks, AutoPilot Execution, and Telemetry."""
     _consecutive_spike_counts: Dict[int, int] = {}
     _spot_cache: Dict[str, Tuple[float, float]] = {}
+    _spot_cache_ts: Dict[str, float] = {}
+    _spot_ttl_seconds: float = 20.0
+    _spot_refresh_lock = threading.Lock()
+    _spot_refreshing: bool = False
+
+    @classmethod
+    def _refresh_index_spots_bg(cls) -> None:
+        """Fetch real NIFTY (^NSEI) and BANKNIFTY (^NSEBANK) spots in a background thread."""
+        if market_provider.is_demo():
+            return
+        with cls._spot_refresh_lock:
+            if cls._spot_refreshing:
+                return
+            cls._spot_refreshing = True
+
+        def _worker():
+            try:
+                import yfinance as yf
+                for sym, yt in INDEX_YAHOO_TICKERS.items():
+                    try:
+                        fi = yf.Ticker(yt).fast_info
+                        last_p = getattr(fi, "last_price", None) or fi.get("lastPrice")
+                        prev_c = getattr(fi, "previous_close", None) or fi.get("previousClose") or last_p
+                        if last_p is not None and float(last_p) > 0:
+                            last_f = float(last_p)
+                            prev_f = float(prev_c) if prev_c and float(prev_c) > 0 else last_f
+                            chg_pct = ((last_f - prev_f) / prev_f) * 100.0 if prev_f > 0 else 0.0
+                            cls._spot_cache[sym] = (round(last_f, 2), round(chg_pct, 2))
+                            cls._spot_cache_ts[sym] = _time.time()
+                    except Exception as err:
+                        logger.debug(f"Background index spot fetch failed for {sym} ({yt}): {err}")
+            finally:
+                cls._spot_refreshing = False
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     @classmethod
     def get_supported_underlyings(cls) -> List[Dict[str, Any]]:
@@ -216,33 +259,40 @@ class OptionsEngine:
     @classmethod
     def get_underlying_spot(cls, underlying: str = "NIFTY") -> Tuple[float, float]:
         """
-        Derive realistic live spot price and day change % for index or stock.
+        Derive live spot price and day change % for index or stock without blocking HTTP requests.
         """
         sym = underlying.upper()
         cfg = SUPPORTED_UNDERLYINGS.get(sym, SUPPORTED_UNDERLYINGS["NIFTY"])
+        now_ts = _time.time()
 
         if cfg["type"] == "STOCK" and sym in UNIVERSE_SYMBOLS:
             try:
                 quote = market_provider.get_quote(sym)
                 if quote and quote.current_price > 0:
                     cls._spot_cache[sym] = (round(quote.current_price, 2), round(quote.change_pct, 2))
+                    cls._spot_cache_ts[sym] = now_ts
                     return cls._spot_cache[sym]
             except Exception as e:
                 logger.debug(f"Failed to fetch live quote for {sym}: {e}")
 
-        # If live quote fetch failed, fall back to last known cached spot first
         if sym in cls._spot_cache:
+            if cfg["type"] == "INDEX" and (now_ts - cls._spot_cache_ts.get(sym, 0.0) >= cls._spot_ttl_seconds):
+                cls._refresh_index_spots_bg()
             return cls._spot_cache[sym]
 
-        # For Indices or fallback stocks:
-        quotes = market_provider.get_quotes(UNIVERSE_SYMBOLS)
-        if quotes:
-            avg_change = sum(q.change_pct for q in quotes.values()) / len(quotes)
-        else:
-            avg_change = 0.0
+        # For Indices (NIFTY / BANKNIFTY): trigger non-blocking live ^NSEI/^NSEBANK fetch and return immediate estimate
+        if cfg["type"] == "INDEX":
+            cls._refresh_index_spots_bg()
+            quotes = market_provider.get_quotes(UNIVERSE_SYMBOLS)
+            avg_change = (sum(q.change_pct for q in quotes.values()) / len(quotes)) if quotes else 0.0
+            spot = round(cfg["base_spot"] * (1.0 + avg_change / 100.0), 2)
+            cls._spot_cache[sym] = (spot, round(avg_change, 2))
+            # Mark ts=0 so background fetch overwrites estimate as soon as ^NSEI/^NSEBANK arrives
+            cls._spot_cache_ts[sym] = 0.0
+            return cls._spot_cache[sym]
 
-        spot = round(cfg["base_spot"] * (1.0 + avg_change / 100.0), 2)
-        cls._spot_cache[sym] = (spot, round(avg_change, 2))
+        cls._spot_cache[sym] = (round(cfg["base_spot"], 2), 0.0)
+        cls._spot_cache_ts[sym] = now_ts
         return cls._spot_cache[sym]
 
     @classmethod
@@ -1001,44 +1051,63 @@ class OptionsEngine:
     def get_comparison_metrics(cls, db: Session, user_id: int) -> Dict[str, Any]:
         """
         Provide side-by-side performance audit: Equity Trading vs Options Trading.
+        Uses SQL aggregates to minimize remote DB round-trip and payload overhead.
         """
         equity_portfolio = db.query(Portfolio).filter(Portfolio.user_id == user_id).first()
-        equity_trades = db.query(Trade).filter(Trade.user_id == user_id).all() if equity_portfolio else []
 
-        # Closed sell positions: separate active trades from archived offline prototypes (e.g. TCS)
-        active_sells = [t for t in equity_trades if t.side == "SELL" and not getattr(t, "is_archived", False)]
-        archived_sells = [t for t in equity_trades if t.side == "SELL" and getattr(t, "is_archived", False)]
+        eq_total = eq_wins = eq_losses = eq_archived = 0
+        eq_net_pnl = eq_fees = eq_gross_wins = eq_gross_losses = archived_pnl = 0.0
+        if equity_portfolio:
+            is_active_sell = (Trade.side == "SELL") & (Trade.is_archived == False)
+            is_archived_sell = (Trade.side == "SELL") & (Trade.is_archived == True)
+            eq_agg = db.query(
+                func.coalesce(func.sum(case((is_active_sell, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((is_active_sell & (Trade.realized_pnl > 0), 1), else_=0)), 0),
+                func.coalesce(func.sum(case((is_active_sell & (Trade.realized_pnl < 0), 1), else_=0)), 0),
+                func.coalesce(func.sum(case((is_active_sell, Trade.realized_pnl), else_=0.0)), 0.0),
+                func.coalesce(func.sum(case((Trade.is_archived == False, Trade.total_charges), else_=0.0)), 0.0),
+                func.coalesce(func.sum(case((is_active_sell & (Trade.realized_pnl > 0), Trade.realized_pnl), else_=0.0)), 0.0),
+                func.coalesce(func.sum(case((is_active_sell & (Trade.realized_pnl < 0), Trade.realized_pnl), else_=0.0)), 0.0),
+                func.coalesce(func.sum(case((is_archived_sell, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((is_archived_sell, Trade.realized_pnl), else_=0.0)), 0.0),
+            ).filter(Trade.user_id == user_id).one()
 
-        eq_total = len(active_sells)
-        eq_wins = sum(1 for t in active_sells if t.realized_pnl > 0)
-        eq_losses = sum(1 for t in active_sells if t.realized_pnl < 0)
+            eq_total = int(eq_agg[0])
+            eq_wins = int(eq_agg[1])
+            eq_losses = int(eq_agg[2])
+            eq_net_pnl = round(float(eq_agg[3]), 2)
+            eq_fees = round(float(eq_agg[4]), 2)
+            eq_gross_wins = float(eq_agg[5])
+            eq_gross_losses = abs(float(eq_agg[6]))
+            eq_archived = int(eq_agg[7])
+            archived_pnl = round(float(eq_agg[8]), 2)
+
         eq_win_rate = round((eq_wins / eq_total * 100), 1) if eq_total > 0 else 0.0
-        eq_net_pnl = round(sum(t.realized_pnl for t in active_sells), 2)
-        eq_fees = round(sum(t.total_charges for t in equity_trades if not getattr(t, "is_archived", False)), 2)
         eq_initial_cap = equity_portfolio.initial_cash if equity_portfolio else 50000.0
         eq_roi = round((eq_net_pnl / eq_initial_cap) * 100.0, 2) if eq_initial_cap > 0 else 0.0
-
-        eq_gross_wins = sum(t.realized_pnl for t in active_sells if t.realized_pnl > 0)
-        eq_gross_losses = abs(sum(t.realized_pnl for t in active_sells if t.realized_pnl < 0))
         eq_profit_factor = round(eq_gross_wins / eq_gross_losses, 2) if eq_gross_losses > 0 else (99.0 if eq_gross_wins > 0 else 0.0)
-
-        archived_pnl = round(sum(t.realized_pnl for t in archived_sells), 2)
         all_time_pnl = round(equity_portfolio.realized_pnl, 2) if equity_portfolio else 0.0
 
         opt_portfolio = cls.get_or_create_portfolio(db, user_id)
-        opt_trades = db.query(OptionTrade).filter(OptionTrade.portfolio_id == opt_portfolio.id).all()
+        opt_agg = db.query(
+            func.count(OptionTrade.id),
+            func.coalesce(func.sum(case((OptionTrade.realized_pnl > 0, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((OptionTrade.realized_pnl < 0, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((OptionTrade.realized_pnl > 0, OptionTrade.realized_pnl), else_=0.0)), 0.0),
+            func.coalesce(func.sum(case((OptionTrade.realized_pnl < 0, OptionTrade.realized_pnl), else_=0.0)), 0.0),
+        ).filter(OptionTrade.portfolio_id == opt_portfolio.id).one()
 
-        opt_total = len(opt_trades)
-        opt_wins = sum(1 for t in opt_trades if t.realized_pnl > 0)
-        opt_losses = sum(1 for t in opt_trades if t.realized_pnl < 0)
+        opt_total = int(opt_agg[0])
+        opt_wins = int(opt_agg[1])
+        opt_losses = int(opt_agg[2])
         opt_win_rate = round((opt_wins / opt_total * 100), 1) if opt_total > 0 else 0.0
         opt_net_pnl = round(opt_portfolio.realized_pnl, 2)
         opt_fees = round(opt_portfolio.total_fees, 2)
         opt_initial_cap = opt_portfolio.initial_capital
         opt_roi = round((opt_net_pnl / opt_initial_cap) * 100.0, 2) if opt_initial_cap > 0 else 0.0
 
-        opt_gross_wins = sum(t.realized_pnl for t in opt_trades if t.realized_pnl > 0)
-        opt_gross_losses = abs(sum(t.realized_pnl for t in opt_trades if t.realized_pnl < 0))
+        opt_gross_wins = float(opt_agg[3])
+        opt_gross_losses = abs(float(opt_agg[4]))
         opt_profit_factor = round(opt_gross_wins / opt_gross_losses, 2) if opt_gross_losses > 0 else (99.0 if opt_gross_wins > 0 else 0.0)
 
         return {
@@ -1054,7 +1123,7 @@ class OptionsEngine:
                 "total_fees": eq_fees,
                 "roi_pct": eq_roi,
                 "profit_factor": eq_profit_factor,
-                "archived_trades": len(archived_sells),
+                "archived_trades": eq_archived,
                 "archived_pnl": archived_pnl,
                 "all_time_pnl": all_time_pnl,
                 "risk_profile": "స్థిరమైన పెట్టుబడి (Low-to-Medium Risk, Zero Decay)",

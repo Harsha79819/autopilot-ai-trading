@@ -2,7 +2,7 @@
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response, FileResponse
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from backend.app.database import get_db
@@ -65,14 +65,18 @@ def get_options_portfolio(
     """
     portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
 
-    # 1. Evaluate risk guardian (SL, TP, trailing SL, 15:10 IST square-off)
-    OptionsEngine.update_positions_and_check_risk(db, current_user.id)
-
-    # 2. Re-fetch open positions
+    # 1. Evaluate risk guardian only when open positions exist (avoids extra DB round-trips)
     open_positions = db.query(OptionPosition).filter(
         OptionPosition.portfolio_id == portfolio.id,
         OptionPosition.is_open == True
     ).all()
+    if open_positions:
+        OptionsEngine.update_positions_and_check_risk(db, current_user.id)
+        db.refresh(portfolio)
+        open_positions = db.query(OptionPosition).filter(
+            OptionPosition.portfolio_id == portfolio.id,
+            OptionPosition.is_open == True
+        ).all()
 
     pos_schemas: List[OptionPositionSchema] = []
     total_unrealized_pnl = 0.0
@@ -112,16 +116,15 @@ def get_options_portfolio(
             created_at=pos.created_at
         ))
 
-    # 4. Fetch closed trades (Windowed to 20 for ultra-low memory & fast polling)
-    total_trades = db.query(func.count(OptionTrade.id)).filter(OptionTrade.portfolio_id == portfolio.id).scalar() or 0
-    winning_trades = db.query(func.count(OptionTrade.id)).filter(
-        OptionTrade.portfolio_id == portfolio.id,
-        OptionTrade.realized_pnl > 0
-    ).scalar() or 0
-    losing_trades = db.query(func.count(OptionTrade.id)).filter(
-        OptionTrade.portfolio_id == portfolio.id,
-        OptionTrade.realized_pnl < 0
-    ).scalar() or 0
+    # 4. Fetch closed trades stats in one SQL query (Windowed to 20 recent rows)
+    agg = db.query(
+        func.count(OptionTrade.id),
+        func.coalesce(func.sum(case((OptionTrade.realized_pnl > 0, 1), else_=0)), 0),
+        func.coalesce(func.sum(case((OptionTrade.realized_pnl < 0, 1), else_=0)), 0),
+    ).filter(OptionTrade.portfolio_id == portfolio.id).one()
+    total_trades = int(agg[0] or 0)
+    winning_trades = int(agg[1] or 0)
+    losing_trades = int(agg[2] or 0)
     win_rate = round((winning_trades / total_trades * 100.0), 1) if total_trades > 0 else 0.0
 
     recent_trades = db.query(OptionTrade).filter(

@@ -111,17 +111,25 @@ async def lifespan(app: FastAPI):
         finally:
             db.close()
 
+    # Warm live index spot cache (^NSEI, ^NSEBANK) in background so Options Desk loads instantly
+    try:
+        from backend.app.services.options_engine import OptionsEngine
+        OptionsEngine._refresh_index_spots_bg()
+    except Exception:
+        pass
+
     # Start continuous background auto-pilot runner & daily WhatsApp scheduler
     if settings.AUTOPILOT_RUNNER_ENABLED:
         autopilot_runner.start()
-
-    from backend.app.services.daily_scheduler_service import daily_scheduler_worker
-    daily_scheduler_worker.start()
+        from backend.app.services.daily_scheduler_service import daily_scheduler_worker
+        daily_scheduler_worker.start()
 
     yield
 
     # Shutdown
-    daily_scheduler_worker.stop()
+    if settings.AUTOPILOT_RUNNER_ENABLED:
+        from backend.app.services.daily_scheduler_service import daily_scheduler_worker
+        daily_scheduler_worker.stop()
     autopilot_runner.stop()
     logger.info("AutoPilot AI Trading Platform shutdown complete.")
 

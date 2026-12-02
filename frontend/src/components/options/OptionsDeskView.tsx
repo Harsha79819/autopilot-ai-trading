@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Zap,
   ShieldCheck,
@@ -64,6 +64,8 @@ export const OptionsDeskView: React.FC = () => {
   const [isWeeklyArchiveModalOpen, setIsWeeklyArchiveModalOpen] = useState<boolean>(false);
   const [weeklyArchives, setWeeklyArchives] = useState<Array<{ week: string; filename: string; trade_count: number; file_size_kb: number; modified_at: string }>>([]);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const isFetchingRef = useRef<boolean>(false);
+  const activeUnderlyingRef = useRef<string>(selectedUnderlying);
 
   const handleOpenWeeklyArchives = async () => {
     setIsWeeklyArchiveModalOpen(true);
@@ -103,41 +105,59 @@ export const OptionsDeskView: React.FC = () => {
     }
   };
 
-  const fetchData = async (underlyingSymbol?: string) => {
-    const sym = underlyingSymbol || selectedUnderlying;
+  const fetchData = async (underlyingSymbol?: string, force: boolean = false) => {
+    const sym = underlyingSymbol || activeUnderlyingRef.current;
+    if (isFetchingRef.current && !force) return;
+    isFetchingRef.current = true;
     try {
-      const [chainData, sigData, portData, compData, pcrInfo] = await Promise.all([
-        api.getOptionsChain(sym),
+      // Fetch and render Option Chain immediately so UI never blocks on slower portfolio/analytics calls
+      const chainPromise = api.getOptionsChain(sym).then((chainData) => {
+        if (activeUnderlyingRef.current === sym) {
+          setChain(chainData);
+          setLoading(false);
+        }
+        return chainData;
+      });
+
+      const results = await Promise.allSettled([
+        chainPromise,
         api.getOptionsSignal(sym),
         api.getOptionsPortfolio(),
         api.getOptionsComparison(),
-        api.getPCRMaxPain(sym).catch(() => null)
+        api.getPCRMaxPain(sym)
       ]);
-      setChain(chainData);
-      setSignal(sigData);
-      setPortfolio(portData);
-      setComparison(compData);
-      if (pcrInfo) setPcrData(pcrInfo);
+
+      if (activeUnderlyingRef.current !== sym) return;
+      if (results[1].status === 'fulfilled') setSignal(results[1].value);
+      if (results[2].status === 'fulfilled') setPortfolio(results[2].value);
+      if (results[3].status === 'fulfilled') setComparison(results[3].value);
+      if (results[4].status === 'fulfilled' && results[4].value) setPcrData(results[4].value);
     } catch (err: any) {
       console.error('Error fetching options data:', err);
     } finally {
+      isFetchingRef.current = false;
       setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchUnderlyings();
-    fetchData(selectedUnderlying);
+  }, []);
+
+  useEffect(() => {
+    activeUnderlyingRef.current = selectedUnderlying;
+    fetchData(selectedUnderlying, true);
     const interval = setInterval(() => {
-      fetchData(selectedUnderlying);
-    }, 4000);
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchData(selectedUnderlying, false);
+    }, 5000);
     return () => clearInterval(interval);
   }, [selectedUnderlying]);
 
   const handleSelectUnderlying = (sym: string) => {
+    if (sym === selectedUnderlying) return;
+    activeUnderlyingRef.current = sym;
     setSelectedUnderlying(sym);
-    setLoading(true);
-    fetchData(sym);
   };
 
   const handleBuy = async (item: OptionStrikeItem, type: 'CE' | 'PE') => {
@@ -240,21 +260,21 @@ export const OptionsDeskView: React.FC = () => {
     : null;
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-4 sm:space-y-6 pb-12 w-full max-w-full overflow-x-hidden">
       {/* 1. Header Banner & Statutory Safeguard */}
-      <div className="bg-gradient-to-r from-amber-950/60 via-slate-900 to-indigo-950/60 border border-amber-600/30 rounded-2xl p-5 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-amber-950/60 via-slate-900 to-indigo-950/60 border border-amber-600/30 rounded-2xl p-3.5 sm:p-5 shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-1 text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 rounded-full flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 fill-amber-400" />
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 rounded-full flex items-center gap-1">
+                <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400" />
                 {t('⚡ F&O వర్చువల్ డెస్క్', '⚡ F&O VIRTUAL DESK')}
               </span>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium">
+              <span className="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium">
                 {t('₹5,000 స్వతంత్ర క్యాపిటల్', '₹5,000 Virtual Capital')}
               </span>
-              <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-                {t('1 లాట్ క్యాప్డ్ (-20% SL)', '1-LOT CAPPED (-20% SL)')}
+              <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                {t('1 లాట్ (-20% SL)', '1-LOT (-20% SL)')}
               </span>
 
               {/* AutoPilot Mode Toggle Switch */}
@@ -311,14 +331,14 @@ export const OptionsDeskView: React.FC = () => {
               </button>
             </div>
 
-            <h1 className="text-xl md:text-2xl font-black text-white mt-2 tracking-tight flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white mt-2 tracking-tight flex flex-wrap items-center gap-2">
               {chain?.underlying_name || chain?.underlying || 'NIFTY 50'} {t('ఆప్షన్స్ ట్రేడింగ్ డెస్క్', 'Options Trading Desk')}
-              <span className="text-xs font-normal text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded">
+              <span className="hidden sm:inline text-xs font-normal text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded">
                 {t('(చిన్న & పెద్ద అన్ని స్టాక్స్)', '(Multi-Asset Stock & Index Options)')}
               </span>
             </h1>
 
-            <p className="text-xs md:text-sm text-slate-300 mt-1">
+            <p className="hidden sm:block text-xs md:text-sm text-slate-300 mt-1">
               {t(
                 'సెబీ 93% నష్టాల నివారణకు -20% కఠినమైన స్టాప్ లాస్ మరియు 15:10 IST స్క్వేర్-ఆఫ్ తో రక్షించబడిన నిబంధనలు.',
                 'Enforces SEBI top-7% investor rules: Strict -20% Stop-Loss, trailing gains, and mandatory 15:10 IST square-off against Theta decay.'
@@ -461,9 +481,9 @@ export const OptionsDeskView: React.FC = () => {
             </span>
           </div>
           <div className="text-[11px] text-slate-400 mt-1 truncate">
-            {signal?.recommended_type === 'NONE'
+            {!signal?.recommended_type || signal.recommended_type === 'NONE'
               ? t('సైడ్‌వేస్ మార్కెట్ - తీటా డికే రిస్క్', 'Sideways - Theta Decay Risk')
-              : `${signal?.recommended_type} ${t('స్ట్రైక్ అనుకూలం', 'Contract Favored')}`}
+              : `${signal.recommended_type} ${t('స్ట్రైక్ అనుకూలం', 'Contract Favored')}`}
           </div>
         </div>
       </div>
@@ -1069,7 +1089,40 @@ export const OptionsDeskView: React.FC = () => {
               </button>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile Card View for Recent Closed Trades */}
+          <div className="md:hidden space-y-2">
+            {portfolio.recent_trades.map((tItem) => (
+              <div key={tItem.id} className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-xs text-white">{tItem.symbol}</span>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      tItem.option_type === 'CE' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+                    }`}>
+                      {tItem.option_type}
+                    </span>
+                  </div>
+                  <span className={`font-mono font-bold text-xs ${tItem.realized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {tItem.realized_pnl >= 0 ? '+' : ''}₹{tItem.realized_pnl.toFixed(2)} ({tItem.return_pct >= 0 ? '+' : ''}{tItem.return_pct.toFixed(1)}%)
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                  <span>In: ₹{tItem.entry_premium.toFixed(2)} → Out: ₹{tItem.exit_premium.toFixed(2)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedReplayTradeId(tItem.id)}
+                    className="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 font-sans font-semibold text-[10px] inline-flex items-center gap-1 border border-indigo-500/30 cursor-pointer"
+                  >
+                    <Play className="w-2.5 h-2.5 fill-current" />
+                    <span>{t('రిప్లే', 'Replay')}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
