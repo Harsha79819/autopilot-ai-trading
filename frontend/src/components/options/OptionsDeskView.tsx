@@ -45,16 +45,38 @@ import { BrokerBridgeModal } from './BrokerBridgeModal';
 import { TaxAndChargesModal } from './TaxAndChargesModal';
 import { MobileOptionsChainCard } from './MobileOptionsChainCard';
 
+const OPT_PORTFOLIO_CACHE_KEY = 'autopilot_options_portfolio_cache';
+const OPT_COMPARISON_CACHE_KEY = 'autopilot_options_comparison_cache';
+const OPT_CHAIN_CACHE_KEY = 'autopilot_options_chain_cache';
+
+function readCachedJson<T>(key: string): T | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedJson(key: string, value: unknown): void {
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {}
+}
+
 export const OptionsDeskView: React.FC = () => {
   const { language, t } = useLanguage();
   const [selectedUnderlying, setSelectedUnderlying] = useState<string>('NIFTY');
   const [underlyings, setUnderlyings] = useState<UnderlyingInfo[]>([]);
-  const [chain, setChain] = useState<OptionChainResponse | null>(null);
+  const [chain, setChain] = useState<OptionChainResponse | null>(() => readCachedJson<OptionChainResponse>(OPT_CHAIN_CACHE_KEY));
   const [signal, setSignal] = useState<OptionAISignal | null>(null);
-  const [portfolio, setPortfolio] = useState<OptionsPortfolio | null>(null);
-  const [comparison, setComparison] = useState<OptionsComparisonResponse | null>(null);
+  const [portfolio, setPortfolio] = useState<OptionsPortfolio | null>(() => readCachedJson<OptionsPortfolio>(OPT_PORTFOLIO_CACHE_KEY));
+  const [comparison, setComparison] = useState<OptionsComparisonResponse | null>(() => readCachedJson<OptionsComparisonResponse>(OPT_COMPARISON_CACHE_KEY));
   const [pcrData, setPcrData] = useState<PCRMaxPainData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => !readCachedJson<OptionChainResponse>(OPT_CHAIN_CACHE_KEY));
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [showRulesGuide, setShowRulesGuide] = useState<boolean>(false);
   const [orderFeedback, setOrderFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -114,6 +136,7 @@ export const OptionsDeskView: React.FC = () => {
       const chainPromise = api.getOptionsChain(sym).then((chainData) => {
         if (activeUnderlyingRef.current === sym) {
           setChain(chainData);
+          if (sym === 'NIFTY') writeCachedJson(OPT_CHAIN_CACHE_KEY, chainData);
           setLoading(false);
         }
         return chainData;
@@ -129,8 +152,14 @@ export const OptionsDeskView: React.FC = () => {
 
       if (activeUnderlyingRef.current !== sym) return;
       if (results[1].status === 'fulfilled') setSignal(results[1].value);
-      if (results[2].status === 'fulfilled') setPortfolio(results[2].value);
-      if (results[3].status === 'fulfilled') setComparison(results[3].value);
+      if (results[2].status === 'fulfilled') {
+        setPortfolio(results[2].value);
+        writeCachedJson(OPT_PORTFOLIO_CACHE_KEY, results[2].value);
+      }
+      if (results[3].status === 'fulfilled') {
+        setComparison(results[3].value);
+        writeCachedJson(OPT_COMPARISON_CACHE_KEY, results[3].value);
+      }
       if (results[4].status === 'fulfilled' && results[4].value) setPcrData(results[4].value);
     } catch (err: any) {
       console.error('Error fetching options data:', err);
@@ -144,15 +173,18 @@ export const OptionsDeskView: React.FC = () => {
     fetchUnderlyings();
   }, []);
 
+  const hasOpenPosition = Boolean(portfolio?.open_positions && portfolio.open_positions.length > 0);
+
   useEffect(() => {
     activeUnderlyingRef.current = selectedUnderlying;
     fetchData(selectedUnderlying, true);
+    const pollMs = hasOpenPosition ? 5000 : 15000;
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchData(selectedUnderlying, false);
-    }, 5000);
+    }, pollMs);
     return () => clearInterval(interval);
-  }, [selectedUnderlying]);
+  }, [selectedUnderlying, hasOpenPosition]);
 
   const handleSelectUnderlying = (sym: string) => {
     if (sym === selectedUnderlying) return;
@@ -401,7 +433,11 @@ export const OptionsDeskView: React.FC = () => {
             {t('వర్చువల్ క్యాష్ బ్యాలెన్స్', 'Virtual Cash Balance')}
           </div>
           <div className="text-xl md:text-2xl font-bold font-mono text-white mt-1">
-            ₹{portfolio?.cash_balance ? portfolio.cash_balance.toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '5,000.00'}
+            {portfolio ? (
+              `₹${portfolio.cash_balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+            ) : (
+              <span className="inline-block h-6 w-24 rounded bg-slate-800 animate-pulse align-middle" />
+            )}
           </div>
           <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
             <span>{t('ప్రారంభం: ₹5,000', 'Initial: ₹5,000')}</span>
@@ -427,13 +463,17 @@ export const OptionsDeskView: React.FC = () => {
             <div className={`text-xl md:text-2xl font-bold font-mono mt-1 ${
               (portfolio?.realized_pnl || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
             }`}>
-              {(portfolio?.realized_pnl || 0) >= 0 ? '+' : ''}₹{portfolio?.realized_pnl.toFixed(2) || '0.00'}
+              {portfolio ? (
+                `${portfolio.realized_pnl >= 0 ? '+' : ''}₹${portfolio.realized_pnl.toFixed(2)}`
+              ) : (
+                <span className="inline-block h-6 w-20 rounded bg-slate-800 animate-pulse align-middle" />
+              )}
             </div>
           </div>
           <div className="text-[11px] text-slate-500 mt-2 flex items-center justify-between pt-1 border-t border-slate-800/80">
-            <span>{t('విన్ రేట్:', 'Win Rate:')} {portfolio?.win_rate_pct || 0}%</span>
+            <span>{t('విన్ రేట్:', 'Win Rate:')} {portfolio?.win_rate_pct ?? 0}%</span>
             <span className="text-rose-400 font-mono font-medium">
-              {t('ఫీజులు:', 'Levies:')} -₹{(portfolio?.total_fees || 240).toFixed(0)}
+              {t('ఫీజులు:', 'Levies:')} -₹{(portfolio?.total_fees ?? 0).toFixed(0)}
             </span>
           </div>
         </div>
