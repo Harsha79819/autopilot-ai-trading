@@ -48,6 +48,16 @@ def get_option_chain(underlying: str = Query("NIFTY", description="Underlying sy
     return OptionsEngine.get_option_chain(underlying=underlying)
 
 
+@router.get("/chart")
+def get_options_chart(
+    underlying: str = Query("NIFTY", description="Underlying symbol"),
+    timeframe: str = Query("5m", pattern="^(1m|5m|15m)$"),
+    limit: int = Query(48, ge=12, le=120),
+):
+    """Get intraday spot + ATM CE/PE option premium candlestick data and day high/low range metrics."""
+    return OptionsEngine.get_options_chart_data(underlying=underlying, timeframe=timeframe, limit=limit)
+
+
 @router.get("/signal", response_model=AISignalResponse)
 def get_ai_signal(underlying: str = Query("NIFTY", description="Underlying symbol")):
     """Get AI directional recommendation for any stock or index option."""

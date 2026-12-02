@@ -422,6 +422,63 @@ def test_options_post_exit_cooldown_and_underlying_block(db, test_user):
         assert mock_place.call_args.kwargs["underlying"] != "TCS"
 
 
+def test_options_adaptive_sl_wait_and_chart_endpoint(db, test_user, auth_headers):
+    """Verify mild SL dip waits adaptive window for bounce while deep/sustained breach exits, plus chart API."""
+    from datetime import datetime
+    from unittest.mock import patch
+
+    portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
+    pos = OptionPosition(
+        portfolio_id=portfolio.id,
+        symbol="NIFTY25600CE",
+        underlying="NIFTY",
+        strike_price=25600.0,
+        option_type="CE",
+        expiry_date="03-DEC-2026",
+        lot_size=25,
+        quantity=25,
+        entry_premium=100.0,
+        current_premium=100.0,
+        peak_premium=100.0,
+        stop_loss_premium=80.0,
+        target_premium=140.0,
+        trailing_stop_premium=80.0,
+        is_open=True,
+    )
+    db.add(pos)
+    db.commit()
+    OptionsEngine._sl_breach_state.pop(pos.id, None)
+
+    with patch("backend.app.services.options_engine.OptionsEngine.get_underlying_spot", return_value=(25550.0, -0.3)), \
+         patch("backend.app.services.options_engine.black_scholes_price", return_value=77.0), \
+         patch("backend.app.services.options_engine.to_ist_datetime", return_value=datetime(2026, 12, 2, 11, 0, 0)):
+        # Tick 1 & Tick 2 mild -23% breach in calm market: wait for bounce
+        a1 = OptionsEngine.update_positions_and_check_risk(db, test_user.id)
+        db.refresh(pos)
+        assert a1 == [] and pos.is_open is True
+
+        a2 = OptionsEngine.update_positions_and_check_risk(db, test_user.id)
+        db.refresh(pos)
+        assert a2 == [] and pos.is_open is True
+
+        # Tick 3 sustained breach: exit confirmed
+        a3 = OptionsEngine.update_positions_and_check_risk(db, test_user.id)
+        db.refresh(pos)
+        assert len(a3) == 1 and a3[0]["action"] == "STOP_LOSS"
+        assert pos.is_open is False
+
+    # Verify /api/options/chart endpoint returns candles + day low/high range
+    client = TestClient(app)
+    res_chart = client.get("/api/options/chart?underlying=NIFTY&timeframe=5m", headers=auth_headers)
+    assert res_chart.status_code == 200
+    c_json = res_chart.json()
+    assert c_json["underlying"] == "NIFTY"
+    assert c_json["spot_day_low"] <= c_json["spot_day_high"]
+    assert "ce_summary" in c_json and "pe_summary" in c_json
+    assert len(c_json["candles"]) >= 8
+
+
+
 
 
 

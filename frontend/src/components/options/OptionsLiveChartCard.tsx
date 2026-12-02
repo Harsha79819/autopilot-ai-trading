@@ -1,0 +1,368 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { BarChart2, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
+import { api } from '../../services/api';
+import { OptionsChartCandle, OptionsChartResponse } from '../../types';
+import { useLanguage } from '../../context/LanguageContext';
+
+interface OptionsLiveChartCardProps {
+  underlying: string;
+}
+
+type SeriesMode = 'SPOT' | 'CE' | 'PE';
+type ChartType = 'candles' | 'area';
+
+/**
+ * Interactive Options Candlestick & Area Chart showing Today's Day Low, Current Buy Price,
+ * Day High / Projected Max, and Buy Zone BEFORE placing an option trade.
+ */
+export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({ underlying }) => {
+  const { t } = useLanguage();
+  const [timeframe, setTimeframe] = useState<'1m' | '5m' | '15m'>('5m');
+  const [seriesMode, setSeriesMode] = useState<SeriesMode>('CE');
+  const [chartType, setChartType] = useState<ChartType>('candles');
+  const [data, setData] = useState<OptionsChartResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const loadChart = async (sym: string, tf: '1m' | '5m' | '15m') => {
+    try {
+      const res = await api.getOptionsChart(sym, tf);
+      setData(res);
+    } catch (err) {
+      console.error('Options chart fetch failed:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setLoading((prev) => (data?.underlying === underlying ? prev : true));
+    setHoveredIdx(null);
+    loadChart(underlying, timeframe);
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadChart(underlying, timeframe);
+    }, 20000);
+    return () => clearInterval(id);
+  }, [underlying, timeframe]);
+
+  const seriesCandles = useMemo(() => {
+    if (!data?.candles) return [];
+    return data.candles.map((c: OptionsChartCandle) => {
+      if (seriesMode === 'CE') {
+        return { timestamp: c.timestamp, open: c.ce_open, high: c.ce_high, low: c.ce_low, close: c.ce_close };
+      }
+      if (seriesMode === 'PE') {
+        return { timestamp: c.timestamp, open: c.pe_open, high: c.pe_high, low: c.pe_low, close: c.pe_close };
+      }
+      return { timestamp: c.timestamp, open: c.open, high: c.high, low: c.low, close: c.close };
+    });
+  }, [data, seriesMode]);
+
+  const { minVal, maxVal, span } = useMemo(() => {
+    if (seriesCandles.length === 0) return { minVal: 0, maxVal: 100, span: 100 };
+    const lows = seriesCandles.map((c) => c.low);
+    const highs = seriesCandles.map((c) => c.high);
+    const lo = Math.min(...lows);
+    const hi = Math.max(...highs);
+    const pad = Math.max((hi - lo) * 0.08, lo * 0.002, 0.25);
+    return { minVal: lo - pad, maxVal: hi + pad, span: hi - lo + 2 * pad || 1 };
+  }, [seriesCandles]);
+
+  const activeRange = useMemo(() => {
+    if (!data) return null;
+    if (seriesMode === 'CE') {
+      return {
+        label: data.ce_summary.symbol,
+        dayLow: data.ce_summary.day_low,
+        current: data.ce_summary.current,
+        dayHigh: data.ce_summary.day_high,
+        projectedMax: data.ce_summary.projected_max,
+        stopLoss: data.ce_summary.stop_loss,
+      };
+    }
+    if (seriesMode === 'PE') {
+      return {
+        label: data.pe_summary.symbol,
+        dayLow: data.pe_summary.day_low,
+        current: data.pe_summary.current,
+        dayHigh: data.pe_summary.day_high,
+        projectedMax: data.pe_summary.projected_max,
+        stopLoss: data.pe_summary.stop_loss,
+      };
+    }
+    return {
+      label: `${data.underlying} SPOT`,
+      dayLow: data.spot_day_low,
+      current: data.spot_current,
+      dayHigh: data.spot_day_high,
+      projectedMax: data.spot_day_high,
+      stopLoss: null as number | null,
+    };
+  }, [data, seriesMode]);
+
+  const rangePositionPct = useMemo(() => {
+    if (!activeRange) return 50;
+    const width = Math.max(activeRange.dayHigh - activeRange.dayLow, 0.01);
+    return Math.round(Math.max(0, Math.min(100, ((activeRange.current - activeRange.dayLow) / width) * 100)));
+  }, [activeRange]);
+
+  const hoveredCandle = hoveredIdx !== null ? seriesCandles[hoveredIdx] : seriesCandles[seriesCandles.length - 1];
+
+  // SVG dimensions
+  const width = 640;
+  const height = 210;
+  const padX = 12;
+  const padY = 14;
+  const plotW = width - padX * 2;
+  const plotH = height - padY * 2;
+  const toY = (val: number) => padY + ((maxVal - val) / span) * plotH;
+
+  const linePath = useMemo(() => {
+    if (seriesCandles.length === 0) return '';
+    return seriesCandles
+      .map((c, idx) => {
+        const x = padX + ((idx + 0.5) / seriesCandles.length) * plotW;
+        const y = toY(c.close);
+        return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  }, [seriesCandles, maxVal, span]);
+
+  const areaPath = useMemo(() => {
+    if (!linePath || seriesCandles.length === 0) return '';
+    const lastX = padX + ((seriesCandles.length - 0.5) / seriesCandles.length) * plotW;
+    const firstX = padX + (0.5 / seriesCandles.length) * plotW;
+    return `${linePath} L${lastX.toFixed(1)},${(height - padY).toFixed(1)} L${firstX.toFixed(1)},${(height - padY).toFixed(1)} Z`;
+  }, [linePath, seriesCandles]);
+
+  const formatTime = (iso: string) => {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    } catch {
+      return '';
+    }
+  };
+
+  if (loading && !data) {
+    return (
+      <div className="p-6 flex items-center justify-center text-xs text-slate-400">
+        <RefreshCw className="w-4 h-4 animate-spin mr-2 text-cyan-400" />
+        {t('ఆప్షన్ క్యాండిల్ చార్ట్ లోడ్ అవుతోంది...', 'Loading Live Option Candlestick Chart...')}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Controls Row: Spot vs Call (CE) vs Put (PE), Candles vs Area, Timeframe */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => setSeriesMode('CE')}
+            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+              seriesMode === 'CE' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            {data?.atm_strike || ''} CE
+          </button>
+          <button
+            type="button"
+            onClick={() => setSeriesMode('PE')}
+            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+              seriesMode === 'PE' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            {data?.atm_strike || ''} PE
+          </button>
+          <button
+            type="button"
+            onClick={() => setSeriesMode('SPOT')}
+            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+              seriesMode === 'SPOT' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            {data?.underlying || underlying} Spot
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-0.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-[10px] font-bold">
+            <button
+              type="button"
+              onClick={() => setChartType('candles')}
+              className={`px-2 py-1 rounded-lg cursor-pointer ${chartType === 'candles' ? 'bg-indigo-600 text-white' : 'text-slate-400'}`}
+            >
+              Candles
+            </button>
+            <button
+              type="button"
+              onClick={() => setChartType('area')}
+              className={`px-2 py-1 rounded-lg cursor-pointer ${chartType === 'area' ? 'bg-indigo-600 text-white' : 'text-slate-400'}`}
+            >
+              Graph
+            </button>
+          </div>
+
+          <div className="flex items-center gap-0.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-[10px] font-mono font-bold">
+            {(['1m', '5m', '15m'] as const).map((tf) => (
+              <button
+                key={tf}
+                type="button"
+                onClick={() => setTimeframe(tf)}
+                className={`px-2 py-1 rounded-lg cursor-pointer ${
+                  timeframe === tf ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'text-slate-400'
+                }`}
+              >
+                {tf}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Before-You-Buy Day Low / Current Buy Price / Day High & Projected Max Strip */}
+      {activeRange && (
+        <div className="bg-slate-950/75 border border-slate-800/80 rounded-xl p-3 space-y-2">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="bg-slate-900/90 rounded-lg p-2 border border-slate-800">
+              <div className="text-[10px] text-slate-400 uppercase">{t('ఈ రోజు కనిష్టం (Low)', 'Day Low')}</div>
+              <div className="text-xs sm:text-sm font-mono font-bold text-rose-300">
+                ₹{activeRange.dayLow.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="bg-indigo-950/40 rounded-lg p-2 border border-indigo-500/40">
+              <div className="text-[10px] text-indigo-300 uppercase">{t('ప్రస్తుత కొనుగోలు ధర', 'Current Price')}</div>
+              <div className="text-xs sm:text-sm font-mono font-black text-white">
+                ₹{activeRange.current.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="bg-slate-900/90 rounded-lg p-2 border border-slate-800">
+              <div className="text-[10px] text-slate-400 uppercase">
+                {seriesMode === 'SPOT' ? t('ఈ రోజు గరిష్టం (High)', 'Day High') : t('గరిష్ట అంచనా (+40%)', 'Day High / Target')}
+              </div>
+              <div className="text-xs sm:text-sm font-mono font-bold text-emerald-300">
+                ₹{activeRange.dayHigh.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                {seriesMode !== 'SPOT' && (
+                  <span className="block text-[9px] text-emerald-400/90">Target: ₹{activeRange.projectedMax.toFixed(2)}</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Visual Range Position Meter */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="text-slate-400">
+                {activeRange.label} • {t('రోజు రేంజ్‌లో స్థానం:', 'Intraday Range Position:')} <strong className="text-white">{rangePositionPct}%</strong>
+              </span>
+              <span className={`font-bold px-2 py-0.5 rounded-full ${
+                rangePositionPct <= 35
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : rangePositionPct >= 75
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'bg-cyan-500/20 text-cyan-300'
+              }`}>
+                {rangePositionPct <= 35
+                  ? t('తక్కువ ధర జోన్ (Good Dip)', 'Near Day Low (Dip Zone)')
+                  : rangePositionPct >= 75
+                  ? t('గరిష్ట ధర దగ్గర (Caution)', 'Near Day High (Wait Dip)')
+                  : t('మధ్యస్థ రేంజ్ (Momentum)', 'Mid Range (Active)')}
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-slate-800 relative overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 via-cyan-500 to-amber-500 rounded-full"
+                style={{ width: `${Math.max(6, rangePositionPct)}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Selected / Hovered OHLC Bar */}
+      {hoveredCandle && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/70 text-[10px] font-mono text-slate-300">
+          <span className="text-cyan-300 font-bold">{formatTime(hoveredCandle.timestamp)} IST</span>
+          <span>O: <strong className="text-white">₹{hoveredCandle.open.toFixed(2)}</strong></span>
+          <span>H: <strong className="text-emerald-400">₹{hoveredCandle.high.toFixed(2)}</strong></span>
+          <span>L: <strong className="text-rose-400">₹{hoveredCandle.low.toFixed(2)}</strong></span>
+          <span>C: <strong className="text-white">₹{hoveredCandle.close.toFixed(2)}</strong></span>
+        </div>
+      )}
+
+      {/* Responsive SVG Candlestick / Area Chart */}
+      <div className="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-2 overflow-hidden">
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-48 sm:h-56 select-none touch-pan-y">
+          <defs>
+            <linearGradient id="optChartArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={seriesMode === 'PE' ? '#F43F5E' : '#10B981'} stopOpacity="0.35" />
+              <stop offset="100%" stopColor={seriesMode === 'PE' ? '#F43F5E' : '#10B981'} stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+
+          {/* Horizontal Grid Lines */}
+          {[0.2, 0.5, 0.8].map((frac) => {
+            const y = padY + frac * plotH;
+            const priceLabel = (maxVal - frac * span).toFixed(seriesMode === 'SPOT' ? 0 : 2);
+            return (
+              <g key={frac}>
+                <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
+                <text x={width - padX - 2} y={y - 3} textAnchor="end" fill="#64748b" fontSize="9" fontFamily="monospace">
+                  ₹{priceLabel}
+                </text>
+              </g>
+            );
+          })}
+
+          {chartType === 'area' ? (
+            <>
+              <path d={areaPath} fill="url(#optChartArea)" />
+              <path
+                d={linePath}
+                fill="none"
+                stroke={seriesMode === 'PE' ? '#FB7185' : seriesMode === 'CE' ? '#34D399' : '#22D3EE'}
+                strokeWidth="2.2"
+              />
+            </>
+          ) : (
+            seriesCandles.map((c, idx) => {
+              const slotW = plotW / Math.max(seriesCandles.length, 1);
+              const cx = padX + (idx + 0.5) * slotW;
+              const candleW = Math.max(3, Math.min(10, slotW * 0.62));
+              const isBull = c.close >= c.open;
+              const color = isBull ? '#10B981' : '#F43F5E';
+              const yHigh = toY(c.high);
+              const yLow = toY(c.low);
+              const yOpen = toY(c.open);
+              const yClose = toY(c.close);
+              const bodyTop = Math.min(yOpen, yClose);
+              const bodyH = Math.max(2, Math.abs(yClose - yOpen));
+              return (
+                <g
+                  key={idx}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onClick={() => setHoveredIdx(idx)}
+                  className="cursor-pointer"
+                >
+                  <line x1={cx} y1={yHigh} x2={cx} y2={yLow} stroke={color} strokeWidth="1.3" />
+                  <rect
+                    x={cx - candleW / 2}
+                    y={bodyTop}
+                    width={candleW}
+                    height={bodyH}
+                    rx="1"
+                    fill={color}
+                    opacity={hoveredIdx === idx ? 1 : 0.88}
+                  />
+                </g>
+              );
+            })
+          )}
+        </svg>
+      </div>
+    </div>
+  );
+};

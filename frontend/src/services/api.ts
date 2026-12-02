@@ -18,6 +18,7 @@ import {
   DailyLedgerEntry,
   DailyLedgerResponse,
   OptionChainResponse,
+  OptionsChartResponse,
   OptionAISignal,
   OptionsPortfolio,
   OptionsComparisonResponse,
@@ -567,6 +568,15 @@ export const api = {
   async getOptionsChain(underlying: string = 'NIFTY'): Promise<OptionChainResponse> {
     const res = await fetch(`${BASE_URL}/options/chain?underlying=${encodeURIComponent(underlying)}`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error('Failed to fetch options chain');
+    return res.json();
+  },
+
+  async getOptionsChart(underlying: string = 'NIFTY', timeframe: '1m' | '5m' | '15m' = '5m'): Promise<OptionsChartResponse> {
+    const res = await fetch(
+      `${BASE_URL}/options/chart?underlying=${encodeURIComponent(underlying)}&timeframe=${timeframe}`,
+      { headers: getAuthHeaders() }
+    );
+    if (!res.ok) throw new Error('Failed to fetch options chart');
     return res.json();
   },
 

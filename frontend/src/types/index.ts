@@ -620,4 +620,46 @@ export interface BrokerBridgeConfig {
   supported_brokers: SupportedBroker[];
 }
 
+export interface OptionsChartCandle {
+  timestamp: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  ce_open: number;
+  ce_high: number;
+  ce_low: number;
+  ce_close: number;
+  pe_open: number;
+  pe_high: number;
+  pe_low: number;
+  pe_close: number;
+}
+
+export interface OptionContractRangeSummary {
+  symbol: string;
+  day_low: number;
+  current: number;
+  day_high: number;
+  projected_max: number;
+  stop_loss: number;
+}
+
+export interface OptionsChartResponse {
+  underlying: string;
+  underlying_name: string;
+  timeframe: string;
+  atm_strike: number;
+  spot_current: number;
+  spot_change_pct: number;
+  spot_day_low: number;
+  spot_day_high: number;
+  spot_range_pct: number;
+  buy_zone: 'NEAR_DAY_LOW' | 'MID_RANGE' | 'NEAR_DAY_HIGH';
+  ce_summary: OptionContractRangeSummary;
+  pe_summary: OptionContractRangeSummary;
+  candles: OptionsChartCandle[];
+}
+
 
