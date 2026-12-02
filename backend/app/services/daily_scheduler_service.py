@@ -487,11 +487,15 @@ class DailySchedulerService:
 
     @classmethod
     def check_and_dispatch_active_slots(cls, db: Session) -> List[Dict[str, Any]]:
-        """Evaluates current IST time against all scheduled slots and fires overdue/active ones."""
+        """Evaluates current IST time against active slot windows and holds all messages during night quiet hours."""
         now_ist = to_ist_datetime(datetime.utcnow())
         cur_time = now_ist.time()
         today_str = now_ist.strftime("%Y-%m-%d")
         is_trading = is_trading_day(now_ist)
+
+        # Hold all scheduled WhatsApp notifications overnight (21:00 IST -> 08:55 IST) until morning briefing
+        if cur_time >= time(21, 0) or cur_time < time(8, 55):
+            return []
 
         dispatched = []
 
@@ -503,9 +507,11 @@ class DailySchedulerService:
                 continue
 
             target_time = config["target_time"]
+            window_end = config.get("window_end")
 
-            # Slot is active if current time is past target_time today and it hasn't fired yet
-            if cur_time >= target_time:
+            # Only dispatch inside the slot's active window [target_time, window_end]
+            # so late restarts/deploys never replay expired morning/evening messages
+            if target_time <= cur_time and (window_end is None or cur_time <= window_end):
                 if not cls.has_slot_dispatched_today(db, slot_key, today_str):
                     logger.info(f"Triggering scheduled dispatch for slot '{slot_key}' at {now_ist.isoformat()}")
                     res = cls.dispatch_slot(slot_key, db=db, force=False)

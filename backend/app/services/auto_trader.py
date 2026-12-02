@@ -816,7 +816,9 @@ class AutoPilotRunner:
                             NotificationLog.created_at < day_end,
                         ).first()
 
-                        if opt_port and opt_port.whatsapp_alerts_enabled and opt_port.whatsapp_phone and not already_alerted:
+                        cur_ist_time = now_ist.time()
+                        is_quiet_hours = cur_ist_time >= datetime.strptime("21:00", "%H:%M").time() or cur_ist_time < datetime.strptime("08:55", "%H:%M").time()
+                        if opt_port and opt_port.whatsapp_alerts_enabled and opt_port.whatsapp_phone and not already_alerted and not is_quiet_hours:
                             halt_msg = (
                                 f"🚨 *AutoPilot అలర్ట్: ట్రేడింగ్ తాత్కాలికంగా ఆపివేయబడింది!* 🛑\n"
                                 f"━━━━━━━━━━━━━━━━━━\n"
