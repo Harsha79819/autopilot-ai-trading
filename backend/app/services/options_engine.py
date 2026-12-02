@@ -207,6 +207,8 @@ class OptionsEngine:
     _spot_ttl_seconds: float = 20.0
     _spot_refresh_lock = threading.Lock()
     _spot_refreshing: bool = False
+    POST_EXIT_COOLDOWN_SECONDS: int = 300
+    SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30
 
     @classmethod
     def _refresh_index_spots_bg(cls) -> None:
@@ -976,14 +978,18 @@ class OptionsEngine:
         }
 
     @classmethod
-    def scan_all_options_opportunities(cls) -> Optional[Dict[str, Any]]:
+    def scan_all_options_opportunities(cls, excluded_underlyings: Optional[set] = None) -> Optional[Dict[str, Any]]:
         """
-        Scan all supported underlyings and return the highest conviction option setup.
+        Scan all supported underlyings and return the highest conviction option setup,
+        skipping any underlyings currently in post-exit cooldown.
         """
         best_candidate: Optional[Dict[str, Any]] = None
         highest_confidence = 0.0
+        blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
 
         for sym in SUPPORTED_UNDERLYINGS.keys():
+            if sym.upper() in blocked:
+                continue
             signal = cls.evaluate_ai_signal(sym)
             # High Conviction Gate: Only enter trades with >= 72.0% AI confidence to minimize loss risk
             if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 72.0:
@@ -999,7 +1005,8 @@ class OptionsEngine:
         Executed on every background auto-pilot tick:
         1. Evaluates SL, TP, Trailing SL, and 15:10 IST square-off.
         2. If portfolio has autopilot enabled, no open position, and time is < 13:30 IST:
-           Scans all underlyings and executes top AI option trade with >= 72% conviction!
+           Enforces post-exit cooldowns to avoid immediate re-entry churn, then
+           scans remaining underlyings and executes top AI option trade with >= 72% conviction!
         """
         portfolio = cls.get_or_create_portfolio(db, user_id)
 
@@ -1009,7 +1016,8 @@ class OptionsEngine:
         if not portfolio.is_autopilot_enabled:
             return {"status": "DISABLED", "exits": exits}
 
-        now_ist = to_ist_datetime(datetime.utcnow())
+        now_utc = datetime.utcnow()
+        now_ist = to_ist_datetime(now_utc)
         # Golden Hours Rule: No new option entries after 13:30 IST to prevent late-day time decay traps
         if now_ist.hour > 13 or (now_ist.hour == 13 and now_ist.minute >= 30):
             return {"status": "CUTOFF_PASSED", "reason": "No entries after 13:30 IST to avoid theta trap", "exits": exits}
@@ -1023,8 +1031,33 @@ class OptionsEngine:
         if open_pos:
             return {"status": "POSITION_HELD", "symbol": open_pos.symbol, "exits": exits}
 
-        # Scan for best trade opportunity
-        best = cls.scan_all_options_opportunities()
+        # 2. Anti-churn / Re-entry Cooldown Guard:
+        # Never immediately re-buy right after a manual exit, SL, or target hit.
+        cooldown_cutoff = now_utc - timedelta(minutes=cls.SAME_UNDERLYING_COOLDOWN_MINUTES)
+        recent_exits = (
+            db.query(OptionTrade)
+            .filter(
+                OptionTrade.portfolio_id == portfolio.id,
+                OptionTrade.exit_time >= cooldown_cutoff,
+            )
+            .order_by(OptionTrade.exit_time.desc())
+            .all()
+        )
+        if recent_exits:
+            latest_exit = recent_exits[0]
+            secs_since_exit = (now_utc - latest_exit.exit_time).total_seconds()
+            if secs_since_exit < cls.POST_EXIT_COOLDOWN_SECONDS:
+                remaining = int(cls.POST_EXIT_COOLDOWN_SECONDS - secs_since_exit)
+                return {
+                    "status": "COOLDOWN",
+                    "reason": f"Post-exit cooldown active after {latest_exit.symbol} ({latest_exit.exit_reason}); {remaining}s remaining",
+                    "exits": exits,
+                }
+
+        excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying}
+
+        # Scan for best trade opportunity excluding recently exited underlyings
+        best = cls.scan_all_options_opportunities(excluded_underlyings=excluded_underlyings)
         if not best:
             return {"status": "NO_SETUP", "exits": exits}
 

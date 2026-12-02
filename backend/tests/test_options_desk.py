@@ -351,5 +351,77 @@ def test_capital_vault_and_transfer_routes(auth_headers):
     assert "net_take_home_profit" in tax_data["summary"]
 
 
+def test_options_post_exit_cooldown_and_underlying_block(db, test_user):
+    """Ensure AutoPilot waits 5 min after any exit and excludes the exited underlying for 30 min."""
+    from datetime import datetime, timedelta
+    from unittest.mock import patch
+
+    portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
+    now_utc = datetime.utcnow()
+
+    # Record a fresh MANUAL_EXIT 30 seconds ago on TCS2500PE
+    trade = OptionTrade(
+        portfolio_id=portfolio.id,
+        symbol="TCS2500PE",
+        underlying="TCS",
+        strike_price=2500.0,
+        option_type="PE",
+        expiry_date="03-DEC-2026",
+        lot_size=175,
+        quantity=175,
+        entry_premium=3.19,
+        exit_premium=3.61,
+        realized_pnl=16.0,
+        return_pct=13.2,
+        fees=57.5,
+        entry_time=now_utc - timedelta(minutes=5),
+        exit_time=now_utc - timedelta(seconds=30),
+        exit_reason="MANUAL_EXIT",
+        trade_notes="Test manual exit",
+    )
+    db.add(trade)
+    db.commit()
+
+    # Force in-market IST time (11:00 AM IST = 05:30 UTC)
+    mock_now_utc = now_utc
+    with patch("backend.app.services.options_engine.to_ist_datetime", return_value=datetime(2026, 12, 2, 11, 0, 0)), \
+         patch("backend.app.services.options_engine.datetime") as mock_dt:
+        mock_dt.utcnow.return_value = mock_now_utc
+        res = OptionsEngine.autonomous_options_cycle(db, test_user.id)
+    assert res["status"] == "COOLDOWN"
+
+    # Move exit back 10 minutes (past 5-min global cooldown, inside 30-min underlying block)
+    trade.exit_time = now_utc - timedelta(minutes=10)
+    db.commit()
+
+    with patch("backend.app.services.options_engine.OptionsEngine.evaluate_ai_signal") as mock_sig:
+        mock_sig.side_effect = lambda sym: {
+            "underlying": sym,
+            "spot_price": 2500.0,
+            "change_pct": -1.5,
+            "bias": "BEARISH",
+            "confidence_pct": 85.0,
+            "recommended_strike": 2500,
+            "recommended_type": "PE",
+            "recommended_symbol": f"{sym}2500PE",
+            "reason": "Test signal",
+        }
+        # Direct scan excluding TCS must not pick TCS
+        picked = OptionsEngine.scan_all_options_opportunities(excluded_underlyings={"TCS"})
+        assert picked is not None
+        assert picked["underlying"] != "TCS"
+
+        # Cycle should also exclude TCS when scanning
+        with patch("backend.app.services.options_engine.to_ist_datetime", return_value=datetime(2026, 12, 2, 11, 0, 0)), \
+             patch("backend.app.services.options_engine.datetime") as mock_dt, \
+             patch("backend.app.services.options_engine.OptionsEngine.place_order") as mock_place:
+            mock_dt.utcnow.return_value = mock_now_utc
+            mock_place.return_value = {"message": "Entered", "symbol": "RELIANCE1340PE"}
+            res2 = OptionsEngine.autonomous_options_cycle(db, test_user.id)
+        assert res2["status"] == "ENTERED"
+        assert mock_place.call_args.kwargs["underlying"] != "TCS"
+
+
+
 
 
