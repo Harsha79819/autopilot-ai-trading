@@ -144,6 +144,7 @@ def test_options_api_endpoints(auth_headers):
     assert "NIFTY" in symbols
     assert "RELIANCE" in symbols
     assert "TCS" in symbols
+    assert "ITC" not in symbols
 
     # 2. Option Chain endpoint with underlying
     res_chain = client.get("/api/options/chain?underlying=RELIANCE")
@@ -476,6 +477,22 @@ def test_options_adaptive_sl_wait_and_chart_endpoint(db, test_user, auth_headers
     assert c_json["spot_day_low"] <= c_json["spot_day_high"]
     assert "ce_summary" in c_json and "pe_summary" in c_json
     assert len(c_json["candles"]) >= 8
+
+    # Verify scan rejects low-premium (< ₹3.00) junk contracts
+    with patch("backend.app.services.options_engine.OptionsEngine.evaluate_ai_signal") as mock_sig, \
+         patch("backend.app.services.options_engine.black_scholes_price", return_value=1.20):
+        mock_sig.return_value = {
+            "underlying": "SBIN",
+            "spot_price": 1130.0,
+            "change_pct": -1.5,
+            "bias": "BEARISH",
+            "confidence_pct": 85.0,
+            "recommended_strike": 1130,
+            "recommended_type": "PE",
+            "recommended_symbol": "SBIN1130PE",
+            "reason": "Low premium test",
+        }
+        assert OptionsEngine.scan_all_options_opportunities() is None
 
 
 

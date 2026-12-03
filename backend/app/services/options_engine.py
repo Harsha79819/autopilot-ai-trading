@@ -96,14 +96,6 @@ SUPPORTED_UNDERLYINGS: Dict[str, Dict[str, Any]] = {
         "lot_size": 500,
         "strike_step": 10,
         "iv_base": 0.280
-    },
-    "ITC": {
-        "name": "ITC Ltd",
-        "type": "STOCK",
-        "base_spot": 470.0,
-        "lot_size": 1600,
-        "strike_step": 5,
-        "iv_base": 0.180
     }
 }
 
@@ -211,6 +203,7 @@ class OptionsEngine:
     _spot_refreshing: bool = False
     POST_EXIT_COOLDOWN_SECONDS: int = 300
     SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30
+    MIN_AUTOPILOT_PREMIUM: float = 3.00
 
     @classmethod
     def _refresh_index_spots_bg(cls) -> None:
@@ -1017,11 +1010,12 @@ class OptionsEngine:
     def scan_all_options_opportunities(cls, excluded_underlyings: Optional[set] = None) -> Optional[Dict[str, Any]]:
         """
         Scan all supported underlyings and return the highest conviction option setup,
-        skipping any underlyings currently in post-exit cooldown.
+        skipping underlyings in post-exit cooldown and rejecting sub-₹3.00 junk premiums.
         """
         best_candidate: Optional[Dict[str, Any]] = None
         highest_confidence = 0.0
         blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
+        _, t_years = cls.get_upcoming_expiry()
 
         for sym in SUPPORTED_UNDERLYINGS.keys():
             if sym.upper() in blocked:
@@ -1029,6 +1023,18 @@ class OptionsEngine:
             signal = cls.evaluate_ai_signal(sym)
             # High Conviction Gate: Only enter trades with >= 72.0% AI confidence to minimize loss risk
             if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 72.0:
+                cfg = SUPPORTED_UNDERLYINGS[sym]
+                est_prem = black_scholes_price(
+                    signal["spot_price"],
+                    signal["recommended_strike"],
+                    t_years,
+                    0.07,
+                    cfg["iv_base"],
+                    signal["recommended_type"],
+                )
+                if est_prem < cls.MIN_AUTOPILOT_PREMIUM:
+                    logger.info(f"Skipping {signal.get('recommended_symbol')} (premium ₹{est_prem:.2f} < ₹{cls.MIN_AUTOPILOT_PREMIUM:.2f} fee-churn floor)")
+                    continue
                 if signal["confidence_pct"] > highest_confidence:
                     highest_confidence = signal["confidence_pct"]
                     best_candidate = signal

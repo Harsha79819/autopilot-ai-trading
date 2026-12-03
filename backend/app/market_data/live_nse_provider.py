@@ -154,7 +154,7 @@ class LiveNseMarketDataProvider(MarketDataProvider):
                 pass
 
             # Always include F&O option stock underlyings alongside eligible equity symbols
-            fno_stocks = {"RELIANCE", "TCS", "INFY", "SBIN", "HDFCBANK", "TATAMOTORS", "ITC"}
+            fno_stocks = {"RELIANCE", "TCS", "INFY", "SBIN", "HDFCBANK", "TATAMOTORS"}
             min_price = getattr(settings, "MIN_STOCK_PRICE_INR", 100.0)
             symbols_to_fetch = [
                 s for s in UNIVERSE_SYMBOLS
