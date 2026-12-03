@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Vault,
   ShieldCheck,
@@ -77,12 +78,17 @@ export const CapitalVaultManager: React.FC<CapitalVaultManagerProps> = ({ onTran
     try {
       const res = await api.getVaultStatus();
       setVaultData(res);
-      if (!hasInitializedAmount && res.options_cash_balance > 0) {
+      const maxOpt = Math.max(0, Math.floor(res.options_cash_balance || 0));
+      const maxVault = Math.max(0, Math.floor(res.profit_vault_locked || 0));
+      if (!hasInitializedAmount && maxOpt > 0) {
         // Default to keeping ₹25,000 for tomorrow's trading, and setting transfer to the rest
-        const defaultTransfer = Math.max(0, Math.floor(res.options_cash_balance) - 25000);
-        setTransferAmount(defaultTransfer > 0 ? defaultTransfer : Math.floor(res.options_cash_balance));
-        setWithdrawAmount(Math.min(25000, Math.floor(res.profit_vault_locked || 0)));
+        const defaultTransfer = Math.max(0, maxOpt - 25000);
+        setTransferAmount(defaultTransfer > 0 ? defaultTransfer : maxOpt);
+        setWithdrawAmount(Math.min(25000, maxVault));
         setHasInitializedAmount(true);
+      } else {
+        setTransferAmount((prev) => (prev > maxOpt ? maxOpt : prev));
+        setWithdrawAmount((prev) => (prev > maxVault ? maxVault : prev));
       }
     } catch (err) {
       console.error('Failed to fetch vault status:', err);
@@ -1226,9 +1232,9 @@ export const CapitalVaultManager: React.FC<CapitalVaultManagerProps> = ({ onTran
       </div>
 
       {/* ========================================================= */}
-      {/* 🔐 MODAL 1: SECURITY PIN VERIFICATION MODAL                */}
+      {/* 🔐 MODAL 1: SECURITY PIN VERIFICATION MODAL (Portal)      */}
       {/* ========================================================= */}
-      {showPinModal && pendingTransfer && (
+      {showPinModal && pendingTransfer && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-emerald-500/50 rounded-2xl max-w-md w-full p-5 shadow-2xl relative animate-in fade-in zoom-in duration-200">
             {/* Header */}
@@ -1362,13 +1368,14 @@ export const CapitalVaultManager: React.FC<CapitalVaultManagerProps> = ({ onTran
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ========================================================= */}
-      {/* 🔑 MODAL 2: CHANGE VAULT PIN MODAL                        */}
+      {/* 🔑 MODAL 2: CHANGE VAULT PIN MODAL (Portal)               */}
       {/* ========================================================= */}
-      {showChangePinModal && (
+      {showChangePinModal && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-5 shadow-2xl relative animate-in fade-in zoom-in duration-200">
             {/* Header */}
@@ -1461,7 +1468,8 @@ export const CapitalVaultManager: React.FC<CapitalVaultManagerProps> = ({ onTran
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
