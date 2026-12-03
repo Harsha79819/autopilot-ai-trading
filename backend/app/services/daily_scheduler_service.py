@@ -386,6 +386,18 @@ class DailySchedulerService:
                         )
                     return {"success": True, "slot_key": slot_key, "action": "Watchdog clean; zero open positions"}
 
+        elif slot_key in ("MARKET_WRAP", "WEEKEND_MORNING") and not force:
+            # Conserve WhatsApp quota: log quietly in DB and rely on Morning Brief + 19:00 Evening Digest
+            if opt_port:
+                cls.record_slot_dispatch(
+                    db=db,
+                    user_id=opt_port.user_id,
+                    slot_key=slot_key,
+                    title=f"Scheduled Check: {slot_key}",
+                    message="Logged quietly to preserve daily WhatsApp quota."
+                )
+            return {"success": True, "slot_key": slot_key, "action": "Logged quietly (quota saver)"}
+
         if not opt_port or not opt_port.whatsapp_phone:
             return {"success": True, "slot_key": slot_key, "results": results, "note": "No WhatsApp phone configured"}
 
@@ -446,8 +458,8 @@ class DailySchedulerService:
             link = WhatsAppAlertService.generate_wa_link(phone, text_message)
             results["wa_link"] = link
 
-        # 2. Dispatch Neural Voice Audio Note if Meta Token available
-        if phone_id and token and voice_text:
+        # 2. Dispatch Neural Voice Audio Note only on manual forced test (avoid 2x Meta API quota burn)
+        if force and phone_id and token and voice_text:
             try:
                 mp3_path = WhatsAppAlertService.generate_anu_voice_mp3(voice_text)
                 if mp3_path:

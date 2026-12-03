@@ -652,19 +652,19 @@ class WhatsAppAlertService:
                 "timestamp": datetime.utcnow().isoformat()
             }
 
-        # Suppress noisy intermediate trailing SL alerts to save quota
-        if category == "TRAILING_SL":
-            logger.info("Trailing SL update recorded internally; suppressed WhatsApp delivery to preserve message quota.")
+        # Suppress noisy routine entry / micro-equity / trailing-SL alerts to conserve monthly Meta quota
+        if category in ("TRAILING_SL", "OPTIONS_BUY", "SPREAD_BUY", "EQUITY_BUY", "EQUITY_SELL"):
+            logger.info(f"Routine alert ({category}) suppressed from WhatsApp delivery to conserve monthly quota.")
             return {
-                "status": "SUPPRESSED_TRAILING_SL",
+                "status": f"SUPPRESSED_{category}",
                 "phone": phone,
                 "direct_sent": False,
-                "message": "Trailing SL updated internally",
+                "message": f"{category} suppressed to preserve monthly WhatsApp quota",
                 "timestamp": datetime.utcnow().isoformat()
             }
 
-        # Strict Daily Quota Guard (Strictly <= 20 messages/day per user)
-        MAX_DAILY_WHATSAPP_ALERTS = 20
+        # Strict Daily Quota Guard (Strictly <= 8 WhatsApp messages/day per user -> <= 240/month)
+        MAX_DAILY_WHATSAPP_ALERTS = 8
         if category not in ("EMERGENCY_HALT", "CIRCUIT_BREAKER", "WHATSAPP_TEST"):
             try:
                 now_ist = to_ist_datetime(datetime.utcnow())
@@ -721,12 +721,13 @@ class WhatsAppAlertService:
                         direct_resp = meta_res
                         delivery_provider = "META_CLOUD_API"
 
-                        # Deliver hands-free Anu audio voice note alongside text message
-                        try:
-                            audio_res = cls.send_meta_voice_note(phone, message, meta_token, meta_phone_id)
-                            direct_resp["audio_voice_note"] = audio_res
-                        except Exception as ae:
-                            logger.warning(f"Voice note delivery skipped: {ae}")
+                        # Only attach audio voice note on explicit WHATSAPP_TEST to avoid 2x Meta API quota burn
+                        if category == "WHATSAPP_TEST":
+                            try:
+                                audio_res = cls.send_meta_voice_note(phone, message, meta_token, meta_phone_id)
+                                direct_resp["audio_voice_note"] = audio_res
+                            except Exception as ae:
+                                logger.warning(f"Voice note delivery skipped: {ae}")
                 elif not api_key and getattr(opt, "whatsapp_api_key", None):
                     api_key = opt.whatsapp_api_key.strip()
         except Exception as e:

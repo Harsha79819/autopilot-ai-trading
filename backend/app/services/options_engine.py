@@ -533,7 +533,7 @@ class OptionsEngine:
             f"Qty: {order_qty} | SL: ₹{sl_premium:.2f} (-20%) | TP: ₹{target_premium:.2f} (+40%)"
         )
 
-        # Dispatch WhatsApp alert if configured
+        # Dispatch WhatsApp buy alert if enabled (routine entries filtered by WhatsAppAlertService quota policy)
         if getattr(portfolio, "whatsapp_alerts_enabled", True) and getattr(portfolio, "whatsapp_phone", None):
             try:
                 alert_text = WhatsAppAlertService.format_buy_alert(
@@ -693,8 +693,8 @@ class OptionsEngine:
             f"Reconciliation: {'CLEAN' if recon['is_reconciled'] else 'MISMATCH'}"
         )
 
-        # Dispatch WhatsApp alert if configured
-        if getattr(portfolio, "whatsapp_alerts_enabled", True) and getattr(portfolio, "whatsapp_phone", None):
+        # Dispatch WhatsApp alert for autonomous exits only (skip MANUAL_EXIT since user is actively viewing UI)
+        if exit_reason != "MANUAL_EXIT" and getattr(portfolio, "whatsapp_alerts_enabled", True) and getattr(portfolio, "whatsapp_phone", None):
             try:
                 exit_alert = WhatsAppAlertService.format_sell_alert(
                     symbol=position.symbol,
@@ -1443,7 +1443,7 @@ class OptionsEngine:
         db.commit()
         db.refresh(position)
 
-        # Dispatch WhatsApp alert if configured
+        # Dispatch WhatsApp buy alert if enabled (routine entries filtered by WhatsAppAlertService quota policy)
         if getattr(portfolio, "whatsapp_alerts_enabled", True) and getattr(portfolio, "whatsapp_phone", None):
             try:
                 alert_text = WhatsAppAlertService.format_buy_alert(
