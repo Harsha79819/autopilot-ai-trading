@@ -1,11 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart2, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
+import { BarChart2, RefreshCw, ShoppingBag } from 'lucide-react';
 import { api } from '../../services/api';
 import { OptionsChartCandle, OptionsChartResponse } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
 
+export interface ManualOptionOrderInput {
+  symbol: string;
+  underlying: string;
+  strike_price: number;
+  option_type: 'CE' | 'PE';
+  expiry_date?: string;
+  lot_size?: number;
+}
+
 interface OptionsLiveChartCardProps {
   underlying: string;
+  lotSize?: number;
+  expiryDate?: string;
+  cashBalance?: number;
+  hasOpenPosition?: boolean;
+  actionLoading?: boolean;
+  onQuickBuy?: (order: ManualOptionOrderInput) => void;
 }
 
 type SeriesMode = 'SPOT' | 'CE' | 'PE';
@@ -15,7 +30,15 @@ type ChartType = 'candles' | 'area';
  * Interactive Options Candlestick & Area Chart showing Today's Day Low, Current Buy Price,
  * Day High / Projected Max, and Buy Zone BEFORE placing an option trade.
  */
-export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({ underlying }) => {
+export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
+  underlying,
+  lotSize,
+  expiryDate,
+  cashBalance,
+  hasOpenPosition = false,
+  actionLoading = false,
+  onQuickBuy,
+}) => {
   const { t } = useLanguage();
   const [timeframe, setTimeframe] = useState<'1m' | '5m' | '15m'>('5m');
   const [seriesMode, setSeriesMode] = useState<SeriesMode>('CE');
@@ -279,6 +302,58 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({ unde
               />
             </div>
           </div>
+
+          {/* 1-Click Manual Buy Bar (shown when viewing CE or PE contract) */}
+          {onQuickBuy && data && seriesMode !== 'SPOT' && (
+            <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] text-slate-300 font-mono flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                {lotSize && (
+                  <span>
+                    {t('1 లాట్:', '1 Lot:')} <strong className="text-white">₹{(activeRange.current * lotSize).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong>
+                  </span>
+                )}
+                {activeRange.stopLoss !== null && (
+                  <span className="text-rose-300">SL: ₹{activeRange.stopLoss.toFixed(2)}</span>
+                )}
+                <span className="text-emerald-300">TP: ₹{activeRange.projectedMax.toFixed(2)}</span>
+              </div>
+
+              <button
+                type="button"
+                disabled={
+                  actionLoading ||
+                  hasOpenPosition ||
+                  (typeof cashBalance === 'number' && typeof lotSize === 'number' && cashBalance < activeRange.current * lotSize + 25)
+                }
+                onClick={() =>
+                  onQuickBuy({
+                    symbol: activeRange.label,
+                    underlying: data.underlying,
+                    strike_price: data.atm_strike,
+                    option_type: seriesMode,
+                    expiry_date: expiryDate,
+                    lot_size: lotSize,
+                  })
+                }
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  rangePositionPct <= 35
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/40'
+                    : rangePositionPct >= 75
+                    ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                    : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                {hasOpenPosition
+                  ? t('1 పొజిషన్ ఓపెన్‌లో ఉంది', '1 Position Open')
+                  : typeof cashBalance === 'number' && typeof lotSize === 'number' && cashBalance < activeRange.current * lotSize + 25
+                  ? t('క్యాష్ సరిపోదు', 'Low Cash')
+                  : rangePositionPct <= 35
+                  ? t(`డిప్ లో BUY ${activeRange.label} @ ₹${activeRange.current.toFixed(2)}`, `BUY DIP ${activeRange.label} @ ₹${activeRange.current.toFixed(2)}`)
+                  : t(`BUY 1 LOT ${activeRange.label} @ ₹${activeRange.current.toFixed(2)}`, `BUY 1 LOT ${activeRange.label} @ ₹${activeRange.current.toFixed(2)}`)}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

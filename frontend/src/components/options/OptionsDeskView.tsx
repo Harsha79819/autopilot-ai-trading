@@ -48,7 +48,8 @@ import { TradeReplayModal } from './TradeReplayModal';
 import { BrokerBridgeModal } from './BrokerBridgeModal';
 import { TaxAndChargesModal } from './TaxAndChargesModal';
 import { MobileOptionsChainCard } from './MobileOptionsChainCard';
-import { OptionsLiveChartCard } from './OptionsLiveChartCard';
+import { OptionsLiveChartCard, ManualOptionOrderInput } from './OptionsLiveChartCard';
+import { DipBuyScannerCard } from './DipBuyScannerCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 
 const OPT_PORTFOLIO_CACHE_KEY = 'autopilot_options_portfolio_cache';
@@ -198,29 +199,29 @@ export const OptionsDeskView: React.FC = () => {
     setSelectedUnderlying(sym);
   };
 
-  const handleBuy = async (item: OptionStrikeItem, type: 'CE' | 'PE') => {
-    const greeks = type === 'CE' ? item.ce : item.pe;
-    if (!chain) return;
+  const executeManualOptionBuy = async (order: ManualOptionOrderInput) => {
+    const expiry = order.expiry_date || chain?.expiry_date;
+    if (!expiry) return;
 
     setActionLoading(true);
     setOrderFeedback(null);
     try {
       const res = await api.placeOptionOrder({
-        symbol: greeks.symbol,
-        underlying: chain.underlying,
-        strike_price: item.strike,
-        option_type: type,
-        expiry_date: chain.expiry_date,
-        quantity: chain.lot_size
+        symbol: order.symbol,
+        underlying: order.underlying,
+        strike_price: order.strike_price,
+        option_type: order.option_type,
+        expiry_date: expiry,
+        quantity: order.lot_size,
       });
       setOrderFeedback({
         type: 'success',
         message: res.message || t(
-          `${greeks.symbol} 1 లాట్ ఆర్డర్ విజయవంతంగా ఎగ్జిక్యూట్ అయ్యింది!`,
-          `Successfully executed 1 lot of ${greeks.symbol}!`
+          `${order.symbol} 1 లాట్ ఆర్డర్ విజయవంతంగా ఎగ్జిక్యూట్ అయ్యింది!`,
+          `Successfully executed 1 lot of ${order.symbol}!`
         )
       });
-      await fetchData();
+      await fetchData(order.underlying);
     } catch (err: any) {
       setOrderFeedback({
         type: 'error',
@@ -232,6 +233,20 @@ export const OptionsDeskView: React.FC = () => {
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const handleBuy = async (item: OptionStrikeItem, type: 'CE' | 'PE') => {
+    const greeks = type === 'CE' ? item.ce : item.pe;
+    if (!chain) return;
+
+    await executeManualOptionBuy({
+      symbol: greeks.symbol,
+      underlying: chain.underlying,
+      strike_price: item.strike,
+      option_type: type,
+      expiry_date: chain.expiry_date,
+      lot_size: chain.lot_size,
+    });
   };
 
   const handleSquareOff = async (positionId: number) => {
@@ -681,7 +696,38 @@ export const OptionsDeskView: React.FC = () => {
         defaultOpen={true}
         accentClassName="border-cyan-500/30 bg-slate-900/90"
       >
-        <OptionsLiveChartCard underlying={selectedUnderlying} />
+        <OptionsLiveChartCard
+          underlying={selectedUnderlying}
+          lotSize={chain?.underlying === selectedUnderlying ? chain.lot_size : underlyings.find((u) => u.symbol === selectedUnderlying)?.lot_size}
+          expiryDate={chain?.expiry_date}
+          cashBalance={portfolio?.cash_balance}
+          hasOpenPosition={Boolean(activePosition)}
+          actionLoading={actionLoading}
+          onQuickBuy={executeManualOptionBuy}
+        />
+      </CollapsibleSection>
+
+      {/* 3b-2. Least-Price Dip Buys & 1-Click Manual Buy Scanner */}
+      <CollapsibleSection
+        storageKey="options_dip_scanner"
+        title={t('తక్కువ ధర (Least Price) డిప్ బై స్కానర్ & మాన్యువల్ BUY', 'Least-Price Dip Scanner & 1-Click Manual Buy')}
+        subtitle={t('ఈ రోజు కనిష్ట ధర దగ్గర ఉన్న బెస్ట్ ఆప్షన్స్ (1-క్లిక్ మాన్యువల్ BUY)', 'Ranked ATM options closest to Today Day Low for smarter manual & AutoPilot entries')}
+        icon={<Sparkles className="w-4 h-4 text-emerald-400" />}
+        badge={
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            DIP BUY SCANNER
+          </span>
+        }
+        defaultOpen={true}
+        accentClassName="border-emerald-500/30 bg-slate-900/90"
+      >
+        <DipBuyScannerCard
+          cashBalance={portfolio?.cash_balance ?? 0}
+          hasOpenPosition={Boolean(activePosition)}
+          actionLoading={actionLoading}
+          onQuickBuy={executeManualOptionBuy}
+          onInspectChart={(sym) => handleSelectUnderlying(sym)}
+        />
       </CollapsibleSection>
 
       {/* 3c. Capital Safety Vault & PIN-Protected Desk Manager (Dropdown) */}

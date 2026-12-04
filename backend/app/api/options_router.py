@@ -58,6 +58,22 @@ def get_options_chart(
     return OptionsEngine.get_options_chart_data(underlying=underlying, timeframe=timeframe, limit=limit)
 
 
+@router.get("/dip-picks")
+def get_options_dip_picks(
+    timeframe: str = Query("5m", pattern="^(1m|5m|15m)$"),
+):
+    """Rank all active F&O stocks/indices by proximity to Today's Least Price (Day Low) for AutoPilot & Manual Buy."""
+    from datetime import datetime
+    from backend.app.market_data.market_calendar import to_ist_datetime
+
+    picks = OptionsEngine.get_dip_scanner_opportunities(timeframe=timeframe)
+    return {
+        "timeframe": timeframe,
+        "generated_at_ist": to_ist_datetime(datetime.utcnow()).strftime("%H:%M:%S IST"),
+        "picks": picks,
+    }
+
+
 @router.get("/signal", response_model=AISignalResponse)
 def get_ai_signal(underlying: str = Query("NIFTY", description="Underlying symbol")):
     """Get AI directional recommendation for any stock or index option."""

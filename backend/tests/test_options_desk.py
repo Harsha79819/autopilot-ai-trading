@@ -495,6 +495,93 @@ def test_options_adaptive_sl_wait_and_chart_endpoint(db, test_user, auth_headers
         assert OptionsEngine.scan_all_options_opportunities() is None
 
 
+def test_dip_scanner_and_peak_rejection(auth_headers):
+    """Verify /api/options/dip-picks ranking and AutoPilot rejecting PEAK_CAUTION while picking LEAST_DIP_BUY."""
+    from unittest.mock import patch
+
+    client = TestClient(app)
+    res_picks = client.get("/api/options/dip-picks?timeframe=5m", headers=auth_headers)
+    assert res_picks.status_code == 200
+    body = res_picks.json()
+    assert "picks" in body and len(body["picks"]) > 0
+    for p in body["picks"]:
+        assert p["day_low"] <= p["current_premium"] <= p["day_high"]
+        assert p["underlying"] != "ITC"
+        assert 0.0 <= p["range_pct"] <= 100.0
+        assert p["dip_zone"] in ("LEAST_DIP_BUY", "VALUE_PULLBACK", "MID_MOMENTUM", "PEAK_CAUTION")
+
+    # Mock chart & signals so SBIN CE is at 95% peak (must be rejected) while INFY PE is at 15% dip + bouncing (must be picked)
+    def fake_chart(sym, timeframe="5m", limit=50):
+        is_sbin = sym == "SBIN"
+        return {
+            "underlying": sym,
+            "underlying_name": sym,
+            "timeframe": timeframe,
+            "atm_strike": 1000,
+            "spot_current": 1000.0,
+            "spot_change_pct": 1.4 if is_sbin else -0.4,
+            "spot_day_low": 985.0,
+            "spot_day_high": 1005.0,
+            "spot_range_pct": 75.0,
+            "buy_zone": "MID_RANGE",
+            "ce_summary": {
+                "symbol": f"{sym}1000CE",
+                "day_low": 3.0,
+                "current": 9.5 if is_sbin else 6.0,
+                "day_high": 10.0,
+                "projected_max": 13.3,
+                "stop_loss": 7.6,
+            },
+            "pe_summary": {
+                "symbol": f"{sym}1000PE",
+                "day_low": 3.0,
+                "current": 3.8 if sym == "INFY" else 8.0,
+                "day_high": 9.0,
+                "projected_max": 12.6,
+                "stop_loss": 3.04,
+            },
+            "candles": [
+                {"ce_open": 6.0, "ce_close": 6.1, "pe_open": 4.2, "pe_close": 3.6},
+                {"ce_open": 9.6, "ce_close": 9.5, "pe_open": 3.5, "pe_close": 3.8},
+            ],
+        }
+
+    def fake_signal(sym):
+        if sym == "SBIN":
+            return {
+                "underlying": "SBIN",
+                "spot_price": 1000.0,
+                "change_pct": 1.4,
+                "bias": "BULLISH",
+                "confidence_pct": 85.0,
+                "recommended_strike": 1000,
+                "recommended_type": "CE",
+                "recommended_symbol": "SBIN1000CE",
+                "reason": "Near peak",
+            }
+        return {
+            "underlying": sym,
+            "spot_price": 1000.0,
+            "change_pct": -0.4,
+            "bias": "BEARISH",
+            "confidence_pct": 60.0,
+            "recommended_strike": 1000,
+            "recommended_type": "PE",
+            "recommended_symbol": f"{sym}1000PE",
+            "reason": "Dip setup",
+        }
+
+    with patch("backend.app.services.options_engine.OptionsEngine.get_options_chart_data", side_effect=fake_chart), \
+         patch("backend.app.services.options_engine.OptionsEngine.evaluate_ai_signal", side_effect=fake_signal), \
+         patch("backend.app.services.options_engine.black_scholes_price", return_value=5.0):
+        picked = OptionsEngine.scan_all_options_opportunities()
+        assert picked is not None
+        assert picked["underlying"] == "INFY"
+        assert picked["recommended_type"] == "PE"
+        assert picked["dip_zone"] == "LEAST_DIP_BUY"
+
+
+
 
 
 

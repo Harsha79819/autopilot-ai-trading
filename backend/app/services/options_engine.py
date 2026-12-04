@@ -4,7 +4,7 @@ import json
 import logging
 import threading
 import time as _time
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from typing import Dict, List, Optional, Any, Tuple
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
@@ -1007,37 +1007,245 @@ class OptionsEngine:
         }
 
     @classmethod
-    def scan_all_options_opportunities(cls, excluded_underlyings: Optional[set] = None) -> Optional[Dict[str, Any]]:
+    def _analyze_contract_dip(
+        cls,
+        chart: Dict[str, Any],
+        opt_type: str,
+        change_pct: float,
+    ) -> Dict[str, Any]:
+        """Compute intraday range position, dip zone, bounce confirmation, and composite dip score for CE or PE."""
+        sym = chart["underlying"]
+        cfg = SUPPORTED_UNDERLYINGS.get(sym, SUPPORTED_UNDERLYINGS["NIFTY"])
+        summary = chart["ce_summary"] if opt_type == "CE" else chart["pe_summary"]
+        prefix = "ce" if opt_type == "CE" else "pe"
+        candles = chart.get("candles") or []
+
+        day_low = float(summary["day_low"])
+        current = float(summary["current"])
+        day_high = float(summary["day_high"])
+        span = max(day_high - day_low, 0.01)
+        range_pct = round(max(0.0, min(100.0, ((current - day_low) / span) * 100.0)), 1)
+        swing_room_pct = round(((day_high - day_low) / max(day_low, 0.05)) * 100.0, 1)
+        upside_to_high_pct = round(((day_high - current) / max(current, 0.05)) * 100.0, 1)
+
+        recent = candles[-4:] if len(candles) >= 2 else candles
+        is_bouncing = False
+        if len(recent) >= 2:
+            last_c = recent[-1]
+            prev_c = recent[-2]
+            is_bouncing = bool(
+                last_c[f"{prefix}_close"] >= last_c[f"{prefix}_open"]
+                or last_c[f"{prefix}_close"] > prev_c[f"{prefix}_close"]
+            )
+
+        if range_pct <= 35.0:
+            dip_zone = "LEAST_DIP_BUY"
+        elif range_pct <= 55.0:
+            dip_zone = "VALUE_PULLBACK"
+        elif range_pct <= 75.0:
+            dip_zone = "MID_MOMENTUM"
+        else:
+            dip_zone = "PEAK_CAUTION"
+
+        dir_aligned = (opt_type == "CE" and change_pct >= 0.35) or (opt_type == "PE" and change_pct <= -0.35)
+        strong_trend = (opt_type == "CE" and change_pct >= 0.75) or (opt_type == "PE" and change_pct <= -0.75)
+
+        score = (100.0 - range_pct) * 0.55
+        if is_bouncing:
+            score += 18.0
+        if strong_trend:
+            score += 18.0
+        elif dir_aligned:
+            score += 10.0
+        else:
+            score += 2.0
+        score += min(max(swing_room_pct, 0.0), 45.0) * 0.20
+        if dip_zone == "PEAK_CAUTION":
+            score -= 25.0
+        dip_score = round(max(0.0, min(99.0, score)), 1)
+
+        lot_size = int(cfg["lot_size"])
+        lot_cost = round(current * lot_size, 2)
+        expiry_date, _ = cls.get_upcoming_expiry()
+        expiry_str = expiry_date.strftime("%d-%b-%Y").upper()
+
+        if dip_zone == "LEAST_DIP_BUY":
+            reason = f"Near Day Low ₹{day_low:.2f} ({range_pct:.0f}% range)"
+        elif dip_zone == "VALUE_PULLBACK":
+            reason = f"Pullback zone ₹{day_low:.2f}–₹{day_high:.2f} ({range_pct:.0f}% range)"
+        elif dip_zone == "MID_MOMENTUM":
+            reason = f"Mid-range momentum ({range_pct:.0f}% of day range)"
+        else:
+            reason = f"Near Day High ₹{day_high:.2f} ({range_pct:.0f}%) — wait for dip"
+        if is_bouncing and dip_zone != "PEAK_CAUTION":
+            reason += " • Bouncing ↑"
+
+        return {
+            "underlying": sym,
+            "underlying_name": cfg["name"],
+            "symbol": summary["symbol"],
+            "strike_price": int(chart["atm_strike"]),
+            "option_type": opt_type,
+            "expiry_date": expiry_str,
+            "lot_size": lot_size,
+            "spot_price": float(chart["spot_current"]),
+            "spot_change_pct": float(chart["spot_change_pct"]),
+            "day_low": day_low,
+            "current_premium": current,
+            "day_high": day_high,
+            "target_premium": round(current * (1.0 + TP1_PERCENTAGE), 2),
+            "stop_loss_premium": round(current * (1.0 - SL_PERCENTAGE), 2),
+            "projected_max": float(summary["projected_max"]),
+            "lot_cost": lot_cost,
+            "range_pct": range_pct,
+            "swing_room_pct": swing_room_pct,
+            "upside_to_high_pct": upside_to_high_pct,
+            "dip_zone": dip_zone,
+            "is_bouncing": is_bouncing,
+            "dip_score": dip_score,
+            "reason": reason,
+        }
+
+    @classmethod
+    def get_dip_scanner_opportunities(
+        cls,
+        excluded_underlyings: Optional[set] = None,
+        timeframe: str = "5m",
+        min_premium: Optional[float] = None,
+    ) -> List[Dict[str, Any]]:
         """
-        Scan all supported underlyings and return the highest conviction option setup,
-        skipping underlyings in post-exit cooldown and rejecting sub-₹3.00 junk premiums.
+        Scan all supported underlyings' ATM CE & PE contracts against today's intraday range,
+        ranking best Least-Price Dip opportunities at the top for manual buy & AutoPilot.
         """
-        best_candidate: Optional[Dict[str, Any]] = None
-        highest_confidence = 0.0
+        floor_prem = cls.MIN_AUTOPILOT_PREMIUM if min_premium is None else float(min_premium)
         blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
-        _, t_years = cls.get_upcoming_expiry()
+        picks: List[Dict[str, Any]] = []
 
         for sym in SUPPORTED_UNDERLYINGS.keys():
             if sym.upper() in blocked:
                 continue
+            try:
+                chart = cls.get_options_chart_data(sym, timeframe=timeframe, limit=50)
+                change_pct = float(chart.get("spot_change_pct", 0.0))
+                for opt_type in ("CE", "PE"):
+                    entry = cls._analyze_contract_dip(chart, opt_type, change_pct)
+                    if entry["current_premium"] < floor_prem:
+                        continue
+                    picks.append(entry)
+            except Exception as err:
+                logger.debug(f"Dip scanner skipped {sym}: {err}")
+
+        picks.sort(key=lambda x: (-x["dip_score"], x["range_pct"], -x["upside_to_high_pct"]))
+        return picks
+
+    @classmethod
+    def scan_all_options_opportunities(
+        cls,
+        excluded_underlyings: Optional[set] = None,
+        max_lot_cost: Optional[float] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Scan all supported underlyings and return the best affordable option setup combining:
+        1. Anti-Peak Guard: rejects contracts already stretched near Day High (>75% of day range).
+        2. Trend Pullback: directional AI conviction >= 72% with reasonable range position.
+        3. Least-Price Dip Bounce: ATM contracts near intraday Day Low (<=35% range) confirming bounce.
+        """
+        best_candidate: Optional[Dict[str, Any]] = None
+        highest_score = 0.0
+        blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
+        _, t_years = cls.get_upcoming_expiry()
+
+        def _is_eligible_contract(spot_val: float, strike_val: float, iv_val: float, lot_sz: int, opt_t: str, label: str) -> bool:
+            live_prem = black_scholes_price(spot_val, strike_val, t_years, 0.07, iv_val, opt_t)
+            if live_prem < cls.MIN_AUTOPILOT_PREMIUM:
+                logger.info(f"Skipping {label} (premium ₹{live_prem:.2f} < ₹{cls.MIN_AUTOPILOT_PREMIUM:.2f} fee-churn floor)")
+                return False
+            if max_lot_cost is not None:
+                lot_margin = live_prem * lot_sz
+                est_fee = round(FLAT_BROKERAGE_PER_ORDER + (0.00003 * lot_margin) + (0.0003503 * lot_margin) + (0.18 * FLAT_BROKERAGE_PER_ORDER), 2)
+                if (lot_margin + est_fee) > max_lot_cost:
+                    logger.debug(f"Skipping {label} (1 lot cost ₹{lot_margin + est_fee:.2f} > available ₹{max_lot_cost:.2f})")
+                    return False
+            return True
+
+        for sym in SUPPORTED_UNDERLYINGS.keys():
+            if sym.upper() in blocked:
+                continue
+
             signal = cls.evaluate_ai_signal(sym)
-            # High Conviction Gate: Only enter trades with >= 72.0% AI confidence to minimize loss risk
+            cfg = SUPPORTED_UNDERLYINGS[sym]
+            try:
+                chart = cls.get_options_chart_data(sym, timeframe="5m", limit=50)
+            except Exception:
+                chart = None
+
+            # Candidate A: High-conviction directional trend setup (never chase Day High peak!)
             if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 72.0:
-                cfg = SUPPORTED_UNDERLYINGS[sym]
-                est_prem = black_scholes_price(
+                if _is_eligible_contract(
                     signal["spot_price"],
                     signal["recommended_strike"],
-                    t_years,
-                    0.07,
                     cfg["iv_base"],
+                    cfg["lot_size"],
                     signal["recommended_type"],
-                )
-                if est_prem < cls.MIN_AUTOPILOT_PREMIUM:
-                    logger.info(f"Skipping {signal.get('recommended_symbol')} (premium ₹{est_prem:.2f} < ₹{cls.MIN_AUTOPILOT_PREMIUM:.2f} fee-churn floor)")
-                    continue
-                if signal["confidence_pct"] > highest_confidence:
-                    highest_confidence = signal["confidence_pct"]
-                    best_candidate = signal
+                    str(signal.get("recommended_symbol")),
+                ):
+                    dip_info = cls._analyze_contract_dip(chart, signal["recommended_type"], float(signal["change_pct"])) if chart else None
+                    range_pct = dip_info["range_pct"] if dip_info else 50.0
+                    if range_pct > 75.0:
+                        logger.info(
+                            f"Skipping {signal.get('recommended_symbol')} (near Day High at {range_pct:.1f}% of intraday range — waiting for dip)"
+                        )
+                    else:
+                        dip_bonus = (100.0 - range_pct) * 0.25 if range_pct <= 45.0 else 0.0
+                        entry_score = float(signal["confidence_pct"]) + dip_bonus
+                        if entry_score > highest_score:
+                            highest_score = entry_score
+                            best_candidate = {
+                                **signal,
+                                "dip_zone": dip_info["dip_zone"] if dip_info else "MID_MOMENTUM",
+                                "range_pct": range_pct,
+                                "entry_strategy": "TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM",
+                            }
+
+            # Candidate B: Least-Price Dip Bounce setup (buy near Day Low when candle stabilizes/bounces)
+            if chart:
+                spot_chg = float(chart.get("spot_change_pct", 0.0))
+                for opt_type in ("CE", "PE"):
+                    dip_info = cls._analyze_contract_dip(chart, opt_type, spot_chg)
+                    if not _is_eligible_contract(
+                        dip_info["spot_price"],
+                        dip_info["strike_price"],
+                        cfg["iv_base"],
+                        cfg["lot_size"],
+                        opt_type,
+                        dip_info["symbol"],
+                    ):
+                        continue
+                    # Do not buy CE into a -1.2% waterfall or PE into a +1.2% vertical rally
+                    if (opt_type == "CE" and spot_chg <= -1.20) or (opt_type == "PE" and spot_chg >= 1.20):
+                        continue
+                    if (
+                        dip_info["dip_zone"] == "LEAST_DIP_BUY"
+                        and dip_info["is_bouncing"]
+                        and dip_info["swing_room_pct"] >= 18.0
+                    ):
+                        dip_entry_score = dip_info["dip_score"] + 12.0
+                        if dip_entry_score > highest_score:
+                            highest_score = dip_entry_score
+                            best_candidate = {
+                                "underlying": sym,
+                                "spot_price": dip_info["spot_price"],
+                                "change_pct": spot_chg,
+                                "bias": "BULLISH" if opt_type == "CE" else "BEARISH",
+                                "confidence_pct": min(round(max(72.0, dip_info["dip_score"]), 1), 95.0),
+                                "recommended_strike": dip_info["strike_price"],
+                                "recommended_type": opt_type,
+                                "recommended_symbol": dip_info["symbol"],
+                                "reason": f"Least-Price Dip Setup: {dip_info['reason']}",
+                                "dip_zone": dip_info["dip_zone"],
+                                "range_pct": dip_info["range_pct"],
+                                "entry_strategy": "LEAST_DIP_BUY",
+                            }
 
         return best_candidate
 
@@ -1098,8 +1306,12 @@ class OptionsEngine:
 
         excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying}
 
-        # Scan for best trade opportunity excluding recently exited underlyings
-        best = cls.scan_all_options_opportunities(excluded_underlyings=excluded_underlyings)
+        # Scan for best affordable trade opportunity excluding recently exited underlyings
+        max_affordable = max(portfolio.cash_balance - 25.0, 0.0)
+        best = cls.scan_all_options_opportunities(
+            excluded_underlyings=excluded_underlyings,
+            max_lot_cost=max_affordable,
+        )
         if not best:
             return {"status": "NO_SETUP", "exits": exits}
 
@@ -2333,7 +2545,10 @@ class OptionsEngine:
             import yfinance as yf
             df = yf.Ticker(yt).history(period=period_map[tf], interval=tf)
             if df is not None and not df.empty:
-                df_tail = df.tail(limit)
+                df_tail = df.tail(max(limit * 2, 90))
+                parsed: List[Dict[str, Any]] = []
+                today_ist = to_ist_datetime(datetime.utcnow()).date()
+                today_only: List[Dict[str, Any]] = []
                 for idx, row in df_tail.iterrows():
                     try:
                         c_o = float(row["Open"])
@@ -2343,17 +2558,29 @@ class OptionsEngine:
                         c_v = int(row["Volume"]) if not math.isnan(float(row["Volume"])) else 0
                         if any(math.isnan(v) or v <= 0 for v in (c_o, c_h, c_l, c_c)):
                             continue
-                        ts_iso = idx.to_pydatetime().isoformat() if hasattr(idx, "to_pydatetime") else str(idx)
-                        raw_candles.append({
+                        py_dt = idx.to_pydatetime() if hasattr(idx, "to_pydatetime") else None
+                        ts_iso = py_dt.isoformat() if py_dt else str(idx)
+                        c_item = {
                             "timestamp": ts_iso,
                             "open": round(c_o, 2),
                             "high": round(c_h, 2),
                             "low": round(c_l, 2),
                             "close": round(c_c, 2),
                             "volume": c_v,
-                        })
+                        }
+                        parsed.append(c_item)
+                        if py_dt is not None:
+                            ist_dt = (
+                                to_ist_datetime(py_dt.astimezone(timezone.utc).replace(tzinfo=None))
+                                if py_dt.tzinfo is not None
+                                else py_dt
+                            )
+                            if ist_dt.date() == today_ist:
+                                today_only.append(c_item)
                     except Exception:
                         continue
+                # Prefer strict today IST session candles once at least 3 candles exist so Day Low/High reflects today only
+                raw_candles = (today_only if len(today_only) >= 3 else parsed)[-limit:]
         except Exception as e:
             logger.debug(f"Options chart history fetch failed for {sym} ({yt}): {e}")
 
@@ -2410,21 +2637,21 @@ class OptionsEngine:
                 "pe_close": pe_c,
             })
 
-        spot_lows = [c["low"] for c in candles_out]
-        spot_highs = [c["high"] for c in candles_out]
+        spot_lows = [c["low"] for c in candles_out] + [spot]
+        spot_highs = [c["high"] for c in candles_out] + [spot]
         spot_day_low = round(min(spot_lows), 2)
         spot_day_high = round(max(spot_highs), 2)
-        spot_cur = candles_out[-1]["close"] if candles_out else spot
+        spot_cur = round(spot, 2)
         spot_span = max(spot_day_high - spot_day_low, 0.01)
         spot_range_pct = round(max(0.0, min(100.0, ((spot_cur - spot_day_low) / spot_span) * 100.0)), 1)
 
-        ce_day_low = round(min(c["ce_low"] for c in candles_out), 2)
-        ce_day_high = round(max(c["ce_high"] for c in candles_out), 2)
-        ce_cur = candles_out[-1]["ce_close"]
+        ce_cur = black_scholes_price(spot, atm_strike, t_years, 0.07, iv_base, "CE")
+        ce_day_low = round(min([c["ce_low"] for c in candles_out] + [ce_cur]), 2)
+        ce_day_high = round(max([c["ce_high"] for c in candles_out] + [ce_cur]), 2)
 
-        pe_day_low = round(min(c["pe_low"] for c in candles_out), 2)
-        pe_day_high = round(max(c["pe_high"] for c in candles_out), 2)
-        pe_cur = candles_out[-1]["pe_close"]
+        pe_cur = black_scholes_price(spot, atm_strike, t_years, 0.07, iv_base, "PE")
+        pe_day_low = round(min([c["pe_low"] for c in candles_out] + [pe_cur]), 2)
+        pe_day_high = round(max([c["pe_high"] for c in candles_out] + [pe_cur]), 2)
 
         if spot_range_pct <= 30.0:
             buy_zone = "NEAR_DAY_LOW"

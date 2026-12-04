@@ -19,6 +19,7 @@ import {
   DailyLedgerResponse,
   OptionChainResponse,
   OptionsChartResponse,
+  OptionsDipPicksResponse,
   OptionAISignal,
   OptionsPortfolio,
   OptionsComparisonResponse,
@@ -577,6 +578,15 @@ export const api = {
       { headers: getAuthHeaders() }
     );
     if (!res.ok) throw new Error('Failed to fetch options chart');
+    return res.json();
+  },
+
+  async getOptionsDipPicks(timeframe: '1m' | '5m' | '15m' = '5m'): Promise<OptionsDipPicksResponse> {
+    const res = await fetch(
+      `${BASE_URL}/options/dip-picks?timeframe=${timeframe}`,
+      { headers: getAuthHeaders() }
+    );
+    if (!res.ok) throw new Error('Failed to fetch dip picks');
     return res.json();
   },
 

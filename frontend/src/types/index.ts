@@ -662,4 +662,36 @@ export interface OptionsChartResponse {
   candles: OptionsChartCandle[];
 }
 
+export interface DipOptionPick {
+  underlying: string;
+  underlying_name: string;
+  symbol: string;
+  strike_price: number;
+  option_type: 'CE' | 'PE';
+  expiry_date: string;
+  lot_size: number;
+  spot_price: number;
+  spot_change_pct: number;
+  day_low: number;
+  current_premium: number;
+  day_high: number;
+  target_premium: number;
+  stop_loss_premium: number;
+  projected_max: number;
+  lot_cost: number;
+  range_pct: number;
+  swing_room_pct: number;
+  upside_to_high_pct: number;
+  dip_zone: 'LEAST_DIP_BUY' | 'VALUE_PULLBACK' | 'MID_MOMENTUM' | 'PEAK_CAUTION';
+  is_bouncing: boolean;
+  dip_score: number;
+  reason: string;
+}
+
+export interface OptionsDipPicksResponse {
+  timeframe: string;
+  generated_at_ist: string;
+  picks: DipOptionPick[];
+}
+
 
