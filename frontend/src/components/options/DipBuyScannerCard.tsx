@@ -202,19 +202,33 @@ export const DipBuyScannerCard: React.FC<DipBuyScannerCardProps> = ({
                 </span>
               </div>
 
-              {/* 3-Price Strip: Day Low -> Current Buy -> Day High */}
-              <div className="grid grid-cols-3 gap-1.5 text-center text-[11px] font-mono">
+              {/* 4-Stage Price Journey: Start (Open) -> Peak (High) -> Least (Low) -> Current Now */}
+              <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] font-mono">
                 <div className="bg-slate-900/90 rounded-lg py-1.5 px-1 border border-slate-800/80">
-                  <div className="text-[9px] text-slate-400">{t('కనిష్టం (Low)', 'Day Low')}</div>
-                  <div className="font-bold text-rose-300">₹{pick.day_low.toFixed(2)}</div>
-                </div>
-                <div className="bg-indigo-950/40 rounded-lg py-1.5 px-1 border border-indigo-500/35">
-                  <div className="text-[9px] text-indigo-300">{t('కొనుగోలు ధర', 'Buy Now')}</div>
-                  <div className="font-black text-white">₹{pick.current_premium.toFixed(2)}</div>
+                  <div className="text-[9px] text-slate-400">{t('ప్రారంభం', 'Start (Open)')}</div>
+                  <div className="font-bold text-slate-200">₹{pick.day_open.toFixed(2)}</div>
+                  <div className="text-[8px] text-slate-500">{t('ఓపెన్ ధర', 'Day Start')}</div>
                 </div>
                 <div className="bg-slate-900/90 rounded-lg py-1.5 px-1 border border-slate-800/80">
-                  <div className="text-[9px] text-slate-400">{t('గరిష్టం (High)', 'Day High')}</div>
+                  <div className="text-[9px] text-slate-400">{t('ఎంత పెరిగింది', 'Peak (High)')}</div>
                   <div className="font-bold text-emerald-300">₹{pick.day_high.toFixed(2)}</div>
+                  <div className="text-[8px] text-emerald-400/90">
+                    {pick.high_vs_open_pct >= 0 ? `+${pick.high_vs_open_pct.toFixed(0)}%` : `${pick.high_vs_open_pct.toFixed(0)}%`}
+                  </div>
+                </div>
+                <div className="bg-rose-950/25 rounded-lg py-1.5 px-1 border border-rose-500/25">
+                  <div className="text-[9px] text-rose-300">{t('అతి తక్కువ', 'Least (Low)')}</div>
+                  <div className="font-bold text-rose-300">₹{pick.day_low.toFixed(2)}</div>
+                  <div className="text-[8px] text-rose-400/90">
+                    {pick.low_vs_open_pct >= 0 ? `+${pick.low_vs_open_pct.toFixed(0)}%` : `${pick.low_vs_open_pct.toFixed(0)}%`}
+                  </div>
+                </div>
+                <div className="bg-indigo-950/45 rounded-lg py-1.5 px-1 border border-indigo-500/40">
+                  <div className="text-[9px] text-indigo-300">{t('ప్రస్తుతం', 'Current')}</div>
+                  <div className="font-black text-white">₹{pick.current_premium.toFixed(2)}</div>
+                  <div className={`text-[8px] ${pick.from_open_pct >= 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
+                    {pick.from_open_pct >= 0 ? `+${pick.from_open_pct.toFixed(0)}%` : `${pick.from_open_pct.toFixed(0)}%`}
+                  </div>
                 </div>
               </div>
 

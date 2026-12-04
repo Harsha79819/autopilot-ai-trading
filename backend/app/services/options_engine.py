@@ -1020,6 +1020,7 @@ class OptionsEngine:
         prefix = "ce" if opt_type == "CE" else "pe"
         candles = chart.get("candles") or []
 
+        day_open = float(summary.get("day_open") or (candles[0].get(f"{prefix}_open") if candles else summary["current"]))
         day_low = float(summary["day_low"])
         current = float(summary["current"])
         day_high = float(summary["day_high"])
@@ -1027,6 +1028,10 @@ class OptionsEngine:
         range_pct = round(max(0.0, min(100.0, ((current - day_low) / span) * 100.0)), 1)
         swing_room_pct = round(((day_high - day_low) / max(day_low, 0.05)) * 100.0, 1)
         upside_to_high_pct = round(((day_high - current) / max(current, 0.05)) * 100.0, 1)
+        high_vs_open_pct = round(((day_high - day_open) / max(day_open, 0.05)) * 100.0, 1)
+        low_vs_open_pct = round(((day_low - day_open) / max(day_open, 0.05)) * 100.0, 1)
+        from_open_pct = round(((current - day_open) / max(day_open, 0.05)) * 100.0, 1)
+        drop_from_high_pct = round(((day_high - current) / max(day_high, 0.05)) * 100.0, 1)
 
         recent = candles[-4:] if len(candles) >= 2 else candles
         is_bouncing = False
@@ -1090,9 +1095,14 @@ class OptionsEngine:
             "lot_size": lot_size,
             "spot_price": float(chart["spot_current"]),
             "spot_change_pct": float(chart["spot_change_pct"]),
+            "day_open": round(day_open, 2),
             "day_low": day_low,
             "current_premium": current,
             "day_high": day_high,
+            "high_vs_open_pct": high_vs_open_pct,
+            "low_vs_open_pct": low_vs_open_pct,
+            "from_open_pct": from_open_pct,
+            "drop_from_high_pct": drop_from_high_pct,
             "target_premium": round(current * (1.0 + TP1_PERCENTAGE), 2),
             "stop_loss_premium": round(current * (1.0 - SL_PERCENTAGE), 2),
             "projected_max": float(summary["projected_max"]),
@@ -2637,6 +2647,7 @@ class OptionsEngine:
                 "pe_close": pe_c,
             })
 
+        spot_day_open = round(candles_out[0]["open"], 2) if candles_out else round(spot, 2)
         spot_lows = [c["low"] for c in candles_out] + [spot]
         spot_highs = [c["high"] for c in candles_out] + [spot]
         spot_day_low = round(min(spot_lows), 2)
@@ -2646,10 +2657,12 @@ class OptionsEngine:
         spot_range_pct = round(max(0.0, min(100.0, ((spot_cur - spot_day_low) / spot_span) * 100.0)), 1)
 
         ce_cur = black_scholes_price(spot, atm_strike, t_years, 0.07, iv_base, "CE")
+        ce_day_open = round(candles_out[0]["ce_open"], 2) if candles_out else ce_cur
         ce_day_low = round(min([c["ce_low"] for c in candles_out] + [ce_cur]), 2)
         ce_day_high = round(max([c["ce_high"] for c in candles_out] + [ce_cur]), 2)
 
         pe_cur = black_scholes_price(spot, atm_strike, t_years, 0.07, iv_base, "PE")
+        pe_day_open = round(candles_out[0]["pe_open"], 2) if candles_out else pe_cur
         pe_day_low = round(min([c["pe_low"] for c in candles_out] + [pe_cur]), 2)
         pe_day_high = round(max([c["pe_high"] for c in candles_out] + [pe_cur]), 2)
 
@@ -2667,12 +2680,14 @@ class OptionsEngine:
             "atm_strike": atm_strike,
             "spot_current": spot_cur,
             "spot_change_pct": change_pct,
+            "spot_day_open": spot_day_open,
             "spot_day_low": spot_day_low,
             "spot_day_high": spot_day_high,
             "spot_range_pct": spot_range_pct,
             "buy_zone": buy_zone,
             "ce_summary": {
                 "symbol": f"{sym}{atm_strike}CE",
+                "day_open": ce_day_open,
                 "day_low": ce_day_low,
                 "current": ce_cur,
                 "day_high": ce_day_high,
@@ -2681,6 +2696,7 @@ class OptionsEngine:
             },
             "pe_summary": {
                 "symbol": f"{sym}{atm_strike}PE",
+                "day_open": pe_day_open,
                 "day_low": pe_day_low,
                 "current": pe_cur,
                 "day_high": pe_day_high,

@@ -639,6 +639,7 @@ export interface OptionsChartCandle {
 
 export interface OptionContractRangeSummary {
   symbol: string;
+  day_open?: number;
   day_low: number;
   current: number;
   day_high: number;
@@ -672,9 +673,14 @@ export interface DipOptionPick {
   lot_size: number;
   spot_price: number;
   spot_change_pct: number;
+  day_open: number;
   day_low: number;
   current_premium: number;
   day_high: number;
+  high_vs_open_pct: number;
+  low_vs_open_pct: number;
+  from_open_pct: number;
+  drop_from_high_pct: number;
   target_premium: number;
   stop_loss_premium: number;
   projected_max: number;

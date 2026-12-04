@@ -97,6 +97,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
     if (seriesMode === 'CE') {
       return {
         label: data.ce_summary.symbol,
+        dayOpen: data.ce_summary.day_open,
         dayLow: data.ce_summary.day_low,
         current: data.ce_summary.current,
         dayHigh: data.ce_summary.day_high,
@@ -107,6 +108,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
     if (seriesMode === 'PE') {
       return {
         label: data.pe_summary.symbol,
+        dayOpen: data.pe_summary.day_open,
         dayLow: data.pe_summary.day_low,
         current: data.pe_summary.current,
         dayHigh: data.pe_summary.day_high,
@@ -116,6 +118,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
     }
     return {
       label: `${data.underlying} SPOT`,
+      dayOpen: undefined as number | undefined,
       dayLow: data.spot_day_low,
       current: data.spot_current,
       dayHigh: data.spot_day_high,
@@ -260,6 +263,11 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
               <div className="text-[10px] text-indigo-300 uppercase">{t('ప్రస్తుత కొనుగోలు ధర', 'Current Price')}</div>
               <div className="text-xs sm:text-sm font-mono font-black text-white">
                 ₹{activeRange.current.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                {typeof activeRange.dayOpen === 'number' && (
+                  <span className="block text-[9px] font-normal text-slate-300">
+                    {t('ప్రారంభం:', 'Start:')} ₹{activeRange.dayOpen.toFixed(2)}
+                  </span>
+                )}
               </div>
             </div>
             <div className="bg-slate-900/90 rounded-lg p-2 border border-slate-800">
