@@ -1,6 +1,9 @@
 """Authentication API Router."""
+from datetime import datetime, timedelta
 import json
 import secrets
+import smtplib
+from email.message import EmailMessage
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -8,9 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from backend.app.database import get_db
-from backend.app.models.user import User
+from backend.app.models.user import User, EmailOTP
 from backend.app.models.portfolio import Portfolio
-from backend.app.schemas.auth import UserRegister, UserLogin, GoogleLoginRequest, UserResponse, Token
+from backend.app.schemas.auth import UserRegister, SendOTPRequest, UserLogin, GoogleLoginRequest, UserResponse, Token
 from backend.app.auth.security import verify_password, get_password_hash, create_access_token
 from backend.app.auth.dependencies import get_current_user
 from backend.app.config import settings
@@ -52,17 +55,135 @@ def _verify_google_id_token(id_token: str) -> dict:
     return payload
 
 
-@router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
-def register(user_in: UserRegister, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == user_in.email.lower()).first()
+def _is_email_otp_configured() -> bool:
+    return bool((settings.RESEND_API_KEY or "").strip() or ((settings.SMTP_USER or "").strip() and (settings.SMTP_PASS or "").strip()))
+
+
+def _send_otp_email(to_email: str, otp_code: str) -> None:
+    """Send 6-digit verification OTP via Resend HTTPS API or Gmail SMTP."""
+    subject = f"{otp_code} is your AutoPilot AI verification code"
+    html_body = (
+        f"<div style='font-family:sans-serif;padding:20px;background:#0f172a;color:#f8fafc;border-radius:12px'>"
+        f"<h2 style='color:#38bdf8;margin:0 0 12px'>AutoPilot AI Trading Desk</h2>"
+        f"<p>Use this 6-digit OTP to verify your email and activate your ₹5,000 paper trading desk:</p>"
+        f"<div style='font-size:28px;font-weight:bold;letter-spacing:6px;color:#34d399;margin:16px 0'>{otp_code}</div>"
+        f"<p style='color:#94a3b8;font-size:12px'>Expires in 10 minutes. Ignore if you did not request this.</p>"
+        f"</div>"
+    )
+
+    resend_key = (settings.RESEND_API_KEY or "").strip()
+    if resend_key:
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=json.dumps({
+                "from": settings.RESEND_FROM_EMAIL,
+                "to": [to_email],
+                "subject": subject,
+                "html": html_body,
+            }).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10):
+                return
+        except Exception as err:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Failed to send verification email via Resend: {err}",
+            )
+
+    smtp_user = (settings.SMTP_USER or "").strip()
+    smtp_pass = (settings.SMTP_PASS or "").strip()
+    if smtp_user and smtp_pass:
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = smtp_user
+        msg["To"] = to_email
+        msg.set_content(f"Your AutoPilot AI verification code is: {otp_code} (expires in 10 minutes).")
+        msg.add_alternative(html_body, subtype="html")
+        try:
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=12) as server:
+                server.starttls()
+                server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+            return
+        except Exception as err:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Failed to send verification email via SMTP: {err}",
+            )
+
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Email OTP verification is not configured on this server yet (add SMTP_USER + SMTP_PASS or RESEND_API_KEY in Render env).",
+    )
+
+
+@router.post("/send-otp")
+def send_verification_otp(req: SendOTPRequest, db: Session = Depends(get_db)):
+    """Send a 6-digit OTP to verify a user's email before account registration."""
+    email = req.email.strip().lower()
+    existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="An account with this email already exists."
+            detail="An account with this email already exists. Please Login instead.",
         )
 
+    if not _is_email_otp_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email OTP verification is not configured on this server yet (add SMTP_USER + SMTP_PASS or RESEND_API_KEY in Render env).",
+        )
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    _send_otp_email(email, otp_code)
+
+    db.query(EmailOTP).filter(EmailOTP.email == email).delete()
+    db.add(EmailOTP(
+        email=email,
+        otp_code=otp_code,
+        expires_at=datetime.utcnow() + timedelta(minutes=10),
+    ))
+    db.commit()
+    return {"status": "SENT", "message": f"6-digit verification code sent to {email}"}
+
+
+@router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
+def register(user_in: UserRegister, db: Session = Depends(get_db)):
+    email = user_in.email.strip().lower()
+    existing = db.query(User).filter(User.email == email).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An account with this email already exists. Please Login instead."
+        )
+
+    if user_in.otp_code or _is_email_otp_configured():
+        if not user_in.otp_code:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please enter the 6-digit verification code (OTP) sent to your email.",
+            )
+        otp_row = (
+            db.query(EmailOTP)
+            .filter(EmailOTP.email == email, EmailOTP.otp_code == user_in.otp_code.strip())
+            .order_by(EmailOTP.created_at.desc())
+            .first()
+        )
+        if not otp_row or otp_row.expires_at < datetime.utcnow():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired OTP verification code. Please request a new code.",
+            )
+        db.query(EmailOTP).filter(EmailOTP.email == email).delete()
+
     user = User(
-        email=user_in.email.lower(),
+        email=email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
         is_active=True

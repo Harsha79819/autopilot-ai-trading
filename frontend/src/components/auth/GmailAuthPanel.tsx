@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogIn, UserPlus } from 'lucide-react';
+import { LogIn, UserPlus, KeyRound } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -11,7 +11,7 @@ interface GmailAuthPanelProps {
 }
 
 /**
- * Standard Website Login / Register form (Email + Password + Confirm Password + optional Google Sign-In).
+ * Standard Website Login / 2-Step OTP Verified Register form.
  * Reused by both WelcomeLoginGate (initial landing) and LoginModal (Accounts tab).
  */
 export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
@@ -25,10 +25,17 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
   const [authMode, setAuthMode] = useState<'SIGNIN' | 'SIGNUP'>('SIGNIN');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  // 2-step verified registration state
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [alreadyExistsHint, setAlreadyExistsHint] = useState(false);
+
   const [googleConfig, setGoogleConfig] = useState<{ enabled: boolean; client_id: string }>({
     enabled: false,
     client_id: '',
@@ -94,17 +101,40 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
     document.body.appendChild(script);
   }, [isActive, googleConfig, googleLogin, onSuccess, onError, t]);
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAlreadyExistsHint(false);
     if (regPassword !== confirmPassword) {
       onError?.(t('పాస్‌వర్డ్‌లు సరిపోలడం లేదు.', 'Passwords do not match.'));
       return;
     }
+    setOtpSending(true);
     try {
-      await register(regEmail.trim(), regPassword, regName.trim());
-      onSuccess?.(t('మీ ఖాతా విజయవంతంగా రిజిస్టర్ అయింది!', 'Account registered successfully!'));
+      const res = await api.sendRegisterOtp(regEmail.trim());
+      setOtpSent(true);
+      onSuccess?.(res.message || t('మీ Gmail కు 6-అంకెల OTP పంపించాము!', '6-digit verification code sent to your email!'));
     } catch (err: any) {
-      onError?.(err.message || 'Registration failed');
+      const msg = err.message || 'Failed to send verification code';
+      if (msg.toLowerCase().includes('already exists')) {
+        setAlreadyExistsHint(true);
+      }
+      onError?.(msg);
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifyAndRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otpCode.trim().length !== 6) {
+      onError?.(t('6-అంకెల OTP కోడ్ ఎంటర్ చేయండి.', 'Please enter the 6-digit OTP code.'));
+      return;
+    }
+    try {
+      await register(regEmail.trim(), regPassword, regName.trim(), otpCode.trim());
+      onSuccess?.(t('Gmail వెరిఫికేషన్ పూర్తి! మీ ఖాతా సిద్ధమైంది.', 'Email verified & account registered!'));
+    } catch (err: any) {
+      onError?.(err.message || 'OTP verification failed');
     }
   };
 
@@ -124,7 +154,10 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
       <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-bold">
         <button
           type="button"
-          onClick={() => setAuthMode('SIGNIN')}
+          onClick={() => {
+            setAuthMode('SIGNIN');
+            setAlreadyExistsHint(false);
+          }}
           className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
             authMode === 'SIGNIN' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
           }`}
@@ -134,7 +167,10 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => setAuthMode('SIGNUP')}
+          onClick={() => {
+            setAuthMode('SIGNUP');
+            setAlreadyExistsHint(false);
+          }}
           className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
             authMode === 'SIGNUP' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
           }`}
@@ -201,8 +237,8 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
             </button>
           </p>
         </form>
-      ) : (
-        <form onSubmit={handleRegisterSubmit} className="space-y-2.5">
+      ) : !otpSent ? (
+        <form onSubmit={handleSendOtp} className="space-y-2.5">
           <div>
             <label className="text-[11px] font-semibold text-slate-300 block mb-1">
               {t('పూర్తి పేరు', 'Full Name')}
@@ -218,7 +254,7 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
           </div>
           <div>
             <label className="text-[11px] font-semibold text-slate-300 block mb-1">
-              {t('Gmail / ఇమెయిల్', 'Email Address')}
+              {t('Gmail / ఇమెయిల్ (OTP వస్తుంది)', 'Email Address (OTP Verified)')}
             </label>
             <input
               type="email"
@@ -261,11 +297,28 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
           </div>
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={otpSending}
             className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg transition cursor-pointer disabled:opacity-50"
           >
-            {isLoading ? t('రిజిస్టర్ అవుతోంది...', 'Creating Account...') : t('ఖాతా సృష్టించండి (Register)', 'Create Account (₹5,000 Paper Cash)')}
+            {otpSending
+              ? t('OTP పంపిస్తున్నాము...', 'Sending OTP...')
+              : t('వెరిఫికేషన్ కోడ్ (OTP) పంపండి', 'Send Verification Code (OTP)')}
           </button>
+
+          {alreadyExistsHint && (
+            <button
+              type="button"
+              onClick={() => {
+                setEmail(regEmail.trim());
+                setAuthMode('SIGNIN');
+                setAlreadyExistsHint(false);
+              }}
+              className="w-full py-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-indigo-200 font-bold text-xs cursor-pointer"
+            >
+              {t(`ఈ ఖాతా ఇప్పటికే ఉంది — ${regEmail} తో Login అవ్వండి →`, `Account exists — Login with ${regEmail} →`)}
+            </button>
+          )}
+
           <p className="text-[11px] text-center text-slate-400">
             {t('ఇప్పటికే ఖాతా ఉందా?', 'Already have an account?')}{' '}
             <button
@@ -276,6 +329,62 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
               {t('లాగిన్ అవ్వండి', 'Login here')}
             </button>
           </p>
+        </form>
+      ) : (
+        <form onSubmit={handleVerifyAndRegister} className="space-y-3">
+          <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/30 text-[11px] text-emerald-200 flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              {t(
+                `${regEmail} కు పంపిన 6-అంకెల OTP ఎంటర్ చేయండి.`,
+                `Enter the 6-digit OTP sent to ${regEmail}.`
+              )}
+            </span>
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+              {t('6-అంకెల OTP కోడ్', '6-Digit OTP Code')}
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-emerald-500/50 text-white text-center text-base font-mono tracking-[0.4em] focus:outline-none focus:border-emerald-400"
+              placeholder="123456"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isLoading || otpCode.length !== 6}
+            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg transition cursor-pointer disabled:opacity-50"
+          >
+            {isLoading
+              ? t('వెరిఫై అవుతోంది...', 'Verifying...')
+              : t('OTP వెరిఫై చేసి ఖాతా తెరవండి', 'Verify OTP & Create Account')}
+          </button>
+          <div className="flex items-center justify-between text-[11px] text-slate-400">
+            <button
+              type="button"
+              onClick={() => {
+                setOtpSent(false);
+                setOtpCode('');
+              }}
+              className="hover:text-white cursor-pointer"
+            >
+              {t('← ఇమెయిల్ మార్చండి', '← Change Email')}
+            </button>
+            <button
+              type="button"
+              disabled={otpSending}
+              onClick={handleSendOtp}
+              className="text-emerald-400 hover:text-emerald-300 font-bold cursor-pointer disabled:opacity-50"
+            >
+              {otpSending ? t('పంపిస్తున్నాము...', 'Sending...') : t('OTP మళ్ళీ పంపండి', 'Resend OTP')}
+            </button>
+          </div>
         </form>
       )}
     </div>

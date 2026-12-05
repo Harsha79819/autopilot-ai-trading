@@ -14,7 +14,7 @@ interface AuthContextType {
   isLoading: boolean;
   isInitializing: boolean;
   login: (email: string, pass: string) => Promise<void>;
-  register: (email: string, pass: string, name?: string) => Promise<void>;
+  register: (email: string, pass: string, name?: string, otpCode?: string) => Promise<void>;
   googleLogin: (idToken: string) => Promise<void>;
   logout: () => void;
 }
@@ -73,10 +73,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (email: string, pass: string, name?: string) => {
+  const register = async (email: string, pass: string, name?: string, otpCode?: string) => {
     setIsLoading(true);
     try {
-      const data = await api.register(email, pass, name);
+      const data = await api.register(email, pass, name, otpCode);
       clearAccountCaches();
       localStorage.setItem('autopilot_token', data.access_token);
       setToken(data.access_token);

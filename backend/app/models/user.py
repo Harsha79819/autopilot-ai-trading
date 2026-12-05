@@ -22,3 +22,14 @@ class User(Base):
     trades = relationship("Trade", back_populates="user", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="user", cascade="all, delete-orphan")
     strategy_configs = relationship("StrategyConfig", back_populates="user", cascade="all, delete-orphan")
+
+
+class EmailOTP(Base):
+    """Stores 6-digit email verification OTPs with expiration."""
+    __tablename__ = "email_otps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(255), index=True, nullable=False)
+    otp_code = Column(String(10), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)

@@ -109,11 +109,24 @@ export const api = {
     return res.json();
   },
 
-  async register(email: string, password: string, fullName?: string) {
+  async sendRegisterOtp(email: string): Promise<{ status: string; message: string }> {
+    const res = await fetch(`${BASE_URL}/auth/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to send verification OTP');
+    }
+    return res.json();
+  },
+
+  async register(email: string, password: string, fullName?: string, otpCode?: string) {
     const res = await fetch(`${BASE_URL}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, full_name: fullName }),
+      body: JSON.stringify({ email, password, full_name: fullName, otp_code: otpCode }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));

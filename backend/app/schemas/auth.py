@@ -8,6 +8,11 @@ class UserRegister(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=6, description="Minimum 6 characters")
     full_name: Optional[str] = Field(None, max_length=100)
+    otp_code: Optional[str] = Field(None, min_length=6, max_length=6, description="6-digit Gmail OTP code")
+
+
+class SendOTPRequest(BaseModel):
+    email: EmailStr
 
 
 class UserLogin(BaseModel):

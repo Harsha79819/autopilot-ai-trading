@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
     GOOGLE_CLIENT_ID: str = ""  # Optional Google OAuth Client ID for 1-tap Gmail Sign-In
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASS: str = ""
+    RESEND_API_KEY: str = ""
+    RESEND_FROM_EMAIL: str = "AutoPilot AI <onboarding@resend.dev>"
 
     # Database
     DATABASE_URL: str = "sqlite:///./backend/data/autopilot.db"

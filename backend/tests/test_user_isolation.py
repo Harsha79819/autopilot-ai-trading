@@ -106,3 +106,54 @@ def test_gmail_registration_and_google_oauth_isolation(db):
         res_me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {g_data['access_token']}"})
         assert res_me.status_code == 200
         assert res_me.json()["email"] == "oauth.user@gmail.com"
+
+
+def test_email_otp_verification_flow(db):
+    """Verify /api/auth/send-otp requires configured email sender and enforces 6-digit OTP on register."""
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    import sys
+    import backend.app.api.auth_router  # noqa: F401
+    from backend.app.main import app
+    from backend.app.config import settings
+    from backend.app.models.user import EmailOTP
+
+    auth_mod = sys.modules["backend.app.api.auth_router"]
+    client = TestClient(app)
+
+    # 1. Without SMTP/Resend configured, send-otp returns 503 (never silently bypasses)
+    with patch.object(settings, "SMTP_USER", ""), \
+         patch.object(settings, "SMTP_PASS", ""), \
+         patch.object(settings, "RESEND_API_KEY", ""):
+        res_unconf = client.post("/api/auth/send-otp", json={"email": "otp.tester@gmail.com"})
+        assert res_unconf.status_code == 503
+
+    # 2. With SMTP configured & mocked mailer, OTP is stored and required for registration
+    with patch.object(settings, "SMTP_USER", "sender@gmail.com"), \
+         patch.object(settings, "SMTP_PASS", "abcd1234efgh5678"), \
+         patch.object(auth_mod, "_send_otp_email") as mock_send:
+        res_send = client.post("/api/auth/send-otp", json={"email": "otp.tester@gmail.com"})
+        assert res_send.status_code == 200
+        assert mock_send.called
+        sent_otp = mock_send.call_args[0][1]
+        assert len(sent_otp) == 6
+
+        # Wrong OTP rejected
+        res_bad = client.post("/api/auth/register", json={
+            "email": "otp.tester@gmail.com",
+            "password": "password123",
+            "full_name": "OTP Tester",
+            "otp_code": "000000",
+        })
+        assert res_bad.status_code == 400
+
+        # Correct OTP creates user & clears OTP row
+        res_ok = client.post("/api/auth/register", json={
+            "email": "otp.tester@gmail.com",
+            "password": "password123",
+            "full_name": "OTP Tester",
+            "otp_code": sent_otp,
+        })
+        assert res_ok.status_code == 201
+        assert res_ok.json()["user"]["email"] == "otp.tester@gmail.com"
+        assert db.query(EmailOTP).filter(EmailOTP.email == "otp.tester@gmail.com").count() == 0
