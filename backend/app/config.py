@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     SMTP_PASS: str = ""
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = "AutoPilot AI <onboarding@resend.dev>"
+    BREVO_API_KEY: str = ""
+    BREVO_SENDER_EMAIL: str = ""
 
     # Database
     DATABASE_URL: str = "sqlite:///./backend/data/autopilot.db"

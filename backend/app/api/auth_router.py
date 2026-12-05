@@ -56,7 +56,11 @@ def _verify_google_id_token(id_token: str) -> dict:
 
 
 def _is_email_otp_configured() -> bool:
-    return bool((settings.RESEND_API_KEY or "").strip() or ((settings.SMTP_USER or "").strip() and (settings.SMTP_PASS or "").strip()))
+    return bool(
+        (settings.BREVO_API_KEY or "").strip()
+        or (settings.RESEND_API_KEY or "").strip()
+        or ((settings.SMTP_USER or "").strip() and (settings.SMTP_PASS or "").strip())
+    )
 
 
 def _send_otp_email(to_email: str, otp_code: str) -> None:
@@ -70,6 +74,44 @@ def _send_otp_email(to_email: str, otp_code: str) -> None:
         f"<p style='color:#94a3b8;font-size:12px'>Expires in 10 minutes. Ignore if you did not request this.</p>"
         f"</div>"
     )
+
+    brevo_key = (settings.BREVO_API_KEY or "").strip()
+    brevo_sender = (settings.BREVO_SENDER_EMAIL or settings.SMTP_USER or "").strip()
+    if brevo_key and brevo_sender:
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=json.dumps({
+                "sender": {"name": "AutoPilot AI", "email": brevo_sender},
+                "to": [{"email": to_email}],
+                "subject": subject,
+                "htmlContent": html_body,
+            }).encode("utf-8"),
+            headers={
+                "api-key": brevo_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10):
+                return
+        except urllib.error.HTTPError as err:
+            detail_msg = str(err)
+            try:
+                err_body = json.loads(err.read().decode("utf-8"))
+                detail_msg = err_body.get("message") or detail_msg
+            except Exception:
+                pass
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Brevo email error: {detail_msg}",
+            )
+        except Exception as err:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Failed to send verification email via Brevo: {err}",
+            )
 
     smtp_user = (settings.SMTP_USER or "").strip()
     smtp_pass = (settings.SMTP_PASS or "").strip()
