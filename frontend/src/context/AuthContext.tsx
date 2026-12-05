@@ -12,6 +12,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  isInitializing: boolean;
   login: (email: string, pass: string) => Promise<void>;
   register: (email: string, pass: string, name?: string) => Promise<void>;
   googleLogin: (idToken: string) => Promise<void>;
@@ -31,38 +32,32 @@ const clearAccountCaches = () => {
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>({
-    id: 1,
-    email: 'demo@autopilot.ai',
-    full_name: 'Paper Trader (Default Demo)',
-    is_active: true,
-  });
-  const [token, setToken] = useState<string | null>(localStorage.getItem('autopilot_token'));
+  const initialToken = localStorage.getItem('autopilot_token');
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(initialToken);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isInitializing, setIsInitializing] = useState<boolean>(Boolean(initialToken));
 
-  // Restore active session (/api/auth/me) or auto-login to owner demo account
+  // Restore active session (/api/auth/me) if token exists; otherwise show Welcome Login Gate
   useEffect(() => {
-    const ensureToken = async () => {
+    const restoreSession = async () => {
       const existingToken = localStorage.getItem('autopilot_token');
-      if (existingToken) {
-        try {
-          const me = await api.getMe();
-          setUser(me);
-          return;
-        } catch {
-          localStorage.removeItem('autopilot_token');
-        }
+      if (!existingToken) {
+        setIsInitializing(false);
+        return;
       }
       try {
-        const data = await api.login('demo@autopilot.ai', 'demo1234');
-        localStorage.setItem('autopilot_token', data.access_token);
-        setToken(data.access_token);
-        setUser(data.user);
+        const me = await api.getMe();
+        setUser(me);
       } catch {
-        // If backend is still booting, fallback gracefully
+        localStorage.removeItem('autopilot_token');
+        setToken(null);
+        setUser(null);
+      } finally {
+        setIsInitializing(false);
       }
     };
-    ensureToken();
+    restoreSession();
   }, []);
 
   const login = async (email: string, pass: string) => {
@@ -112,7 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, googleLogin, logout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, isInitializing, login, register, googleLogin, logout }}>
       {children}
     </AuthContext.Provider>
   );

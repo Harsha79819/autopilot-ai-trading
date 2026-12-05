@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { TradingProvider, useTrading } from './context/TradingContext';
 import { Navbar } from './components/layout/Navbar';
 import { MobileHeader } from './components/layout/MobileHeader';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { LoginModal } from './components/auth/LoginModal';
+import { WelcomeLoginGate } from './components/auth/WelcomeLoginGate';
 import { AccountModal } from './components/layout/AccountModal';
 import { HeroPortfolioCard } from './components/dashboard/HeroPortfolioCard';
 import { ThreeOptionCards } from './components/dashboard/ThreeOptionCards';
@@ -54,11 +55,19 @@ import { ProCommandBar } from './components/dashboard/ProCommandBar';
 import { OptionsDeskView } from './components/options/OptionsDeskView';
 import { StrategyInfo } from './types';
 import { api } from './services/api';
-import { Sliders, TrendingUp, BarChart2, Layers, Receipt, Table, ShoppingCart, Radio, Sparkles, Activity, Columns, Zap } from 'lucide-react';
+import { Sliders, TrendingUp, BarChart2, Layers, Receipt, Table, ShoppingCart, Radio, Sparkles, Activity, Columns, Zap, BookOpen, X } from 'lucide-react';
 
 const MainContent: React.FC = () => {
+  const { user } = useAuth();
   const { activeTab, setActiveTab, portfolio, aiStatus } = useTrading();
   const { t } = useLanguage();
+  const [guideDismissed, setGuideDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`autopilot_gmail_guide_dismissed_${user?.id || 'guest'}`) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [chartViewMode, setChartViewMode] = useState<'equity' | 'live_market' | 'both'>('equity');
   
   // Pro Terminal Sub-Tabs: Instant tab switching & multi-tab split view
@@ -273,6 +282,47 @@ const MainContent: React.FC = () => {
         onClick={() => setShowAiChatModal(true)}
         onOpenVoice={() => setShowVoiceModal(true)}
       />
+
+      {/* Quick Starter Guide Banner for Gmail Users */}
+      {user?.email && user.email !== 'demo@autopilot.ai' && !guideDismissed && (
+        <div className="mb-4 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-slate-900 to-indigo-950/60 border border-emerald-500/35 p-3.5 shadow-lg">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-xs font-black text-white">
+                {t(`స్వాగతం ${user.full_name || user.email}! మీ ₹5,000 డెస్క్ గైడ్:`, `Welcome ${user.full_name || user.email}! Quick Guide for Your ₹5,000 Desk:`)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setGuideDismissed(true);
+                try {
+                  localStorage.setItem(`autopilot_gmail_guide_dismissed_${user.id}`, '1');
+                } catch {}
+              }}
+              className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+              title="Dismiss Guide"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2 text-[11px] text-slate-300">
+            <div className="bg-slate-950/60 rounded-xl p-2 border border-white/5">
+              <strong className="text-emerald-300">1. AutoPilot ON/OFF:</strong>{' '}
+              {t('కనిష్ట ధర (Dip) వద్ద ఆటో-బై & -20% SL రక్షణ.', 'Auto-buys Day Low dips with -20% SL & 15:10 IST exit.')}
+            </div>
+            <div className="bg-slate-950/60 rounded-xl p-2 border border-white/5">
+              <strong className="text-cyan-300">2. Manual Dip Scanner:</strong>{' '}
+              {t('Start → Peak → Least → Current చూసి 1-క్లిక్ BUY.', 'Compare Start → Peak → Least → Current & 1-click BUY.')}
+            </div>
+            <div className="bg-slate-950/60 rounded-xl p-2 border border-white/5">
+              <strong className="text-amber-300">3. Safety Vault:</strong>{' '}
+              {t('వచ్చిన లాభాలను PIN-protected Vault లో సేఫ్ చేయండి.', 'Lock profits in your PIN-protected Capital Vault anytime.')}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Master 2-Tab Dual Desk Navigation (Desktop >= md; Mobile uses native MobileBottomNav) */}
       <div className="hidden md:block bg-[#0b0f19]/90 backdrop-blur-md border border-white/10 p-1.5 sm:p-2 rounded-2xl shadow-xl mb-4">
@@ -619,37 +669,52 @@ const MainContent: React.FC = () => {
 
 
 const AppShell: React.FC = () => {
+  const { user, token, isInitializing } = useAuth();
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
 
-  return (
-    <div className="min-h-screen bg-[#0A0F1D] text-slate-100 relative overflow-hidden flex flex-col">
-      {/* Animated Liquid Ambient Orbs & Fluid Mesh */}
-      <div className="liquid-mesh-overlay" />
-      <div className="orb-container">
-        <div className="orb-blue" />
-        <div className="orb-violet" />
-        <div className="orb-cyan" />
+  if (isInitializing) {
+    return (
+      <div className="min-h-screen bg-[#0A0F1D] text-slate-200 flex items-center justify-center">
+        <div className="text-xs font-mono text-cyan-300 animate-pulse">Loading AutoPilot AI Desk...</div>
       </div>
+    );
+  }
 
-      {/* Mobile Native Header (< md) */}
-      <MobileHeader
-        onOpenAccount={() => setShowAccountModal(true)}
-        onOpenLogin={() => setShowLoginModal(true)}
-      />
+  if (!token || !user) {
+    return <WelcomeLoginGate />;
+  }
 
-      {/* Desktop Navigation Header (>= md) */}
-      <Navbar onOpenTour={() => window.dispatchEvent(new CustomEvent('open-product-tour'))} />
+  return (
+    <TradingProvider>
+      <div className="min-h-screen bg-[#0A0F1D] text-slate-100 relative overflow-hidden flex flex-col">
+        {/* Animated Liquid Ambient Orbs & Fluid Mesh */}
+        <div className="liquid-mesh-overlay" />
+        <div className="orb-container">
+          <div className="orb-blue" />
+          <div className="orb-violet" />
+          <div className="orb-cyan" />
+        </div>
 
-      <MainContent />
+        {/* Mobile Native Header (< md) */}
+        <MobileHeader
+          onOpenAccount={() => setShowAccountModal(true)}
+          onOpenLogin={() => setShowLoginModal(true)}
+        />
 
-      {/* Mobile Native Bottom Dock (< md) */}
-      <MobileBottomNav onOpenProfile={() => setShowLoginModal(true)} />
+        {/* Desktop Navigation Header (>= md) */}
+        <Navbar onOpenTour={() => window.dispatchEvent(new CustomEvent('open-product-tour'))} />
 
-      {/* Modals */}
-      {showAccountModal && <AccountModal onClose={() => setShowAccountModal(false)} />}
-      <LoginModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
-    </div>
+        <MainContent />
+
+        {/* Mobile Native Bottom Dock (< md) */}
+        <MobileBottomNav onOpenProfile={() => setShowLoginModal(true)} />
+
+        {/* Modals */}
+        {showAccountModal && <AccountModal onClose={() => setShowAccountModal(false)} />}
+        <LoginModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
+      </div>
+    </TradingProvider>
   );
 };
 
@@ -669,9 +734,7 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <LanguageProvider>
-        <TradingProvider>
-          <AppShell />
-        </TradingProvider>
+        <AppShell />
       </LanguageProvider>
     </AuthProvider>
   );

@@ -74,11 +74,7 @@ async function recoverDemoToken(): Promise<string | null> {
 }
 
 export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
-  let token = localStorage.getItem('autopilot_token');
-  // Avoid firing a guaranteed 401 round-trip when no token exists yet
-  if (!token) {
-    token = await recoverDemoToken();
-  }
+  const token = localStorage.getItem('autopilot_token');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(init?.headers as Record<string, string> || {}),
@@ -88,7 +84,7 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   }
 
   let res = await fetch(url, { ...init, headers });
-  if (res.status === 401) {
+  if (res.status === 401 && token) {
     const recoveredToken = await recoverDemoToken();
     if (recoveredToken) {
       headers['Authorization'] = `Bearer ${recoveredToken}`;

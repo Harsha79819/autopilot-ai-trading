@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   X,
   User,
@@ -12,10 +12,9 @@ import {
   Sliders,
   RotateCcw,
   PlusCircle,
-  Key,
-  Mail
+  Key
 } from 'lucide-react';
-import { api } from '../../services/api';
+import { GmailAuthPanel } from './GmailAuthPanel';
 import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -32,85 +31,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onClose,
   initialTab = 'PROFILE'
 }) => {
-  const { user, login, register, googleLogin, logout, isLoading } = useAuth();
+  const { user, login, register, logout, isLoading } = useAuth();
   const { portfolio, refreshPortfolio, depositCapital, resetCapital } = useTrading();
   const { language, toggleLanguage } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<'PROFILE' | 'ACCOUNTS'>(initialTab);
-  const [authMode, setAuthMode] = useState<'SIGNUP' | 'SIGNIN'>('SIGNUP');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [regName, setRegName] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-  const [googleConfig, setGoogleConfig] = useState<{ enabled: boolean; client_id: string }>({ enabled: false, client_id: '' });
-  const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    let active = true;
-    api.getGoogleAuthConfig().then((cfg) => {
-      if (active) setGoogleConfig(cfg);
-    });
-    return () => {
-      active = false;
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || activeTab !== 'ACCOUNTS' || !googleConfig.enabled || !googleConfig.client_id) return;
-
-    const renderGoogleButton = () => {
-      const g = (window as any).google?.accounts?.id;
-      if (!g || !googleBtnRef.current) return;
-      g.initialize({
-        client_id: googleConfig.client_id,
-        callback: async (response: { credential?: string }) => {
-          if (!response?.credential) return;
-          setFeedback(null);
-          try {
-            await googleLogin(response.credential);
-            await refreshPortfolio();
-            setFeedback({ type: 'success', message: 'Signed in with Google! Your isolated ₹5,000 desk is ready.' });
-            setTimeout(() => {
-              setFeedback(null);
-              onClose();
-            }, 900);
-          } catch (err: any) {
-            setFeedback({ type: 'error', message: err.message || 'Google Sign-In failed' });
-          }
-        },
-      });
-      googleBtnRef.current.innerHTML = '';
-      g.renderButton(googleBtnRef.current, {
-        theme: 'filled_black',
-        size: 'large',
-        shape: 'pill',
-        width: 320,
-        text: 'continue_with',
-      });
-    };
-
-    if ((window as any).google?.accounts?.id) {
-      renderGoogleButton();
-      return;
-    }
-
-    const existingScript = document.getElementById('google-gsi-client');
-    if (existingScript) {
-      existingScript.addEventListener('load', renderGoogleButton);
-      return () => existingScript.removeEventListener('load', renderGoogleButton);
-    }
-
-    const script = document.createElement('script');
-    script.id = 'google-gsi-client';
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = renderGoogleButton;
-    document.body.appendChild(script);
-  }, [isOpen, activeTab, googleConfig, googleLogin, refreshPortfolio, onClose]);
 
   if (!isOpen) return null;
 
@@ -147,38 +73,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       }, 900);
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Profile generation failed' });
-    }
-  };
-
-  const handleCustomLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFeedback(null);
-    try {
-      await login(email.trim(), password);
-      await refreshPortfolio();
-      setFeedback({ type: 'success', message: 'Successfully authenticated' });
-      setTimeout(() => {
-        setFeedback(null);
-        onClose();
-      }, 800);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Authentication failed' });
-    }
-  };
-
-  const handleCustomRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFeedback(null);
-    try {
-      await register(regEmail.trim(), regPassword, regName.trim());
-      await refreshPortfolio();
-      setFeedback({ type: 'success', message: 'New trading profile registered!' });
-      setTimeout(() => {
-        setFeedback(null);
-        onClose();
-      }, 900);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Registration failed' });
     }
   };
 
@@ -420,113 +314,19 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           {activeTab === 'ACCOUNTS' && (
             <div className="space-y-3.5">
 
-              {/* Profile Option 1: Gmail Sign-In / Create Gmail Account (Isolated per User) */}
-              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-950/50 to-slate-900 border border-emerald-500/35 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-bold text-white">Gmail Login (For Others)</span>
-                  </div>
-                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold">
-                    ISOLATED ₹5,000
-                  </span>
-                </div>
-
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Each Gmail gets its own separate ₹5,000 paper trading desk &amp; history. Owner demo (<code className="text-indigo-300">demo@autopilot.ai</code>) stays untouched.
-                </p>
-
-                {googleConfig.enabled && (
-                  <div className="flex flex-col items-center py-1">
-                    <div ref={googleBtnRef} />
-                    <span className="text-[10px] text-slate-500 mt-1.5">— or use Gmail &amp; Password —</span>
-                  </div>
-                )}
-
-                <div className="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('SIGNUP')}
-                    className={`flex-1 py-1 rounded-lg transition cursor-pointer ${
-                      authMode === 'SIGNUP' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    Create Gmail Account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('SIGNIN')}
-                    className={`flex-1 py-1 rounded-lg transition cursor-pointer ${
-                      authMode === 'SIGNIN' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    Gmail Sign In
-                  </button>
-                </div>
-
-                {authMode === 'SIGNUP' ? (
-                  <form onSubmit={handleCustomRegister} className="space-y-2">
-                    <input
-                      type="text"
-                      value={regName}
-                      onChange={(e) => setRegName(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-emerald-500"
-                      placeholder="Your Name (e.g. Ravi)"
-                      required
-                    />
-                    <input
-                      type="email"
-                      value={regEmail}
-                      onChange={(e) => setRegEmail(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-emerald-500"
-                      placeholder="yourname@gmail.com"
-                      required
-                    />
-                    <input
-                      type="password"
-                      minLength={6}
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-emerald-500"
-                      placeholder="Password (min 6 chars)"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition cursor-pointer disabled:opacity-50"
-                    >
-                      {isLoading ? 'Creating Account...' : 'Create My Gmail Desk (₹5,000)'}
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleCustomLogin} className="space-y-2">
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
-                      placeholder="yourname@gmail.com"
-                      required
-                    />
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
-                      placeholder="Password"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
-                    >
-                      {isLoading ? 'Signing In...' : 'Sign In with Gmail'}
-                    </button>
-                  </form>
-                )}
-              </div>
+              {/* Profile Option 1: Shared Gmail Sign-In / Create Gmail Account */}
+              <GmailAuthPanel
+                isActive={isOpen && activeTab === 'ACCOUNTS'}
+                onSuccess={async (msg) => {
+                  await refreshPortfolio();
+                  setFeedback({ type: 'success', message: msg });
+                  setTimeout(() => {
+                    setFeedback(null);
+                    onClose();
+                  }, 800);
+                }}
+                onError={(msg) => setFeedback({ type: 'error', message: msg })}
+              />
 
               {/* Profile Option 2: Owner Primary Demo Desk */}
               <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/60 to-slate-900 border border-indigo-500/30 space-y-2">
