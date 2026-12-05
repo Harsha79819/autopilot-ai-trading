@@ -71,31 +71,6 @@ def _send_otp_email(to_email: str, otp_code: str) -> None:
         f"</div>"
     )
 
-    resend_key = (settings.RESEND_API_KEY or "").strip()
-    if resend_key:
-        req = urllib.request.Request(
-            "https://api.resend.com/emails",
-            data=json.dumps({
-                "from": settings.RESEND_FROM_EMAIL,
-                "to": [to_email],
-                "subject": subject,
-                "html": html_body,
-            }).encode("utf-8"),
-            headers={
-                "Authorization": f"Bearer {resend_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=10):
-                return
-        except Exception as err:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Failed to send verification email via Resend: {err}",
-            )
-
     smtp_user = (settings.SMTP_USER or "").strip()
     smtp_pass = (settings.SMTP_PASS or "").strip()
     if smtp_user and smtp_pass:
@@ -115,6 +90,42 @@ def _send_otp_email(to_email: str, otp_code: str) -> None:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=f"Failed to send verification email via SMTP: {err}",
+            )
+
+    resend_key = (settings.RESEND_API_KEY or "").strip()
+    if resend_key:
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=json.dumps({
+                "from": settings.RESEND_FROM_EMAIL,
+                "to": [to_email],
+                "subject": subject,
+                "html": html_body,
+            }).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10):
+                return
+        except urllib.error.HTTPError as err:
+            detail_msg = str(err)
+            try:
+                err_body = json.loads(err.read().decode("utf-8"))
+                detail_msg = err_body.get("message") or detail_msg
+            except Exception:
+                pass
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Resend error: {detail_msg}",
+            )
+        except Exception as err:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Failed to send verification email via Resend: {err}",
             )
 
     raise HTTPException(
