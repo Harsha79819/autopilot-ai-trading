@@ -15,6 +15,10 @@ class UserLogin(BaseModel):
     password: str
 
 
+class GoogleLoginRequest(BaseModel):
+    id_token: str = Field(..., min_length=10, description="Google Identity Services ID token")
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

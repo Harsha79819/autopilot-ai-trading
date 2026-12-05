@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   User,
@@ -12,8 +12,10 @@ import {
   Sliders,
   RotateCcw,
   PlusCircle,
-  Key
+  Key,
+  Mail
 } from 'lucide-react';
+import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -30,17 +32,85 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onClose,
   initialTab = 'PROFILE'
 }) => {
-  const { user, login, register, logout, isLoading } = useAuth();
+  const { user, login, register, googleLogin, logout, isLoading } = useAuth();
   const { portfolio, refreshPortfolio, depositCapital, resetCapital } = useTrading();
   const { language, toggleLanguage } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<'PROFILE' | 'ACCOUNTS'>(initialTab);
-  const [email, setEmail] = useState('demo@autopilot.ai');
-  const [password, setPassword] = useState('demo1234');
+  const [authMode, setAuthMode] = useState<'SIGNUP' | 'SIGNIN'>('SIGNUP');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [googleConfig, setGoogleConfig] = useState<{ enabled: boolean; client_id: string }>({ enabled: false, client_id: '' });
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    api.getGoogleAuthConfig().then((cfg) => {
+      if (active) setGoogleConfig(cfg);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'ACCOUNTS' || !googleConfig.enabled || !googleConfig.client_id) return;
+
+    const renderGoogleButton = () => {
+      const g = (window as any).google?.accounts?.id;
+      if (!g || !googleBtnRef.current) return;
+      g.initialize({
+        client_id: googleConfig.client_id,
+        callback: async (response: { credential?: string }) => {
+          if (!response?.credential) return;
+          setFeedback(null);
+          try {
+            await googleLogin(response.credential);
+            await refreshPortfolio();
+            setFeedback({ type: 'success', message: 'Signed in with Google! Your isolated ₹5,000 desk is ready.' });
+            setTimeout(() => {
+              setFeedback(null);
+              onClose();
+            }, 900);
+          } catch (err: any) {
+            setFeedback({ type: 'error', message: err.message || 'Google Sign-In failed' });
+          }
+        },
+      });
+      googleBtnRef.current.innerHTML = '';
+      g.renderButton(googleBtnRef.current, {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'pill',
+        width: 320,
+        text: 'continue_with',
+      });
+    };
+
+    if ((window as any).google?.accounts?.id) {
+      renderGoogleButton();
+      return;
+    }
+
+    const existingScript = document.getElementById('google-gsi-client');
+    if (existingScript) {
+      existingScript.addEventListener('load', renderGoogleButton);
+      return () => existingScript.removeEventListener('load', renderGoogleButton);
+    }
+
+    const script = document.createElement('script');
+    script.id = 'google-gsi-client';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = renderGoogleButton;
+    document.body.appendChild(script);
+  }, [isOpen, activeTab, googleConfig, googleLogin, refreshPortfolio, onClose]);
 
   if (!isOpen) return null;
 
@@ -349,24 +419,131 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           {/* TAB 2: ACCOUNT SWITCHER */}
           {activeTab === 'ACCOUNTS' && (
             <div className="space-y-3.5">
-              
-              {/* Profile Option 1: Primary Trading Desk */}
+
+              {/* Profile Option 1: Gmail Sign-In / Create Gmail Account (Isolated per User) */}
+              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-950/50 to-slate-900 border border-emerald-500/35 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-emerald-400" />
+                    <span className="text-xs font-bold text-white">Gmail Login (For Others)</span>
+                  </div>
+                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold">
+                    ISOLATED ₹5,000
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Each Gmail gets its own separate ₹5,000 paper trading desk &amp; history. Owner demo (<code className="text-indigo-300">demo@autopilot.ai</code>) stays untouched.
+                </p>
+
+                {googleConfig.enabled && (
+                  <div className="flex flex-col items-center py-1">
+                    <div ref={googleBtnRef} />
+                    <span className="text-[10px] text-slate-500 mt-1.5">— or use Gmail &amp; Password —</span>
+                  </div>
+                )}
+
+                <div className="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('SIGNUP')}
+                    className={`flex-1 py-1 rounded-lg transition cursor-pointer ${
+                      authMode === 'SIGNUP' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Create Gmail Account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('SIGNIN')}
+                    className={`flex-1 py-1 rounded-lg transition cursor-pointer ${
+                      authMode === 'SIGNIN' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Gmail Sign In
+                  </button>
+                </div>
+
+                {authMode === 'SIGNUP' ? (
+                  <form onSubmit={handleCustomRegister} className="space-y-2">
+                    <input
+                      type="text"
+                      value={regName}
+                      onChange={(e) => setRegName(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-emerald-500"
+                      placeholder="Your Name (e.g. Ravi)"
+                      required
+                    />
+                    <input
+                      type="email"
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-emerald-500"
+                      placeholder="yourname@gmail.com"
+                      required
+                    />
+                    <input
+                      type="password"
+                      minLength={6}
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-emerald-500"
+                      placeholder="Password (min 6 chars)"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition cursor-pointer disabled:opacity-50"
+                    >
+                      {isLoading ? 'Creating Account...' : 'Create My Gmail Desk (₹5,000)'}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleCustomLogin} className="space-y-2">
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
+                      placeholder="yourname@gmail.com"
+                      required
+                    />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
+                      placeholder="Password"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                      {isLoading ? 'Signing In...' : 'Sign In with Gmail'}
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {/* Profile Option 2: Owner Primary Demo Desk */}
               <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/60 to-slate-900 border border-indigo-500/30 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-base">⭐</span>
-                    <span className="text-xs font-bold text-white">Primary Trading Profile</span>
+                    <span className="text-xs font-bold text-white">Owner Demo Profile</span>
                   </div>
-                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold">
-                    PRIMARY
+                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-mono font-bold">
+                    YOUR DEMO
                   </span>
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-950/80 border border-white/5 font-mono text-[11px] text-slate-300 space-y-0.5">
-                  <div>User: <strong className="text-white">Pro Trader (Primary Desk)</strong></div>
                   <div>Email: <strong className="text-white">demo@autopilot.ai</strong></div>
-                  <div className="text-[10px] text-emerald-400 pt-1">
-                    ✓ Preserves all historical trade records and audit log archives.
+                  <div className="text-[10px] text-emerald-400 pt-0.5">
+                    ✓ Your trades, Capital Vault &amp; history stay safe here.
                   </div>
                 </div>
 
@@ -374,69 +551,34 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   type="button"
                   disabled={isLoading}
                   onClick={handleSelectPrimaryProfile}
-                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {isLoading ? 'Switching...' : 'Select Primary Trading Profile'}
+                  {isLoading ? 'Switching...' : 'Switch to Owner Demo (demo@autopilot.ai)'}
                 </button>
               </div>
 
-              {/* Profile Option 2: Generate New Isolated Guest Profile */}
-              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-cyan-950/60 to-slate-900 border border-cyan-500/30 space-y-2">
+              {/* Profile Option 3: Quick Guest Profile */}
+              <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-cyan-400" />
-                    <span className="text-xs font-bold text-white">New Isolated Sandbox Profile</span>
+                    <span className="text-xs font-bold text-white">Quick Guest Sandbox</span>
                   </div>
                   <span className="text-[9px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold">
-                    FRESH ₹5,000
+                    1-CLICK
                   </span>
                 </div>
-
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Generate an isolated, brand new profile with a clean ₹5,000 cash balance and zero trade history.
-                  Ideal for friend testing or secondary strategy trials without affecting primary data.
-                </p>
 
                 <button
                   type="button"
                   disabled={isLoading}
                   onClick={handleCreateIsolatedProfile}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 font-bold text-xs transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 border border-slate-700"
                 >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>{isLoading ? 'Creating...' : 'Create Fresh ₹5,000 Profile'}</span>
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{isLoading ? 'Creating...' : 'Create Instant Guest Desk (₹5,000)'}</span>
                 </button>
               </div>
-
-              {/* Custom Authentication Form */}
-              <form onSubmit={handleCustomLogin} className="space-y-2 pt-2 border-t border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Sign In with Custom Credentials
-                </span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
-                  placeholder="demo@autopilot.ai"
-                  required
-                />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
-                  placeholder="••••••••"
-                  required
-                />
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition cursor-pointer disabled:opacity-50"
-                >
-                  Sign In
-                </button>
-              </form>
 
             </div>
           )}

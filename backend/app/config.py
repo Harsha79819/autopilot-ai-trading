@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "autopilot-super-secret-jwt-key-minimum-32-chars-long"
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
+    GOOGLE_CLIENT_ID: str = ""  # Optional Google OAuth Client ID for 1-tap Gmail Sign-In
 
     # Database
     DATABASE_URL: str = "sqlite:///./backend/data/autopilot.db"

@@ -52,3 +52,57 @@ def test_user_data_isolation(db, test_user):
     # Ensure User A's order has user_id = test_user.id
     assert order_a.user_id == test_user.id
     assert order_a.user_id != user_b.id
+
+
+def test_gmail_registration_and_google_oauth_isolation(db):
+    """Verify Gmail register, /api/auth/google-config, /api/auth/google, and isolation from demo@autopilot.ai."""
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from backend.app.main import app
+    from backend.app.config import settings
+
+    client = TestClient(app)
+
+    # 1. Owner demo login stays untouched
+    res_demo = client.post("/api/auth/demo-login")
+    assert res_demo.status_code == 200
+    demo_data = res_demo.json()
+    assert demo_data["user"]["email"] == "demo@autopilot.ai"
+    demo_id = demo_data["user"]["id"]
+
+    # 2. Other user registers with Gmail + password -> isolated user_id & ₹5,000 portfolio
+    res_reg = client.post(
+        "/api/auth/register",
+        json={"email": "friend.trader@gmail.com", "password": "secret123", "full_name": "Friend Trader"},
+    )
+    assert res_reg.status_code == 201
+    gmail_user = res_reg.json()["user"]
+    assert gmail_user["email"] == "friend.trader@gmail.com"
+    assert gmail_user["id"] != demo_id
+
+    # 3. Google config endpoint works safely
+    res_cfg = client.get("/api/auth/google-config")
+    assert res_cfg.status_code == 200
+    assert "enabled" in res_cfg.json()
+
+    # 4. Google OAuth endpoint provisions isolated Gmail account when GOOGLE_CLIENT_ID is configured
+    import sys
+    import backend.app.api.auth_router  # noqa: F401
+    auth_mod = sys.modules["backend.app.api.auth_router"]
+    with patch.object(settings, "GOOGLE_CLIENT_ID", "test-google-client.apps.googleusercontent.com"), \
+         patch.object(auth_mod, "_verify_google_id_token", return_value={
+             "aud": "test-google-client.apps.googleusercontent.com",
+             "email": "oauth.user@gmail.com",
+             "email_verified": "true",
+             "name": "OAuth User",
+         }):
+        res_g = client.post("/api/auth/google", json={"id_token": "fake-valid-google-token-12345"})
+        assert res_g.status_code == 200
+        g_data = res_g.json()
+        assert g_data["user"]["email"] == "oauth.user@gmail.com"
+        assert g_data["user"]["id"] not in (demo_id, gmail_user["id"])
+
+        # /api/auth/me returns the Gmail user, not demo
+        res_me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {g_data['access_token']}"})
+        assert res_me.status_code == 200
+        assert res_me.json()["email"] == "oauth.user@gmail.com"

@@ -126,6 +126,31 @@ export const api = {
     return res.json();
   },
 
+  async getMe() {
+    const res = await fetch(`${BASE_URL}/auth/me`, { headers: getAuthHeaders() });
+    if (!res.ok) throw new Error('Session expired');
+    return res.json();
+  },
+
+  async getGoogleAuthConfig(): Promise<{ enabled: boolean; client_id: string }> {
+    const res = await fetch(`${BASE_URL}/auth/google-config`);
+    if (!res.ok) return { enabled: false, client_id: '' };
+    return res.json();
+  },
+
+  async googleLogin(idToken: string) {
+    const res = await fetch(`${BASE_URL}/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: idToken }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Google Sign-In failed');
+    }
+    return res.json();
+  },
+
   // Portfolio
   async getPortfolio(): Promise<Portfolio> {
     const res = await authFetch(`${BASE_URL}/portfolio`);
