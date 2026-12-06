@@ -22,8 +22,10 @@ import {
   Compass,
   Globe,
   Sparkles,
-  MessageSquare
+  MessageSquare,
+  LogOut
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatINR } from '../../utils/currency';
@@ -35,7 +37,9 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
+  const { user, logout } = useAuth();
   const { portfolio, activeTab, setActiveTab, resetCapital, toggleKillSwitch, riskStatus } = useTrading();
+  const isOwnerDemo = user?.email === 'demo@autopilot.ai';
   const { language, toggleLanguage, t } = useLanguage();
   const [showAccount, setShowAccount] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
@@ -183,20 +187,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
               </button>
             )}
 
-            {/* Global WhatsApp Live Alerts Engine */}
-            <button
-              onClick={() => setShowWhatsApp(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 transition-all cursor-pointer shadow-sm"
-              title={t('మొబైల్ వాట్సాప్ రియల్-టైమ్ అలర్ట్స్ (అన్ని ట్రేడ్లు)', 'Mobile WhatsApp Real-Time Alerts (All Trades)')}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline font-bold">{t('వాట్సాప్', 'WhatsApp')}</span>
-            </button>
+            {/* Global WhatsApp Live Alerts Engine (Owner Only - hides personal phone/telemetry from external users) */}
+            {isOwnerDemo && (
+              <button
+                onClick={() => setShowWhatsApp(true)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 transition-all cursor-pointer shadow-sm"
+                title={t('మొబైల్ వాట్సాప్ రియల్-టైమ్ అలర్ట్స్ (అన్ని ట్రేడ్లు)', 'Mobile WhatsApp Real-Time Alerts (All Trades)')}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline font-bold">{t('వాట్సాప్', 'WhatsApp')}</span>
+              </button>
+            )}
 
             <button
               onClick={() => setShowAccount(true)}
-              title="Account & Balance"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-accent-blue/10 hover:bg-accent-blue/20 text-accent-blue border border-accent-blue/20 transition-all"
+              title={user?.email || 'Account & Balance'}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-accent-blue/10 hover:bg-accent-blue/20 text-accent-blue border border-accent-blue/20 transition-all cursor-pointer"
             >
               <User className="w-3.5 h-3.5" />
               <span className="hidden sm:inline font-bold">
@@ -216,6 +222,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               <span className="hidden md:inline">{isStopped ? 'HALTED' : 'Stop'}</span>
+            </button>
+
+            {/* Desktop Logout Button */}
+            <button
+              type="button"
+              onClick={logout}
+              title={`Sign out (${user?.email || 'user'})`}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-all cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">{t('లాగ్ అవుట్', 'Logout')}</span>
             </button>
           </div>
         </div>

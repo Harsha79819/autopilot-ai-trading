@@ -30,6 +30,7 @@ import {
   Trophy
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   OptionChainResponse,
@@ -75,6 +76,8 @@ function writeCachedJson(key: string, value: unknown): void {
 }
 
 export const OptionsDeskView: React.FC = () => {
+  const { user } = useAuth();
+  const isOwnerDemo = user?.email === 'demo@autopilot.ai';
   const { language, t } = useLanguage();
   const [selectedUnderlying, setSelectedUnderlying] = useState<string>('NIFTY');
   const [underlyings, setUnderlyings] = useState<UnderlyingInfo[]>([]);
@@ -356,21 +359,23 @@ export const OptionsDeskView: React.FC = () => {
               </button>
 
 
-              {/* Broker Bridge Trigger Button */}
-              <button
-                type="button"
-                onClick={() => setIsBrokerModalOpen(true)}
-                className="text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer bg-slate-800 hover:bg-indigo-950/40 text-indigo-300 border border-indigo-500/30 hover:border-indigo-400 shadow-sm"
-                title={t('రియల్ బ్రోకర్ గేట్‌వే లేదా పేపర్ సాండ్‌బాక్స్', 'Real broker bridge or paper trading')}
-              >
-                <Cpu className="w-3.5 h-3.5" />
-                <span>🔌 {portfolio?.broker_name || 'PAPER'}</span>
-                {portfolio?.is_live_broker_routing ? (
-                  <span className="text-[9px] bg-rose-500/20 text-rose-300 px-1 rounded font-mono">LIVE</span>
-                ) : (
-                  <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 rounded font-mono">SANDBOX</span>
-                )}
-              </button>
+              {/* Broker Bridge Trigger Button (Owner Only - hides broker API bridge from external users) */}
+              {isOwnerDemo && (
+                <button
+                  type="button"
+                  onClick={() => setIsBrokerModalOpen(true)}
+                  className="text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer bg-slate-800 hover:bg-indigo-950/40 text-indigo-300 border border-indigo-500/30 hover:border-indigo-400 shadow-sm"
+                  title={t('రియల్ బ్రోకర్ గేట్‌వే లేదా పేపర్ సాండ్‌బాక్స్', 'Real broker bridge or paper trading')}
+                >
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>🔌 {portfolio?.broker_name || 'PAPER'}</span>
+                  {portfolio?.is_live_broker_routing ? (
+                    <span className="text-[9px] bg-rose-500/20 text-rose-300 px-1 rounded font-mono">LIVE</span>
+                  ) : (
+                    <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 rounded font-mono">SANDBOX</span>
+                  )}
+                </button>
+              )}
 
               {/* Tax & Regulatory Charges Trigger Button */}
               <button
