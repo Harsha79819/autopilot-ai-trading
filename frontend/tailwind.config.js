@@ -8,16 +8,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#0A0F1D',
+        background: '#030014',
         surface: {
-          DEFAULT: '#0F172A',
-          glass: 'rgba(15, 23, 42, 0.72)',
-          border: 'rgba(255, 255, 255, 0.12)',
-          hover: 'rgba(255, 255, 255, 0.08)',
+          DEFAULT: '#09051A',
+          glass: 'rgba(13, 8, 34, 0.72)',
+          border: 'rgba(167, 139, 250, 0.16)',
+          hover: 'rgba(167, 139, 250, 0.08)',
         },
         accent: {
-          cyan: '#06B6D4',
-          blue: '#3B82F6',
+          cyan: '#38BDF8',
+          blue: '#6366F1',
           violet: '#8B5CF6',
           purple: '#A855F7',
           emerald: '#10B981',

@@ -150,9 +150,9 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
   };
 
   return (
-    <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-2xl space-y-4">
+    <div className="reflect-card p-4 sm:p-5 rounded-2xl space-y-4">
       {/* Standard Login / Register Tabs */}
-      <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-bold">
+      <div className="flex bg-[#030014]/85 p-1 rounded-xl border border-purple-400/15 text-xs font-bold">
         <button
           type="button"
           onClick={() => {
@@ -160,7 +160,7 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
             setAlreadyExistsHint(false);
           }}
           className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
-            authMode === 'SIGNIN' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+            authMode === 'SIGNIN' ? 'reflect-btn text-white' : 'text-purple-200/60 hover:text-white'
           }`}
         >
           <LogIn className="w-3.5 h-3.5" />
@@ -173,7 +173,7 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
             setAlreadyExistsHint(false);
           }}
           className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
-            authMode === 'SIGNUP' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
+            authMode === 'SIGNUP' ? 'reflect-btn text-white' : 'text-purple-200/60 hover:text-white'
           }`}
         >
           <UserPlus className="w-3.5 h-3.5" />
@@ -233,7 +233,7 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg transition cursor-pointer disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl reflect-btn text-white font-bold text-xs cursor-pointer disabled:opacity-50"
           >
             {isLoading ? t('లాగిన్ అవుతోంది...', 'Signing In...') : t('లాగిన్ చేయండి (Login)', 'Login')}
           </button>
@@ -319,7 +319,7 @@ export const GmailAuthPanel: React.FC<GmailAuthPanelProps> = ({
           <button
             type="submit"
             disabled={otpSending}
-            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg transition cursor-pointer disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl reflect-btn text-white font-bold text-xs cursor-pointer disabled:opacity-50"
           >
             {otpSending
               ? t('OTP పంపిస్తున్నాము...', 'Sending OTP...')

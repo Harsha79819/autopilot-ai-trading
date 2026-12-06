@@ -686,8 +686,10 @@ const AppShell: React.FC = () => {
 
   return (
     <TradingProvider>
-      <div className="min-h-screen bg-[#0A0F1D] text-slate-100 relative overflow-hidden flex flex-col">
-        {/* Animated Liquid Ambient Orbs & Fluid Mesh */}
+      <div className="min-h-screen bg-[#030014] text-slate-100 relative overflow-hidden flex flex-col">
+        {/* Cosmic Obsidian & Violet Nebula Ambient Layers */}
+        <div className="reflect-grid" />
+        <div className="reflect-stars" />
         <div className="liquid-mesh-overlay" />
         <div className="orb-container">
           <div className="orb-blue" />
