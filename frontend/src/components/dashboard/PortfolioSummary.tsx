@@ -12,11 +12,14 @@ import {
 } from 'lucide-react';
 import { GlassCard } from '../common/GlassCard';
 import { MetricBadge } from '../common/MetricBadge';
+import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { formatINR, formatPct, getPnLColor, getPnLBg } from '../../utils/currency';
 import { CostBreakdownModal } from './CostBreakdownModal';
 
 export const PortfolioSummary: React.FC = () => {
+  const { user } = useAuth();
+  const isDemoMode = user?.email === 'demo@autopilot.ai';
   const { portfolio } = useTrading();
   const [showCostModal, setShowCostModal] = useState(false);
 
@@ -62,7 +65,7 @@ export const PortfolioSummary: React.FC = () => {
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
               <Coins className="w-3.5 h-3.5 text-accent-blue" />
-              Available Virtual Cash
+              {isDemoMode ? 'Available Virtual Cash' : 'Available Cash'}
             </span>
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/10 text-accent-blue border border-blue-500/20 font-medium">
               Liquid

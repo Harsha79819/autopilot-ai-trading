@@ -67,6 +67,7 @@ export const WelcomeLoginGate: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#030014] text-slate-100 relative overflow-y-auto flex flex-col">
       {/* Cosmic Reflect Ambient Layers */}
+      <div className="reflect-dots" />
       <div className="reflect-grid" />
       <div className="reflect-stars" />
       <div className="liquid-mesh-overlay" />
@@ -90,7 +91,7 @@ export const WelcomeLoginGate: React.FC = () => {
               AutoPilot AI
             </span>
             <span className="hidden sm:inline-block text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-200 border border-purple-400/25">
-              Paper Trading
+              AI Trading
             </span>
           </div>
         </div>
@@ -125,32 +126,32 @@ export const WelcomeLoginGate: React.FC = () => {
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-purple-500/10 border border-purple-400/30 text-purple-200 text-[11px] font-semibold shadow-[0_0_24px_rgba(168,85,247,0.22)]">
               <Sparkles className="w-3.5 h-3.5 text-purple-300 animate-pulse" />
-              <span>{t('₹5,000 వర్చువల్ క్యాష్ • 100% రిస్క్-ఫ్రీ', '₹5,000 Virtual Capital • 100% Risk-Free Sandbox')}</span>
+              <span>{t('₹5,000 ప్రారంభ క్యాపిటల్ • లైవ్ NSE & F&O', '₹5,000 Starting Capital • Live NSE & F&O')}</span>
             </div>
 
             <div className="space-y-3">
               <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.12] bg-gradient-to-b from-white via-purple-100 to-purple-300/75 bg-clip-text text-transparent">
                 {t(
-                  'స్మార్ట్ AI పేపర్ ట్రేడింగ్ & ఆప్షన్స్ ఇంటెలిజెన్స్',
+                  'స్మార్ట్ AI ట్రేడింగ్ & ఆప్షన్స్ ఇంటెలిజెన్స్',
                   'Think smarter. Trade faster with AutoPilot AI.'
                 )}
               </h1>
               <p className="text-xs sm:text-sm text-purple-100/70 leading-relaxed max-w-xl">
                 {t(
-                  'లైవ్ NSE డేటా, క్యాండిల్‌స్టిక్ డిప్ స్కానర్, మరియు ఆటోమేటెడ్ -20% స్టాప్-లాస్ రక్షణతో ఈక్విటీ & F&O ఆప్షన్స్ ట్రేడింగ్‌ను సురక్షితంగా ప్రాక్టీస్ చేయండి.',
-                  'Practice Indian Equities & NSE F&O Options with live market feeds, AI dip-buying signals, and automated risk guardrails before risking real capital.'
+                  'లైవ్ NSE డేటా, క్యాండిల్‌స్టిక్ డిప్ స్కానర్, మరియు ఆటోమేటెడ్ -20% స్టాప్-లాస్ రక్షణతో ఈక్విటీ & F&O ఆప్షన్స్ ట్రేడింగ్‌ను నిర్వహించండి.',
+                  'Trade Indian Equities & NSE F&O Options with live market feeds, AI dip-buying signals, and automated risk guardrails.'
                 )}
               </p>
             </div>
 
-            {/* 4 Clean Reflect Glass Cards */}
+            {/* 4 Clean Reflect Glass Cards with Staggered Entrance */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {FEATURES.map((f) => {
+              {FEATURES.map((f, idx) => {
                 const Icon = f.icon;
                 return (
                   <div
                     key={f.title}
-                    className="reflect-card rounded-2xl p-4 space-y-2"
+                    className={`reflect-card rounded-2xl p-4 space-y-2 reveal-stagger-${idx + 1}`}
                   >
                     <div className="flex items-center gap-2.5">
                       <div className={`w-7 h-7 rounded-lg border flex items-center justify-center ${f.bg}`}>

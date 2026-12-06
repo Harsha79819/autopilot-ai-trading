@@ -15,6 +15,7 @@ import {
   Layers,
   BookOpen
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { api } from '../../services/api';
 import { AuditLog } from '../../types';
@@ -25,6 +26,8 @@ interface DailySummaryCardProps {
 }
 
 export const DailySummaryCard: React.FC<DailySummaryCardProps> = ({ onOpenJournal }) => {
+  const { user } = useAuth();
+  const isDemoMode = user?.email === 'demo@autopilot.ai';
   const { portfolio, aiStatus, refreshPortfolio, refreshAutoPilot } = useTrading();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -157,7 +160,7 @@ export const DailySummaryCard: React.FC<DailySummaryCardProps> = ({ onOpenJourna
         <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 flex flex-col justify-between">
           <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5 mb-1">
             <Coins className="w-3.5 h-3.5 text-accent-cyan" />
-            <span>Available Virtual Cash</span>
+            <span>{isDemoMode ? 'Available Virtual Cash' : 'Available Cash'}</span>
           </div>
           <div className="text-lg sm:text-xl font-bold text-white tracking-tight">
             {formatINR(portfolio?.cash_balance ?? 1604.0)}

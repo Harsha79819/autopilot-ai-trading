@@ -57,6 +57,17 @@ body {
   animation: twinkle 6s ease-in-out infinite alternate;
 }
 
+.reflect-dots {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(rgba(196, 181, 253, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 10%, #000 20%, transparent 95%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 10%, #000 20%, transparent 95%);
+}
+
 .reflect-grid {
   position: fixed;
   inset: 0;
@@ -69,6 +80,45 @@ body {
   mask-image: radial-gradient(ellipse 80% 60% at 50% 15%, #000 30%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 15%, #000 30%, transparent 100%);
 }
+
+.glass-panel {
+  background: linear-gradient(180deg, rgba(18, 12, 40, 0.72) 0%, rgba(8, 5, 22, 0.85) 100%);
+  border: 1px solid rgba(167, 139, 250, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(216, 180, 254, 0.12);
+}
+
+.glass-panel-interactive {
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+  will-change: transform;
+}
+
+.glass-panel-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(192, 132, 252, 0.35);
+  box-shadow: 0 24px 55px rgba(88, 28, 135, 0.24), inset 0 1px 0 rgba(233, 213, 255, 0.2);
+}
+
+@keyframes fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-slide-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.reveal-stagger-1 { animation: fade-slide-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both; }
+.reveal-stagger-2 { animation: fade-slide-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both; }
+.reveal-stagger-3 { animation: fade-slide-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both; }
+.reveal-stagger-4 { animation: fade-slide-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both; }
 
 .orb-blue {
   position: absolute;

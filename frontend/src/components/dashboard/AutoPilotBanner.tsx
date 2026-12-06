@@ -13,9 +13,12 @@ import {
   Layers,
   CheckCircle2,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 
 export const AutoPilotBanner: React.FC = () => {
+  const { user } = useAuth();
+  const isDemoMode = user?.email === 'demo@autopilot.ai';
   const { aiStatus, toggleAutoPilot, triggerAutoPilotScan, resetCapital, portfolio } = useTrading();
   const [isScanning, setIsScanning] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
@@ -109,8 +112,8 @@ export const AutoPilotBanner: React.FC = () => {
               </div>
               <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
                 AutoPilot AI Autonomous Engine
-                <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30">
-                  PAPER TRADING
+                <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 font-semibold border border-purple-400/30">
+                  {isDemoMode ? 'PAPER TRADING' : 'LIVE AI'}
                 </span>
                 <span className="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold border border-blue-500/30">
                   {aiStatus?.intraday_only !== false ? 'INTRADAY ONLY' : 'OVERNIGHT ALLOWED'}

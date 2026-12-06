@@ -23,7 +23,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   badge,
   icon,
   defaultOpen = true,
-  accentClassName = 'border-slate-800 bg-slate-900/85',
+  accentClassName = 'border-purple-400/20 reflect-card',
   children,
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(() => {
@@ -70,7 +70,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
       </button>
 
       {isOpen && (
-        <div className="border-t border-slate-800/80 p-2.5 sm:p-4 space-y-3">
+        <div className="border-t border-purple-400/15 p-2.5 sm:p-4 space-y-3 animate-fade-in">
           {children}
         </div>
       )}

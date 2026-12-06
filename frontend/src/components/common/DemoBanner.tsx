@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { formatINR } from '../../utils/currency';
 
@@ -8,7 +9,9 @@ interface DemoBannerProps {
 }
 
 export const DemoBanner: React.FC<DemoBannerProps> = ({ isDemo = false }) => {
+  const { user } = useAuth();
   const { portfolio } = useTrading();
+  if (user?.email !== 'demo@autopilot.ai') return null;
   const initialCash = portfolio?.initial_cash || 500.00;
 
   return (

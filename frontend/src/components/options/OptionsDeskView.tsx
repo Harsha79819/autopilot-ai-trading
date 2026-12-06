@@ -327,7 +327,7 @@ export const OptionsDeskView: React.FC = () => {
                 {t('⚡ F&O వర్చువల్ డెస్క్', '⚡ F&O VIRTUAL DESK')}
               </span>
               <span className="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium">
-                {t('₹5,000 స్వతంత్ర క్యాపిటల్', '₹5,000 Virtual Capital')}
+                {isOwnerDemo ? t('₹5,000 వర్చువల్ క్యాపిటల్', '₹5,000 Virtual Capital') : t('₹5,000 ట్రేడింగ్ క్యాపిటల్', '₹5,000 Trading Capital')}
               </span>
               <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
                 {t('1 లాట్ (-20% SL)', '1-LOT (-20% SL)')}
@@ -454,9 +454,9 @@ export const OptionsDeskView: React.FC = () => {
       {/* 2. Top Metric Cards (Virtual Cash Balance & Live Account Metrics at the very top) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         {/* Cash Balance */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow">
+        <div className="reflect-card rounded-xl p-4">
           <div className="text-xs text-slate-400 font-medium">
-            {t('వర్చువల్ క్యాష్ బ్యాలెన్స్', 'Virtual Cash Balance')}
+            {isOwnerDemo ? t('వర్చువల్ క్యాష్ బ్యాలెన్స్', 'Virtual Cash Balance') : t('క్యాష్ బ్యాలెన్స్', 'Available Cash Balance')}
           </div>
           <div className="text-xl md:text-2xl font-bold font-mono text-white mt-1">
             {portfolio ? (

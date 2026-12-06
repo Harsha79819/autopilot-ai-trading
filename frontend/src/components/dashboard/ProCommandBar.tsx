@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   PieChart
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatINR, formatPct } from '../../utils/currency';
@@ -45,6 +46,8 @@ export const ProCommandBar: React.FC<ProCommandBarProps> = ({
   isExpandedView,
   onToggleExpandedView
 }) => {
+  const { user } = useAuth();
+  const isDemoMode = user?.email === 'demo@autopilot.ai';
   const { portfolio, deployAllCapital, refreshPortfolio, aiStatus } = useTrading();
   const { language, toggleLanguage, t } = useLanguage();
   const [isDeploying, setIsDeploying] = useState(false);
@@ -95,9 +98,9 @@ export const ProCommandBar: React.FC<ProCommandBarProps> = ({
             <span className="font-extrabold text-sm tracking-tight text-white hidden sm:inline">
               AutoPilot AI
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/15 text-purple-200 border border-purple-400/30">
               <span className={`w-1.5 h-1.5 rounded-full ${isRunning ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-              PAPER TRADING
+              {isDemoMode ? 'PAPER TRADING' : 'LIVE AI DESK'}
             </span>
           </div>
 
@@ -164,7 +167,7 @@ export const ProCommandBar: React.FC<ProCommandBarProps> = ({
             type="button"
             onClick={onOpenInvest}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 border border-emerald-500/30 transition-all cursor-pointer active:scale-95"
-            title={t('వర్చువల్ క్యాపిటల్ జోడించండి', 'Add simulated virtual capital')}
+            title={isDemoMode ? t('వర్చువల్ క్యాపిటల్ జోడించండి', 'Add simulated virtual capital') : t('క్యాపిటల్ జోడించండి', 'Add trading capital')}
           >
             <PlusCircle className="w-3.5 h-3.5 text-emerald-400" />
             <span>{t('+ డిపాజిట్', '+ Add')}</span>
