@@ -30,6 +30,7 @@ import {
   Trophy
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { exportTradeLogPdf } from '../../utils/pdfReport';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -386,6 +387,26 @@ export const OptionsDeskView: React.FC = () => {
               >
                 <Receipt className="w-3.5 h-3.5 text-amber-400" />
                 <span>{t('🏛️ పన్నులు & చార్జీలు', '🏛️ Taxes & Charges')}</span>
+              </button>
+
+              {/* Export Trade Log PDF Report Button */}
+              <button
+                type="button"
+                onClick={() =>
+                  exportTradeLogPdf({
+                    accountEmail: user?.email || 'trader',
+                    cashBalance: portfolio?.cash_balance ?? 0,
+                    realizedPnl: portfolio?.realized_pnl ?? 0,
+                    winRatePct: portfolio?.win_rate_pct ?? 0,
+                    totalFees: portfolio?.total_fees ?? 0,
+                    trades: portfolio?.recent_trades ?? [],
+                  })
+                }
+                className="text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-400/30 shadow-sm"
+                title={t('ట్రేడ్ లాగ్స్ PDF లో డౌన్‌లోడ్ చేయండి', 'Export Trade & Audit Logs as PDF')}
+              >
+                <Download className="w-3.5 h-3.5 text-purple-300" />
+                <span>{t('📄 PDF లాగ్స్', '📄 Log PDF')}</span>
               </button>
             </div>
 

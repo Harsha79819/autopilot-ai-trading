@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bot,
   AlertTriangle,
@@ -10,19 +10,56 @@ import {
   Lock,
   BarChart2,
   Zap,
-  TrendingUp
+  TrendingUp,
+  FileText,
+  Layers,
+  Activity
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { GmailAuthPanel } from './GmailAuthPanel';
+import { ReflectSecuritySection } from './ReflectSecuritySection';
 
 /**
- * Reflect.app-inspired Cosmic Obsidian & Violet Landing + Compact Login/Register Gate.
+ * Lightweight IntersectionObserver hook for GPU-friendly scroll-reveal animations.
+ */
+function useRevealOnScroll() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, visible };
+}
+
+/**
+ * Reflect.app-inspired Cosmic Obsidian & Violet Landing + Login/Register Gate.
  */
 export const WelcomeLoginGate: React.FC = () => {
   const { login, isLoading } = useAuth();
   const { language, toggleLanguage, t } = useLanguage();
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const secTrading = useRevealOnScroll();
+  const secSecurity = useRevealOnScroll();
+  const secPdf = useRevealOnScroll();
 
   const handleEnterPresentDemo = async () => {
     setFeedback(null);
@@ -61,6 +98,29 @@ export const WelcomeLoginGate: React.FC = () => {
       bg: 'bg-indigo-500/15 border-indigo-400/25',
       title: t('సేఫ్టీ వాల్ట్ & టాక్స్ లెడ్జర్', 'Safety Vault & Tax Ledger'),
       desc: t('PIN-రక్షిత లాభాల వాల్ట్ మరియు రియల్ STT/బ్రోకరేజ్ రిపోర్ట్.', 'PIN-protected profit vault with realistic Indian F&O tax ledger.'),
+    },
+  ];
+
+  const WORKFLOW_STEPS = [
+    {
+      step: '01',
+      title: t('రియల్-టైమ్ మార్కెట్ స్కాన్', 'Live NSE & Options Scan'),
+      desc: t('NIFTY, BANKNIFTY, RELIANCE, TCS, INFY, SBIN, HDFCBANK స్టాక్స్‌ను ప్రతీ క్షణం స్కాన్ చేస్తుంది.', 'Continuously monitors NIFTY, BANKNIFTY & liquid NSE F&O stocks with Black-Scholes Greeks.'),
+    },
+    {
+      step: '02',
+      title: t('డిప్ జోన్ ఎంట్రీ & పీక్ ఫిల్టర్', 'Dip-Zone Entry & Anti-Peak Filter'),
+      desc: t('రోజు కనిష్ట ధర (≤35% రేంజ్) దగ్గర బౌన్స్ అయ్యే ఆప్షన్లను ఎంచుకుని, Day High (>75%) ను స్కిప్ చేస్తుంది.', 'Prioritizes options bouncing near Today Day Low (≤35% range) while skipping overextended peaks (>75%).'),
+    },
+    {
+      step: '03',
+      title: t('-20% SL & ట్రైలింగ్ లాభాల రక్షణ', 'Automated SL & Trailing Profit'),
+      desc: t('లాభం +25% దాటితే Trailing SL ఆన్ చేసి, నష్టం -20% వద్ద ఆపి 15:10 IST కు క్లోజ్ చేస్తుంది.', 'Enforces -20% Hard SL, activates trailing stop-loss at +25% gain, and squares off by 15:10 IST.'),
+    },
+    {
+      step: '04',
+      title: t('ట్రేడ్ లాగ్స్ & PDF రిపోర్ట్', 'Audit Logs & PDF Export'),
+      desc: t('ప్రతి ట్రేడ్ ఎంట్రీ/ఎగ్జిట్, చార్జీలు మరియు P&L వివరాలను 1-క్లిక్ PDF లో డౌన్‌లోడ్ చేసుకోవచ్చు.', 'Every trade, statutory charge, and net P&L is recorded in your personal ledger and exportable as PDF.'),
     },
   ];
 
@@ -119,9 +179,10 @@ export const WelcomeLoginGate: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Split Hero + Compact Auth Card */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      {/* Main Content Sections */}
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-20">
+        {/* SECTION 1: Hero + Compact Auth Card */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left: Cosmic Platform Showcase */}
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-purple-500/10 border border-purple-400/30 text-purple-200 text-[11px] font-semibold shadow-[0_0_24px_rgba(168,85,247,0.22)]">
@@ -210,7 +271,86 @@ export const WelcomeLoginGate: React.FC = () => {
               <ArrowRight className="w-4 h-4 text-purple-300" />
             </button>
           </div>
+        </section>
+
+        {/* SECTION 2: What is Trading & How AutoPilot AI Works */}
+        <section
+          ref={secTrading.ref}
+          className={`space-y-8 reveal-section ${secTrading.visible ? 'is-visible' : ''}`}
+        >
+          <div className="text-center max-w-2xl mx-auto space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-400/25 text-purple-200 text-[11px] font-semibold">
+              <Activity className="w-3.5 h-3.5 text-purple-300" />
+              <span>{t('ట్రేడింగ్ & AutoPilot AI వివరాలు', 'What Is Trading & What AutoPilot AI Does')}</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-b from-white via-purple-100 to-purple-300/75 bg-clip-text text-transparent">
+              {t('ఈక్విటీ & ఆప్షన్స్ ట్రేడింగ్‌ను AI ఎలా సులభం చేస్తుంది?', 'From Market Noise to Disciplined Execution')}
+            </h2>
+            <p className="text-xs sm:text-sm text-purple-100/65 leading-relaxed">
+              {t(
+                'ట్రేడింగ్ అంటే స్టాక్స్ లేదా నిఫ్టీ కాల్ (CE) / పుట్ (PE) ఆప్షన్స్ కొని లాభంతో అమ్మడం. AutoPilot AI మీ కోసం చార్ట్స్, డిప్ ధరలు మరియు రిస్క్ లిమిట్స్ ఆటోమేటిక్‌గా పర్యవేక్షిస్తుంది.',
+                'Trading involves buying Equities or NSE Call (CE) / Put (PE) Options on directional momentum and managing exits with strict discipline. AutoPilot AI automates scanning, dip timing, and stop-loss protection.'
+              )}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {WORKFLOW_STEPS.map((s) => (
+              <div key={s.step} className="reflect-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-bold text-purple-300 bg-purple-500/15 border border-purple-400/25 px-2 py-0.5 rounded-md">
+                    STEP {s.step}
+                  </span>
+                  <Layers className="w-4 h-4 text-purple-300/60" />
+                </div>
+                <h3 className="text-xs font-bold text-white">{s.title}</h3>
+                <p className="text-[11px] text-purple-100/65 leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 3: Reflect-Style Security & Privacy with Glowing Cosmic Globe & Heart Core */}
+        <div
+          ref={secSecurity.ref}
+          className={`reveal-section ${secSecurity.visible ? 'is-visible' : ''}`}
+        >
+          <ReflectSecuritySection />
         </div>
+
+        {/* SECTION 4: Demo Audit Log PDF Report & Quick Start CTA */}
+        <section
+          ref={secPdf.ref}
+          className={`reflect-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 reveal-section ${
+            secPdf.visible ? 'is-visible' : ''
+          }`}
+        >
+          <div className="space-y-2 max-w-xl">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-200 text-[10px] font-bold">
+              <FileText className="w-3.5 h-3.5 text-purple-300" />
+              <span>{t('ట్రేడ్ లాగ్స్ & PDF రిపోర్ట్స్', 'Audit Logs & PDF Reports')}</span>
+            </div>
+            <h3 className="text-lg sm:text-xl font-black text-white">
+              {t('డెమో ట్రేడ్ లాగ్స్ & పన్నుల వివరాలు PDF లో డౌన్‌లోడ్ చేసుకోండి', 'Inspect Live Demo Logs & Export PDF Trade Reports')}
+            </h3>
+            <p className="text-xs text-purple-100/65 leading-relaxed">
+              {t(
+                'డెమో అకౌంట్ లేదా మీ స్వంత ఖాతాలో జరిగిన ప్రతి ట్రేడ్, గెయిన్/లాస్, STT చార్జీలు మరియు విన్-రేట్‌ను 1-క్లిక్ PDF రిపోర్ట్ రూపంలో సేవ్ చేసుకోవచ్చు.',
+                'Inside the Options Desk, export your complete chronological trade log, entry/exit premiums, win rate, and statutory charges directly as a formatted PDF report.'
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={handleEnterPresentDemo}
+            className="reflect-btn px-5 py-3 rounded-xl text-xs font-bold text-white flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            <span>{t('డెమో & PDF లాగ్స్ చూడండి', 'Open Live Demo & PDF Logs')}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </section>
       </main>
     </div>
   );

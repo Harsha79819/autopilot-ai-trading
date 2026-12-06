@@ -686,7 +686,7 @@ const AppShell: React.FC = () => {
 
   return (
     <TradingProvider>
-      <div className="min-h-screen bg-[#030014] text-slate-100 relative overflow-hidden flex flex-col">
+      <div className="min-h-screen bg-[#030014] text-slate-100 relative overflow-hidden flex flex-col reflect-dashboard">
         {/* Cosmic Obsidian & Violet Nebula Ambient Layers */}
         <div className="reflect-dots" />
         <div className="reflect-grid" />
