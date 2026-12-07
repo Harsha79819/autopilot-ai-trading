@@ -252,29 +252,14 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <main className="w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2.5 sm:py-5 pb-24 md:pb-12 relative z-10 overflow-x-hidden">
-      {/* Persistent Delayed Data Warning Banner */}
-      {aiStatus && aiStatus.is_realtime === false && (
-        <div className="mb-3.5 w-full bg-amber-500/15 border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 shadow-lg animate-fade-in">
-          <div className="flex items-center gap-2">
-            <span className="text-base flex-shrink-0">⚠️</span>
-            <span>
-              <strong>Delayed data (about 15 min):</strong> Do not use for real trading decisions.
-            </span>
-          </div>
-          <span className="text-[11px] text-amber-300/80 hidden sm:inline whitespace-nowrap bg-amber-950/50 px-2 py-0.5 rounded border border-amber-500/20">
-            Free Live NSE Feed · Paper Execution
-          </span>
-        </div>
-      )}
-
+    <main className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 relative z-10 overflow-x-hidden">
       {/* Risk modal trigger floating button (Desktop only; mobile accesses via More -> Risk Centre) */}
       <button
         onClick={() => setShowRiskModal(true)}
-        className="hidden md:flex fixed right-4 sm:right-6 bottom-36 md:bottom-22 z-40 p-3 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/10 shadow-2xl transition-all cursor-pointer"
+        className="hidden md:flex fixed right-4 sm:right-6 bottom-20 z-40 p-2.5 rounded-full bg-[#060314]/90 hover:bg-white/[0.08] text-[#efedfdb3] hover:text-[#f4f0ff] border border-white/[0.08] shadow-2xl transition-all cursor-pointer"
         title="Open Risk Settings"
       >
-        <Sliders className="w-5 h-5 text-accent-cyan" />
+        <Sliders className="w-4 h-4 text-[#ba9cff]" />
       </button>
 
       {/* Floating AI Chat Assistant & Voice Trigger Button */}
@@ -325,161 +310,160 @@ const MainContent: React.FC = () => {
         </div>
       )}
 
-      {/* Master 2-Tab Dual Desk Navigation (Desktop >= md; Mobile uses native MobileBottomNav) */}
-      <div className="hidden md:block bg-[#0b0f19]/90 backdrop-blur-md border border-white/10 p-1.5 sm:p-2 rounded-2xl shadow-xl mb-4">
-        <div className="grid grid-cols-2 gap-2">
-          {/* Tab 1: Main Trading Desk */}
+      {/* Compact Monochrome Desk Switcher + Subtle Delayed Data Pill */}
+      <div className="hidden md:flex items-center justify-between gap-3 mb-4">
+        <div className="inline-flex items-center p-1 rounded-full bg-[#ffffff05] border border-white/[0.08]">
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-2 py-3 px-3 sm:px-4 rounded-xl font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
               activeTab === 'dashboard'
-                ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-cyan-500/25 border border-cyan-400/50 ring-1 ring-cyan-400/40'
-                : 'bg-white/[0.03] text-slate-400 hover:text-white hover:bg-white/[0.06] border border-white/5'
+                ? 'bg-[#9382ff]/20 text-[#f4f0ff]'
+                : 'text-[#efedfd99] hover:text-[#f4f0ff]'
             }`}
           >
-            <div className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${activeTab === 'dashboard' ? 'bg-cyan-300 ring-4 ring-cyan-400/30' : 'bg-slate-600'}`} />
-              <Activity className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-300" />
-              <span className="text-xs sm:text-sm tracking-tight">{t('1. మెయిన్ ట్రేడింగ్ డెస్క్', '1. Main Trading Desk')}</span>
-            </div>
-            <span className="text-[10px] sm:text-xs font-mono px-2 py-0.5 rounded-full bg-black/30 border border-white/10 text-cyan-200">
-              {t('ఈక్విటీ & స్వింగ్', 'Equity Stocks')}
-            </span>
+            <Activity className={`w-3.5 h-3.5 ${activeTab === 'dashboard' ? 'text-[#a78bfa]' : 'text-[#efedfd99]'}`} />
+            <span>{t('మెయిన్ ట్రేడింగ్ డెస్క్', 'Main Trading Desk')}</span>
           </button>
 
-          {/* Tab 2: Options Trading Desk */}
           <button
             type="button"
             onClick={() => setActiveTab('options')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-2 py-3 px-3 sm:px-4 rounded-xl font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
               activeTab === 'options'
-                ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-500 text-white shadow-lg shadow-amber-500/25 border border-amber-400/50 ring-1 ring-amber-400/40'
-                : 'bg-white/[0.03] text-slate-400 hover:text-white hover:bg-white/[0.06] border border-white/5'
+                ? 'bg-[#9382ff]/20 text-[#f4f0ff]'
+                : 'text-[#efedfd99] hover:text-[#f4f0ff]'
             }`}
           >
-            <div className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${activeTab === 'options' ? 'bg-amber-300 ring-4 ring-amber-400/30' : 'bg-slate-600'}`} />
-              <Zap className="w-4 h-4 sm:w-5 sm:h-5 fill-amber-300 text-amber-300" />
-              <span className="text-xs sm:text-sm tracking-tight">{t('2. ఆప్షన్స్ ట్రేడింగ్ డెస్క్', '2. Options Trading Desk')}</span>
-            </div>
-            <span className="text-[10px] sm:text-xs font-mono px-2 py-0.5 rounded-full bg-black/30 border border-white/10 text-amber-200">
-              {t('F&O నిఫ్టీ & స్టాక్స్', 'NIFTY & Stocks F&O')}
-            </span>
+            <Zap className={`w-3.5 h-3.5 ${activeTab === 'options' ? 'text-[#a78bfa]' : 'text-[#efedfd99]'}`} />
+            <span>{t('ఆప్షన్స్ డెస్క్ (F&O)', 'Options Desk (F&O)')}</span>
           </button>
         </div>
+
+        {aiStatus && aiStatus.is_realtime === false && (
+          <span
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] text-[#efedfd99] bg-white/[0.03] border border-white/[0.06]"
+            title="Delayed data (about 15 min) — Free Live NSE Feed. Do not use for real trading decisions."
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ba9cff]/70" />
+            <span>Delayed ~15m · NSE Feed</span>
+          </span>
+        )}
       </div>
 
-      {/* Tab: Dashboard (Double-Framed 3-Column Reflect Workspace) */}
+      {/* Tab: Dashboard (Single Flat Reflect Workspace Container with 1px Hairline Dividers) */}
       {activeTab === 'dashboard' && (
-        <div className="reflect-workspace-frame p-3 sm:p-4 lg:p-5 space-y-4">
-          {/* Top Sticky Pro Command Bar */}
-          <ProCommandBar
-            onOpenInvest={() => setShowInvestModal(true)}
-            onOpenWithdraw={() => setShowWithdrawModal(true)}
-            onOpenPortfolio={() => setShowPortfolioModal(true)}
-            onOpenDiagnostics={() => setShowDiagnosticsModal(true)}
-            onOpenChat={() => setShowAiChatModal(true)}
-            onOpenVoice={() => setShowVoiceModal(true)}
-            onOpenTour={() => setShowTourModal(true)}
-            isExpandedView={isExpandedHero}
-            onToggleExpandedView={handleToggleExpandedHero}
-          />
+        <div className="relative rounded-2xl border border-white/[0.08] bg-[#060314]/80 backdrop-blur-xl overflow-hidden">
+          <div className="reflect-eclipse-halo" />
+          <div className="reflect-eclipse-ring" />
 
-          {/* Reflect 3-Column Workspace (Responsive: 1 col on mobile, 3-6-3 on desktop) */}
+          {/* Top Pro Command Bar separated by 1px hairline */}
+          <div className="relative z-10 p-3 sm:p-4 border-b border-white/[0.06]">
+            <ProCommandBar
+              onOpenInvest={() => setShowInvestModal(true)}
+              onOpenWithdraw={() => setShowWithdrawModal(true)}
+              onOpenPortfolio={() => setShowPortfolioModal(true)}
+              onOpenDiagnostics={() => setShowDiagnosticsModal(true)}
+              onOpenChat={() => setShowAiChatModal(true)}
+              onOpenVoice={() => setShowVoiceModal(true)}
+              onOpenTour={() => setShowTourModal(true)}
+              isExpandedView={isExpandedHero}
+              onToggleExpandedView={handleToggleExpandedHero}
+            />
+          </div>
+
+          {/* Reflect 3-Column Workspace with flat 1px vertical hairline dividers */}
           {dashboardTab !== 'split' ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* LEFT SIDEBAR (3 cols): ⌘K Quick Search + Vertical Sub-Tabs + Pinned Status */}
-              <aside className="lg:col-span-3 space-y-3">
-                <div className="reflect-card rounded-2xl p-3 space-y-3">
-                  {/* ⌘K Search Input */}
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#efedfd99] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={workspaceSearch}
-                      onChange={(e) => setWorkspaceSearch(e.target.value)}
-                      placeholder={t('వెతకండి... (Search)', 'Search views...')}
-                      className="w-full pl-8 pr-11 py-1.5 rounded-xl bg-[#030014]/80 border border-white/10 text-xs text-[#f4f0ff] placeholder-[#efedfd99] focus:outline-none focus:border-[#ba9cff]/50"
-                    />
-                    <span className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/5 border border-white/10 text-[#efedfd99]">
-                      ⌘K
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 lg:divide-x lg:divide-white/[0.06] items-stretch">
+              {/* LEFT SIDEBAR (3 cols): ⌘K Quick Search + Borderless Vertical Nav + Pinned Status */}
+              <aside className="lg:col-span-3 p-5 space-y-5 border-b lg:border-b-0 border-white/[0.06]">
+                {/* ⌘K Search Input */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#efedfd99] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={workspaceSearch}
+                    onChange={(e) => setWorkspaceSearch(e.target.value)}
+                    placeholder={t('వెతకండి... (Search)', 'Search...')}
+                    className="w-full pl-8 pr-11 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs text-[#f4f0ff] placeholder-[#efedfd99] focus:outline-none focus:border-[#ba9cff]/40"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/[0.04] border border-white/[0.06] text-[#efedfd99]">
+                    ⌘K
+                  </span>
+                </div>
+
+                <div className="border-t border-white/[0.06]" />
+
+                {/* Borderless Vertical Dashboard Sub-Tabs */}
+                <nav className="space-y-1 text-xs">
+                  {[
+                    { id: 'all', label: t('అన్ని వ్యూస్ (All)', 'All Views'), icon: Layers },
+                    { id: 'ledger', label: t('రోజువారీ లెడ్జర్', 'Daily Ledger'), icon: Table },
+                    { id: 'trading', label: t('లైవ్ ట్రేడింగ్', 'Live Trading'), icon: Activity },
+                    { id: 'charts', label: t('చార్టులు & ట్రేడ్స్', 'Charts & History'), icon: TrendingUp },
+                    { id: 'brain', label: t('AI బ్రెయిన్', 'AI Brain'), icon: Sparkles },
+                  ]
+                    .filter((item) => !workspaceSearch.trim() || item.label.toLowerCase().includes(workspaceSearch.toLowerCase()))
+                    .map((item) => {
+                      const Icon = item.icon;
+                      const active = dashboardTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleSetDashboardTab(item.id as DashboardSubTab)}
+                          className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
+                            active
+                              ? 'text-[#a78bfa]'
+                              : 'text-[#efedfd99] hover:text-[#f4f0ff]'
+                          }`}
+                        >
+                          <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#a78bfa]' : 'text-[#efedfd99]'}`} />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+
+                  <button
+                    type="button"
+                    onClick={() => handleSetDashboardTab('split')}
+                    className="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg font-medium text-[#efedfd99] hover:text-[#f4f0ff] transition-colors cursor-pointer"
+                  >
+                    <Columns className="w-3.5 h-3.5 text-[#efedfd99]" />
+                    <span>{t('స్ప్లిట్ వ్యూ', 'Split 2 Panes')}</span>
+                  </button>
+                </nav>
+
+                <div className="border-t border-white/[0.06]" />
+
+                {/* Clean Muted Pinned Links / Status */}
+                <div className="space-y-2.5 text-[11px]">
+                  <div className="text-[10px] uppercase tracking-wider text-[#efedfd99] font-medium px-1">
+                    {t('పిన్ చేసిన స్టేటస్', 'Pinned Status')}
+                  </div>
+                  <div className="flex items-center justify-between px-1 py-1">
+                    <span className="text-[#efedfd99]">AI Engine</span>
+                    <span className="font-mono font-medium text-[#a78bfa]">{aiStatus?.status || 'ACTIVE'}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-1 py-1">
+                    <span className="text-[#efedfd99]">Cash</span>
+                    <span className="font-mono font-medium text-[#f4f0ff]">
+                      ₹{(portfolio?.cash_balance ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                     </span>
                   </div>
-
-                  <div className="reflect-divider" />
-
-                  {/* Vertical Dashboard Sub-Tabs */}
-                  <nav className="space-y-1 text-xs">
-                    {[
-                      { id: 'all', label: t('అన్ని వ్యూస్ (All)', 'All Views'), icon: Layers },
-                      { id: 'ledger', label: t('రోజువారీ లెడ్జర్', 'Daily Ledger'), icon: Table },
-                      { id: 'trading', label: t('లైవ్ ట్రేడింగ్', 'Live Trading'), icon: Activity },
-                      { id: 'charts', label: t('చార్టులు & ట్రేడ్స్', 'Charts & History'), icon: TrendingUp },
-                      { id: 'brain', label: t('AI బ్రెయిన్', 'AI Brain'), icon: Sparkles },
-                    ]
-                      .filter((item) => !workspaceSearch.trim() || item.label.toLowerCase().includes(workspaceSearch.toLowerCase()))
-                      .map((item) => {
-                        const Icon = item.icon;
-                        const active = dashboardTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleSetDashboardTab(item.id as DashboardSubTab)}
-                            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-all cursor-pointer ${
-                              active
-                                ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 shadow-[0_0_15px_rgba(147,130,255,0.18)]'
-                                : 'text-[#efedfd99] hover:text-white hover:bg-white/[0.04] border border-transparent'
-                            }`}
-                          >
-                            <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#ba9cff]' : 'text-[#efedfd99]'}`} />
-                            <span className="truncate">{item.label}</span>
-                          </button>
-                        );
-                      })}
-
-                    <button
-                      type="button"
-                      onClick={() => handleSetDashboardTab('split')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[#efedfd99] hover:text-white hover:bg-white/[0.04] border border-transparent transition-all cursor-pointer"
-                    >
-                      <Columns className="w-3.5 h-3.5 text-[#ba9cff]" />
-                      <span>{t('స్ప్లిట్ వ్యూ', 'Split 2 Panes')}</span>
-                    </button>
-                  </nav>
-
-                  <div className="reflect-divider" />
-
-                  {/* Pinned Quick Status */}
-                  <div className="space-y-1.5 text-[11px]">
-                    <div className="text-[10px] uppercase tracking-wider text-[#efedfd99] font-semibold px-1">
-                      {t('పిన్ చేసిన స్టేటస్', 'Pinned Status')}
-                    </div>
-                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
-                      <span className="text-[#efedfd99]">AI Engine</span>
-                      <span className="font-mono font-bold text-[#ba9cff]">{aiStatus?.status || 'ACTIVE'}</span>
-                    </div>
-                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
-                      <span className="text-[#efedfd99]">Cash</span>
-                      <span className="font-mono font-bold text-white">
-                        ₹{(portfolio?.cash_balance ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('options')}
-                      className="w-full py-1.5 px-2.5 rounded-lg reflect-btn text-[11px] font-bold text-[#f4f0ff] flex items-center justify-between cursor-pointer mt-1"
-                    >
-                      <span>{t('ఆప్షన్స్ డెస్క్ తెరవండి', 'Open Options Desk')}</span>
-                      <Zap className="w-3.5 h-3.5 text-[#ba9cff]" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('options')}
+                    className="w-full py-2 px-3 rounded-lg reflect-btn text-[11px] font-medium text-[#f4f0ff] flex items-center justify-between cursor-pointer mt-2"
+                  >
+                    <span>{t('ఆప్షన్స్ డెస్క్ తెరవండి', 'Open Options Desk')}</span>
+                    <Zap className="w-3.5 h-3.5 text-[#ba9cff]" />
+                  </button>
                 </div>
               </aside>
 
               {/* CENTER MAIN PANE (6 cols): Hero + Charts + Ledger / Modules */}
-              <div className="lg:col-span-6 space-y-4 min-w-0">
+              <div className="lg:col-span-6 p-5 sm:p-6 space-y-5 min-w-0">
                 {isExpandedHero && (
                   <div className="space-y-4 animate-fade-in">
                     <HeroPortfolioCard />
@@ -541,16 +525,16 @@ const MainContent: React.FC = () => {
                 )}
               </div>
 
-              {/* RIGHT CONTEXT SIDEBAR (3 cols): Calendar Day Tracker + OrderForm + Open Positions */}
-              <aside className="lg:col-span-3 space-y-3">
-                {/* Reflect Trading Calendar / Day Tracker */}
-                <div className="reflect-card rounded-2xl p-3.5 space-y-2.5">
+              {/* RIGHT CONTEXT SIDEBAR (3 cols): Borderless Calendar + OrderForm + Open Positions */}
+              <aside className="lg:col-span-3 p-5 space-y-5 border-t lg:border-t-0 border-white/[0.06]">
+                {/* Reflect Borderless Trading Calendar / Day Tracker */}
+                <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#f4f0ff]">
-                      <Calendar className="w-3.5 h-3.5 text-[#ba9cff]" />
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#f4f0ff]">
+                      <Calendar className="w-3.5 h-3.5 text-[#a78bfa]" />
                       <span>{new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#9382ff]/20 text-[#ba9cff] border border-[#ba9cff]/30">
+                    <span className="text-[10px] font-mono text-[#efedfd99]">
                       LIVE SESSION
                     </span>
                   </div>
@@ -567,8 +551,8 @@ const MainContent: React.FC = () => {
                           key={i}
                           className={`py-1 rounded-md ${
                             isToday
-                              ? 'bg-[#9382ff] text-white font-bold shadow-[0_0_12px_rgba(147,130,255,0.6)]'
-                              : 'text-[#efedfdb3] bg-white/[0.02]'
+                              ? 'bg-[#7c6df0] text-white font-semibold'
+                              : 'text-[#efedfdb3]'
                           }`}
                         >
                           {dayNum}
@@ -578,8 +562,13 @@ const MainContent: React.FC = () => {
                   </div>
                 </div>
 
+                <div className="border-t border-white/[0.06]" />
+
                 {/* Quick Order Execution & Open Positions */}
                 <OrderForm />
+
+                <div className="border-t border-white/[0.06]" />
+
                 <OpenPositionsCard />
               </aside>
             </div>
@@ -758,17 +747,9 @@ const AppShell: React.FC = () => {
 
   return (
     <TradingProvider>
-      <div className="min-h-screen bg-[#030014] text-slate-100 relative overflow-hidden flex flex-col reflect-dashboard">
-        {/* Cosmic Obsidian & Violet Nebula Ambient Layers */}
-        <div className="reflect-dots" />
-        <div className="reflect-grid" />
+      <div className="min-h-screen bg-[#030014] text-[#f4f0ff] relative overflow-hidden flex flex-col reflect-dashboard">
+        {/* Obsidian Void + Sparse Stars */}
         <div className="reflect-stars" />
-        <div className="liquid-mesh-overlay" />
-        <div className="orb-container">
-          <div className="orb-blue" />
-          <div className="orb-violet" />
-          <div className="orb-cyan" />
-        </div>
 
         {/* Mobile Native Header (< md) */}
         <MobileHeader

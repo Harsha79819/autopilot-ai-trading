@@ -109,22 +109,18 @@ export const DashboardDailyLedgerCard: React.FC = () => {
   };
 
   return (
-    <GlassCard className="p-3.5 sm:p-6 mb-8 border border-white/10 bg-slate-900/60 backdrop-blur-xl shadow-2xl relative overflow-hidden">
-      {/* Decorative ambient accent */}
-      <div className="absolute top-0 right-1/4 w-96 h-28 bg-emerald-500/10 blur-3xl pointer-events-none rounded-full" />
-      <div className="absolute bottom-0 left-1/4 w-96 h-28 bg-blue-500/10 blur-3xl pointer-events-none rounded-full" />
-
+    <GlassCard className="p-4 sm:p-5 mb-6 border border-white/[0.06] bg-transparent relative overflow-hidden">
       {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-white/5 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5 border-b border-white/[0.06] pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-teal-500/20 text-emerald-400 border border-emerald-500/30">
-              <Table className="w-5 h-5" />
+            <div className="p-2 rounded-xl bg-[#9382ff]/10 text-[#ba9cff] border border-[#ba9cff]/25">
+              <Table className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                {t('రోజువారీ ట్రేడింగ్ లెడ్జర్ (Excel షీట్ వ్యూ)', 'Daily Trading Ledger (Excel Sheet View)')}
-                <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <h3 className="text-base font-semibold text-[#f4f0ff] flex flex-wrap items-center gap-2">
+                {t('రోజువారీ ట్రేడింగ్ లెడ్జర్ (Excel షీట్ వ్యూ)', 'Daily Trading Ledger')}
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-[#9382ff]/15 text-[#ba9cff] border border-[#ba9cff]/25">
                   {t('100% పారదర్శకత', '100% Transparent')}
                 </span>
               </h3>
@@ -141,16 +137,16 @@ export const DashboardDailyLedgerCard: React.FC = () => {
         {/* Action Buttons & Distinct Radio Controls */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Distinct Radio Filter Pills */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-950/80 border border-white/10 text-xs">
+          <div className="flex items-center p-1 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs">
             <button
               onClick={() => setFilterMode('ALL')}
               className={`flex items-center px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                 filterMode === 'ALL'
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/60 shadow-sm font-bold ring-1 ring-cyan-400/40'
-                  : 'text-slate-400 hover:text-white border border-transparent'
+                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 font-semibold'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff] border border-transparent'
               }`}
             >
-              <span className={`w-2 h-2 rounded-full mr-1.5 inline-block ${filterMode === 'ALL' ? 'bg-cyan-400 ring-2 ring-cyan-400/50' : 'border border-slate-500'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full mr-1.5 inline-block ${filterMode === 'ALL' ? 'bg-[#ba9cff]' : 'border border-white/30'}`} />
               <span>{t('అన్నీ (రోజువారీ)', 'All Days')}</span>
             </button>
 
@@ -158,11 +154,11 @@ export const DashboardDailyLedgerCard: React.FC = () => {
               onClick={() => setFilterMode('TRADES_ONLY')}
               className={`flex items-center px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                 filterMode === 'TRADES_ONLY'
-                  ? 'bg-blue-500/20 text-blue-200 border border-blue-400/60 shadow-sm font-bold ring-1 ring-blue-400/40'
-                  : 'text-slate-400 hover:text-white border border-transparent'
+                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 font-semibold'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff] border border-transparent'
               }`}
             >
-              <span className={`w-2 h-2 rounded-full mr-1.5 inline-block ${filterMode === 'TRADES_ONLY' ? 'bg-blue-400 ring-2 ring-blue-400/50' : 'border border-slate-500'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full mr-1.5 inline-block ${filterMode === 'TRADES_ONLY' ? 'bg-[#ba9cff]' : 'border border-white/30'}`} />
               <span>{t('ట్రేడ్స్ మాత్రమే', 'Trades Only')}</span>
             </button>
 
@@ -170,11 +166,11 @@ export const DashboardDailyLedgerCard: React.FC = () => {
               onClick={() => setFilterMode('PROFIT_DAYS')}
               className={`flex items-center px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                 filterMode === 'PROFIT_DAYS'
-                  ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/60 shadow-sm font-bold ring-1 ring-emerald-400/40'
-                  : 'text-slate-400 hover:text-white border border-transparent'
+                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 font-semibold'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff] border border-transparent'
               }`}
             >
-              <span className={`w-2 h-2 rounded-full mr-1.5 inline-block ${filterMode === 'PROFIT_DAYS' ? 'bg-emerald-400 ring-2 ring-emerald-400/50' : 'border border-slate-500'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full mr-1.5 inline-block ${filterMode === 'PROFIT_DAYS' ? 'bg-emerald-400' : 'border border-white/30'}`} />
               <span>{t('లాభాల రోజులు', 'Profitable Days')}</span>
             </button>
           </div>
@@ -182,10 +178,10 @@ export const DashboardDailyLedgerCard: React.FC = () => {
           {/* Sort Order Toggle Button (Latest First vs Oldest First) */}
           <button
             onClick={() => setSortOrder(prev => (prev === 'DESC' ? 'ASC' : 'DESC'))}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-cyan-300 bg-cyan-950/60 hover:bg-cyan-900/50 border border-cyan-500/40 transition-all cursor-pointer shadow-sm active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#efedfdb3] bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all cursor-pointer active:scale-95"
             title={t('క్రమాన్ని మార్చు (నవీన రోజులు పైన / పాత రోజులు పైన)', 'Toggle Sort Order')}
           >
-            <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#ba9cff]" />
             <span>
               {sortOrder === 'DESC'
                 ? t(`🔥 నవీన రోజులు పైన (Day ${maxRecordedDay} → 1)`, `Latest First (Day ${maxRecordedDay} → 1)`)
@@ -197,10 +193,10 @@ export const DashboardDailyLedgerCard: React.FC = () => {
           <button
             onClick={handleDownload}
             disabled={isDownloading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 border border-emerald-400/30 transition-all shadow-lg shadow-emerald-950/40 cursor-pointer active:scale-95 disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#f4f0ff] reflect-btn transition-all cursor-pointer active:scale-95 disabled:opacity-50"
             title="Download Full Ledger in Excel CSV format"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-[#ba9cff]" />
             <span>{isDownloading ? t('డౌన్‌లోడ్ అవుతోంది...', 'Downloading...') : t('Excel CSV డౌన్‌లోడ్', 'Excel CSV Export')}</span>
           </button>
         </div>

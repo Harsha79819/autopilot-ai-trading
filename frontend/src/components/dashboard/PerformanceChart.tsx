@@ -10,12 +10,14 @@ import {
 } from 'lucide-react';
 import { GlassCard } from '../common/GlassCard';
 import { useTrading } from '../../context/TradingContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { formatINR } from '../../utils/currency';
 import { api } from '../../services/api';
 import { DailyLedgerEntry } from '../../types';
 
 export const PerformanceChart: React.FC = () => {
   const { portfolio, lastPortfolioUpdate } = useTrading();
+  const { t } = useLanguage();
   const [ledgerDays, setLedgerDays] = useState<DailyLedgerEntry[]>([]);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState<boolean>(false);
@@ -105,61 +107,67 @@ export const PerformanceChart: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowGuide(!showGuide)}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-300 transition-colors"
-            title="గ్రాఫ్ ఎలా చూడాలి? వివరణ"
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[#efedfdb3] transition-colors"
+            title={t('గ్రాఫ్ ఎలా చూడాలి? వివరణ', 'How to read this performance chart')}
           >
-            <HelpCircle className="w-3.5 h-3.5 text-accent-cyan" />
-            <span className="font-medium">గ్రాఫ్ వివరణ (Guide)</span>
-            {showGuide ? <ChevronUp className="w-3 h-3 text-slate-400" /> : <ChevronDown className="w-3 h-3 text-slate-400" />}
+            <HelpCircle className="w-3.5 h-3.5 text-[#ba9cff]" />
+            <span className="font-medium">{t('గ్రాఫ్ వివరణ (Guide)', 'Chart Guide')}</span>
+            {showGuide ? <ChevronUp className="w-3 h-3 text-[#efedfd99]" /> : <ChevronDown className="w-3 h-3 text-[#efedfd99]" />}
           </button>
         </div>
       </div>
 
       {/* Financial Health Chips Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-        <div className="bg-slate-900/60 rounded-lg p-2.5 border border-slate-800">
-          <span className="text-[10px] text-slate-400 block">మొత్తం డిపాజిట్లు (Total Deposits)</span>
-          <span className="text-xs sm:text-sm font-bold text-white font-mono">{formatINR(totalDeposited)}</span>
-          <span className="text-[9px] text-slate-500 block">కేటాయించిన మూలధనం</span>
+        <div className="bg-white/[0.02] rounded-lg p-2.5 border border-white/[0.06]">
+          <span className="text-[10px] text-[#efedfd99] block">{t('మొత్తం డిపాజిట్లు (Total Deposits)', 'Total Deposits')}</span>
+          <span className="text-xs sm:text-sm font-bold text-[#f4f0ff] font-mono">{formatINR(totalDeposited)}</span>
+          <span className="text-[9px] text-[#efedfd99] block">{t('కేటాయించిన మూలధనం', 'Allocated Capital')}</span>
         </div>
 
-        <div className="bg-slate-900/60 rounded-lg p-2.5 border border-slate-800">
-          <span className="text-[10px] text-slate-400 block">ప్రస్తుత మొత్తం విలువ (Net Worth)</span>
-          <span className="text-xs sm:text-sm font-bold text-cyan-400 font-mono">{formatINR(currentEquity)}</span>
-          <span className="text-[9px] text-slate-500 block">క్యాష్ ({formatINR(liquidCash)})</span>
+        <div className="bg-white/[0.02] rounded-lg p-2.5 border border-white/[0.06]">
+          <span className="text-[10px] text-[#efedfd99] block">{t('ప్రస్తుత మొత్తం విలువ (Net Worth)', 'Current Net Worth')}</span>
+          <span className="text-xs sm:text-sm font-bold text-[#ba9cff] font-mono">{formatINR(currentEquity)}</span>
+          <span className="text-[9px] text-[#efedfd99] block">{t(`క్యాష్ (${formatINR(liquidCash)})`, `Cash (${formatINR(liquidCash)})`)}</span>
         </div>
 
-        <div className="bg-slate-900/60 rounded-lg p-2.5 border border-slate-800">
-          <span className="text-[10px] text-slate-400 block">నికర లాభం (Net Return)</span>
+        <div className="bg-white/[0.02] rounded-lg p-2.5 border border-white/[0.06]">
+          <span className="text-[10px] text-[#efedfd99] block">{t('నికర లాభం (Net Return)', 'Net Return')}</span>
           <span className={`text-xs sm:text-sm font-bold font-mono ${netLifetimeGain >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
             {netLifetimeGain >= 0 ? `+${formatINR(netLifetimeGain)}` : formatINR(netLifetimeGain)}
           </span>
-          <span className="text-[9px] text-emerald-400/80 block">{netLifetimeReturnPct >= 0 ? `+${netLifetimeReturnPct.toFixed(2)}%` : `${netLifetimeReturnPct.toFixed(2)}%`}</span>
+          <span className={`text-[9px] block ${netLifetimeReturnPct >= 0 ? 'text-emerald-400/80' : 'text-rose-400/80'}`}>
+            {netLifetimeReturnPct >= 0 ? `+${netLifetimeReturnPct.toFixed(2)}%` : `${netLifetimeReturnPct.toFixed(2)}%`}
+          </span>
         </div>
 
-        <div className="bg-slate-900/60 rounded-lg p-2.5 border border-slate-800">
-          <span className="text-[10px] text-slate-400 block">రికార్డ్ అయిన రోజులు (Days)</span>
-          <span className="text-xs sm:text-sm font-bold text-purple-400 font-mono">{daysData.length} రోజులు</span>
-          <span className="text-[9px] text-purple-400/80 block">డైలీ సెషన్‌ల చరిత్ర</span>
+        <div className="bg-white/[0.02] rounded-lg p-2.5 border border-white/[0.06]">
+          <span className="text-[10px] text-[#efedfd99] block">{t('రికార్డ్ అయిన రోజులు (Days)', 'Recorded Days')}</span>
+          <span className="text-xs sm:text-sm font-bold text-[#ba9cff] font-mono">
+            {t(`${daysData.length} రోజులు`, `${daysData.length} Days`)}
+          </span>
+          <span className="text-[9px] text-[#efedfd99] block">{t('డైలీ సెషన్‌ల చరిత్ర', 'Daily Session History')}</span>
         </div>
       </div>
 
       {/* Collapsible Explanatory Guide */}
       {showGuide && (
-        <div className="mb-4 p-3.5 rounded-lg bg-accent-cyan/5 border border-accent-cyan/20 text-xs text-slate-300 space-y-2 animate-fadeIn">
-          <div className="flex items-center gap-2 font-bold text-accent-cyan">
+        <div className="mb-4 p-3.5 rounded-lg bg-[#9382ff]/5 border border-[#ba9cff]/20 text-xs text-[#efedfdb3] space-y-2 animate-fadeIn">
+          <div className="flex items-center gap-2 font-bold text-[#ba9cff]">
             <Info className="w-4 h-4" />
-            <span>ఈ గ్రాఫ్‌ను ఎలా అర్థం చేసుకోవాలి? (How to Read This Equity Trajectory)</span>
+            <span>{t('ఈ గ్రాఫ్‌ను ఎలా అర్థం చేసుకోవాలి? (How to Read This Equity Trajectory)', 'How to Read This Equity Trajectory')}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] leading-relaxed pt-1">
             <div className="space-y-1.5">
               <p>
-                <strong className="text-cyan-400">🔵 Cyan Solid Line (Net Equity):</strong> మీ మొత్తం పోర్ట్‌ఫోలియో అసలు విలువ. ఎక్స్ఛేంజ్ ఛార్జీలు, పన్నులు అన్నీ పోను మీ చేతిలో నికరంగా మిగిలిన మొత్తం (క్యాష్ + షేర్ల విలువ).
+                <strong className="text-[#ba9cff]">{t('Violet Line (Net Equity):', 'Violet Line (Net Equity):')}</strong>{' '}
+                {t('మీ మొత్తం పోర్ట్‌ఫోలియో అసలు విలువ. ఎక్స్ఛేంజ్ ఛార్జీలు, పన్నులు అన్నీ పోను మీ చేతిలో నికరంగా మిగిలిన మొత్తం (క్యాష్ + షేర్ల విలువ).', 'Your total net portfolio value (liquid cash + holdings) after statutory charges and taxes.')}
               </p>
             </div>
             <div className="space-y-1.5">
               <p>
-                <strong className="text-emerald-400">🛡️ రిస్క్ మేనేజ్‌మెంట్:</strong> 1:2 రిస్క్-రివార్డ్ క్రమశిక్షణతో కూడిన రక్షణ.
+                <strong className="text-emerald-400">{t('రిస్క్ మేనేజ్‌మెంట్:', 'Risk Management:')}</strong>{' '}
+                {t('1:2 రిస్క్-రివార్డ్ క్రమశిక్షణతో కూడిన రక్షణ.', 'Protected with strict 1:2 risk-reward and stop-loss guardrails.')}
               </p>
             </div>
           </div>
@@ -167,11 +175,11 @@ export const PerformanceChart: React.FC = () => {
       )}
 
       {points.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 text-center text-slate-400 bg-slate-950/40 rounded-xl border border-white/5 my-4">
-          <TrendingUp className="w-10 h-10 text-slate-600 mb-2" />
-          <p className="text-sm font-semibold text-slate-300">చరిత్ర లేదు (No Performance History Yet)</p>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm">
-            రోజువారీ మార్కెట్ సెషన్‌లు పూర్తయిన తర్వాత మీ పోర్ట్‌ఫోలియో గ్రోత్ కర్వ్ ఇక్కడ కనిపిస్తుంది.
+        <div className="flex flex-col items-center justify-center p-12 text-center text-[#efedfd99] bg-white/[0.02] rounded-xl border border-white/[0.06] my-4">
+          <TrendingUp className="w-10 h-10 text-[#9382ff]/50 mb-2" />
+          <p className="text-sm font-semibold text-[#f4f0ff]">{t('చరిత్ర లేదు (No Performance History Yet)', 'No Performance History Yet')}</p>
+          <p className="text-xs text-[#efedfd99] mt-1 max-w-sm">
+            {t('రోజువారీ మార్కెట్ సెషన్‌లు పూర్తయిన తర్వాత మీ పోర్ట్‌ఫోలియో గ్రోత్ కర్వ్ ఇక్కడ కనిపిస్తుంది.', 'Your portfolio equity growth curve will appear here after daily market sessions are recorded.')}
           </p>
         </div>
       ) : (

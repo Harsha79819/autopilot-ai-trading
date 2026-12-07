@@ -132,32 +132,21 @@ export const WelcomeLoginGate: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#030014] text-slate-100 relative overflow-y-auto flex flex-col">
-      {/* Cosmic Reflect Ambient Layers */}
-      <div className="reflect-dots" />
-      <div className="reflect-grid" />
+    <div className="min-h-screen bg-[#030014] text-[#f4f0ff] relative overflow-y-auto flex flex-col">
+      {/* Obsidian Void + Sparse Stars */}
       <div className="reflect-stars" />
-      <div className="liquid-mesh-overlay" />
-      <div className="orb-container">
-        <div className="orb-blue" />
-        <div className="orb-violet" />
-        <div className="orb-cyan" />
-      </div>
-
-      {/* Top Reflect Signature Cosmic Horizon Arch & Halo */}
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[1100px] h-[420px] rounded-[100%] border-b border-purple-400/25 bg-gradient-to-b from-purple-600/25 via-violet-700/15 to-transparent blur-2xl" />
 
       {/* Top Website Header */}
-      <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between border-b border-purple-400/10">
+      <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl reflect-btn flex items-center justify-center">
-            <Bot className="w-5 h-5 text-white" />
+          <div className="w-8 h-8 rounded-lg reflect-btn flex items-center justify-center">
+            <Bot className="w-4 h-4 text-[#f4f0ff]" />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-base font-black bg-gradient-to-r from-white via-purple-100 to-purple-300 bg-clip-text text-transparent tracking-tight">
+            <span className="text-sm font-semibold text-[#f4f0ff] tracking-tight">
               AutoPilot AI
             </span>
-            <span className="hidden sm:inline-block text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-200 border border-purple-400/25">
+            <span className="hidden sm:inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/[0.04] text-[#efedfdb3] border border-white/[0.08]">
               AI Trading
             </span>
           </div>
@@ -168,70 +157,70 @@ export const WelcomeLoginGate: React.FC = () => {
             type="button"
             disabled={isLoading}
             onClick={handleEnterPresentDemo}
-            className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 text-xs font-bold text-purple-100 transition cursor-pointer shadow-[0_0_20px_rgba(139,92,246,0.2)]"
+            className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full reflect-btn text-xs font-medium text-[#f4f0ff] transition cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5 text-purple-300" />
+            <Zap className="w-3.5 h-3.5 text-[#ba9cff]" />
             <span>{t('లైవ్ డెమో చూడండి', 'Live Demo')}</span>
           </button>
 
           <button
             type="button"
             onClick={toggleLanguage}
-            className="px-3 py-1.5 rounded-full bg-[#0D0822]/90 hover:bg-purple-950/60 border border-purple-400/20 text-[11px] font-bold text-purple-200 flex items-center gap-1.5 cursor-pointer transition"
+            className="px-3 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-[11px] font-medium text-[#efedfdb3] flex items-center gap-1.5 cursor-pointer transition"
             title="Switch Language (English / Telugu)"
           >
-            <Globe className="w-3.5 h-3.5 text-purple-300" />
+            <Globe className="w-3.5 h-3.5 text-[#ba9cff]" />
             <span>{language === 'te' ? 'తెలుగు' : 'EN'}</span>
           </button>
         </div>
       </header>
 
       {/* Main Content Sections */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-24">
-        {/* SECTION 1: Hero ("Think smarter. Trade faster") + Auth Card */}
-        <section className="space-y-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Left: Hero Headline & 4 Cards */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-purple-500/10 border border-purple-400/30 text-purple-200 text-[11px] font-semibold shadow-[0_0_24px_rgba(168,85,247,0.22)]">
-                <Sparkles className="w-3.5 h-3.5 text-purple-300 animate-pulse" />
-                <span>{t('₹5,000 ప్రారంభ క్యాపిటల్ • లైవ్ NSE & F&O', '₹5,000 Starting Capital • Live NSE & F&O')}</span>
-              </div>
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-24">
+        {/* SECTION 1: Centered Hero ("Think smarter. Trade faster") + Auth Card */}
+        <section className="space-y-14">
+          <div className="max-w-3xl mx-auto text-center space-y-5">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[#efedfdb3] text-[11px] font-medium">
+              <Sparkles className="w-3.5 h-3.5 text-[#ba9cff]" />
+              <span>{t('₹5,000 ప్రారంభ క్యాపిటల్ • లైవ్ NSE & F&O', '₹5,000 Starting Capital • Live NSE & F&O')}</span>
+            </div>
 
-              <div className="space-y-3">
-                <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.12] bg-gradient-to-b from-white via-purple-100 to-purple-300/75 bg-clip-text text-transparent">
-                  {t(
-                    'స్మార్ట్ AI ట్రేడింగ్ & ఆప్షన్స్ ఇంటెలిజెన్స్',
-                    'Think smarter. Trade faster with AutoPilot AI.'
-                  )}
-                </h1>
-                <p className="text-xs sm:text-sm text-purple-100/70 leading-relaxed max-w-xl">
-                  {t(
-                    'లైవ్ NSE డేటా, క్యాండిల్‌స్టిక్ డిప్ స్కానర్, మరియు ఆటోమేటెడ్ -20% స్టాప్-లాస్ రక్షణతో ఈక్విటీ & F&O ఆప్షన్స్ ట్రేడింగ్‌ను నిర్వహించండి.',
-                    'Trade Indian Equities & NSE F&O Options with live market feeds, AI dip-buying signals, and automated risk guardrails.'
-                  )}
-                </p>
-              </div>
+            <div className="space-y-3">
+              <h1 className="text-4xl sm:text-6xl font-medium tracking-tight leading-[1.08] reflect-heading">
+                {t(
+                  'స్మార్ట్ AI ట్రేడింగ్ & ఆప్షన్స్ ఇంటెలిజెన్స్',
+                  'Think smarter. Trade faster with AutoPilot AI.'
+                )}
+              </h1>
+              <p className="text-sm sm:text-base text-[#efedfdb3] leading-relaxed max-w-2xl mx-auto">
+                {t(
+                  'లైవ్ NSE డేటా, క్యాండిల్‌స్టిక్ డిప్ స్కానర్, మరియు ఆటోమేటెడ్ -20% స్టాప్-లాస్ రక్షణతో ఈక్విటీ & F&O ఆప్షన్స్ ట్రేడింగ్‌ను నిర్వహించండి.',
+                  'Trade Indian Equities & NSE F&O Options with live market feeds, AI dip-buying signals, and automated risk guardrails.'
+                )}
+              </p>
+            </div>
+          </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {FEATURES.map((f, idx) => {
-                  const Icon = f.icon;
-                  return (
-                    <div
-                      key={f.title}
-                      className={`reflect-card rounded-2xl p-4 space-y-2 reveal-stagger-${idx + 1}`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className={`w-7 h-7 rounded-lg border flex items-center justify-center ${f.bg}`}>
-                          <Icon className={`w-4 h-4 ${f.color}`} />
-                        </div>
-                        <h3 className="text-xs font-bold text-white">{f.title}</h3>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: 4 Feature Cards */}
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {FEATURES.map((f, idx) => {
+                const Icon = f.icon;
+                return (
+                  <div
+                    key={f.title}
+                    className={`reflect-card rounded-2xl p-5 space-y-2.5 reveal-stagger-${idx + 1}`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-[#9382ff]/10 border border-[#ba9cff]/20 flex items-center justify-center">
+                        <Icon className="w-4 h-4 text-[#ba9cff]" />
                       </div>
-                      <p className="text-[11px] text-purple-100/65 leading-relaxed">{f.desc}</p>
+                      <h3 className="text-xs font-semibold text-[#f4f0ff]">{f.title}</h3>
                     </div>
-                  );
-                })}
-              </div>
+                    <p className="text-[11px] text-[#efedfd99] leading-relaxed">{f.desc}</p>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Right: Compact Cosmic Auth Card */}
@@ -280,25 +269,25 @@ export const WelcomeLoginGate: React.FC = () => {
             </div>
           </div>
 
-          {/* Reflect Signature Glowing Product Preview Window under Hero */}
+          {/* Reflect Signature Glowing Product Preview Window directly beneath Eclipse Halo */}
           <div
             ref={secHeroPreview.ref}
-            className={`relative rounded-3xl reflect-card p-4 sm:p-6 overflow-hidden reveal-section ${
+            className={`relative rounded-2xl border border-white/[0.08] bg-[#060314]/85 backdrop-blur-xl p-5 sm:p-6 overflow-hidden reveal-section ${
               secHeroPreview.visible ? 'is-visible' : ''
             }`}
           >
-            {/* Glowing Top Laser Horizon Line */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-[2px] bg-gradient-to-r from-transparent via-purple-400 to-transparent shadow-[0_0_25px_rgba(192,132,252,0.9)] pointer-events-none" />
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-purple-400/15">
+            <div className="reflect-eclipse-halo" />
+            <div className="reflect-eclipse-ring" />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
-                <span className="ml-2 text-xs font-mono text-purple-200/70">
+                <span className="w-2 h-2 rounded-full bg-white/20" />
+                <span className="w-2 h-2 rounded-full bg-white/20" />
+                <span className="w-2 h-2 rounded-full bg-white/20" />
+                <span className="ml-2 text-xs font-mono text-[#efedfdb3]">
                   AutoPilot AI • Live Intelligence Terminal
                 </span>
               </div>
-              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-200 border border-purple-400/30">
+              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.04] text-[#efedfdb3] border border-white/[0.08]">
                 NSE F&amp;O • -20% SL • 15:10 IST GUARD
               </span>
             </div>

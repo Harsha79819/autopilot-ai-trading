@@ -57,70 +57,47 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
   ];
 
   return (
-    <header className="hidden md:block sticky top-0 z-40 bg-[#030014]/10 backdrop-blur-xl border-b border-white/10">
+    <header className="hidden md:block sticky top-0 z-40 bg-[#030014]/20 backdrop-blur-xl border-b border-white/[0.06]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-2">
-          {/* Brand */}
+        <div className="flex items-center justify-between h-16 gap-3">
+          {/* Subtle Brand Left */}
           <div className="flex items-center gap-2.5 cursor-pointer shrink-0" onClick={() => setActiveTab('dashboard')}>
-            <div className="w-8 h-8 rounded-xl reflect-btn p-[1px]">
-              <div className="w-full h-full bg-[#030014]/80 rounded-[10px] flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 text-[#ba9cff]" />
-              </div>
+            <div className="w-7 h-7 rounded-lg bg-[#712fff1f] border border-[#cfb8ff3d] flex items-center justify-center">
+              <TrendingUp className="w-3.5 h-3.5 text-[#ba9cff]" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm tracking-tight reflect-heading">AutoPilot</span>
-                <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.2 rounded-full bg-[#9382ff]/15 text-[#ba9cff] border border-[#ba9cff]/30">
-                  AI Finance
-                </span>
-              </div>
-            </div>
+            <span className="font-semibold text-sm tracking-tight text-[#f4f0ff]">AutoPilot AI</span>
           </div>
 
-          {/* Desktop Navigation: Centered Floating Pill Bar */}
-          <nav className="hidden md:flex items-center gap-1.5 bg-[#ffffff05] px-2 py-1 rounded-full border border-white/[0.08] backdrop-blur-md">
-            {/* Master Tab 1: Main Equity Trading */}
+          {/* Centered Plain-Text Floating Pill Nav */}
+          <nav className="hidden md:flex items-center gap-1 bg-[#ffffff05] px-1.5 py-1 rounded-full border border-white/[0.08]">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('dashboard');
                 setShowMoreMenu(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === 'dashboard'
-                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 shadow-[0_0_16px_rgba(147,130,255,0.22)]'
-                  : 'text-[#efedfd99] hover:text-white hover:bg-white/5 border border-transparent'
+                  ? 'bg-[#ffffff0f] text-[#f4f0ff]'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff]'
               }`}
             >
-              <Activity className="w-3.5 h-3.5 text-[#ba9cff]" />
-              <span>1. {t('మెయిన్ ట్రేడింగ్', 'Main Trading')}</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                activeTab === 'dashboard' ? 'bg-[#9382ff]/25 text-[#f4f0ff]' : 'bg-white/5 text-[#efedfd99]'
-              }`}>
-                {t('ఈక్విటీ', 'Equity')}
-              </span>
+              {t('మెయిన్ ట్రేడింగ్', 'Trading Desk')}
             </button>
 
-            {/* Master Tab 2: Options F&O Trading */}
             <button
               type="button"
               onClick={() => {
                 setActiveTab('options');
                 setShowMoreMenu(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === 'options'
-                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 shadow-[0_0_16px_rgba(147,130,255,0.22)]'
-                  : 'text-[#efedfd99] hover:text-white hover:bg-white/5 border border-transparent'
+                  ? 'bg-[#ffffff0f] text-[#f4f0ff]'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff]'
               }`}
             >
-              <Activity className="w-3.5 h-3.5 text-[#e59cff]" />
-              <span>2. {t('ఆప్షన్స్ ట్రేడింగ్', 'Options Trading')}</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                activeTab === 'options' ? 'bg-[#9382ff]/25 text-[#f4f0ff]' : 'bg-white/5 text-[#ba9cff]'
-              }`}>
-                {t('F&O నిఫ్టీ', 'F&O')}
-              </span>
+              {t('ఆప్షన్స్ F&O', 'Options F&O')}
             </button>
 
             {/* More Tools Dropdown */}
@@ -128,18 +105,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
               <button
                 type="button"
                 onClick={() => setShowMoreMenu(prev => !prev)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   MORE_HUBS.some(h => h.id === activeTab)
-                    ? 'bg-[#9382ff]/20 text-[#ba9cff] border border-[#ba9cff]/35'
-                    : 'text-[#efedfd99] hover:text-white hover:bg-white/5 border border-transparent'
+                    ? 'bg-[#ffffff0f] text-[#ba9cff]'
+                    : 'text-[#efedfd99] hover:text-[#f4f0ff]'
                 }`}
               >
-                <span>{t('మరిన్ని టూల్స్', 'More Tools')}</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMoreMenu ? 'rotate-180' : ''}`} />
+                <span>{t('మరిన్ని', 'More')}</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${showMoreMenu ? 'rotate-180' : ''}`} />
               </button>
 
               {showMoreMenu && (
-                <div className="absolute top-full left-0 mt-2 w-52 bg-slate-900 border border-white/10 rounded-xl shadow-2xl p-1.5 z-50 animate-fade-in space-y-0.5">
+                <div className="absolute top-full left-0 mt-2 w-48 bg-[#09051a]/95 backdrop-blur-xl border border-white/[0.08] rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5">
                   {MORE_HUBS.map(({ id, labelTe, labelEn, icon: Icon }) => (
                     <button
                       key={id}
@@ -148,13 +125,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
                         setActiveTab(id);
                         setShowMoreMenu(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-left transition-all ${
+                      className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${
                         activeTab === id
-                          ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
-                          : 'text-slate-300 hover:text-white hover:bg-white/5'
+                          ? 'bg-[#9382ff]/15 text-[#ba9cff]'
+                          : 'text-[#efedfdb3] hover:text-white hover:bg-white/5'
                       }`}
                     >
-                      <Icon className="w-4 h-4 text-cyan-400 shrink-0" />
+                      <Icon className="w-3.5 h-3.5 text-[#ba9cff] shrink-0" />
                       <span>{t(labelTe, labelEn)}</span>
                     </button>
                   ))}
@@ -163,76 +140,54 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
             </div>
           </nav>
 
-          {/* Right Controls: Account, Capital & Emergency Control */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Language Switcher: Telugu ⇄ English */}
-            <button
-              onClick={toggleLanguage}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-850 hover:bg-slate-700/80 border border-slate-700 text-slate-200 transition-all cursor-pointer shadow-sm"
-              title={t('భాషను మార్చుకోండి (తెలుగు ⇄ English)', 'Switch Language (English ⇄ Telugu)')}
-            >
-              <Globe className="w-3.5 h-3.5 text-accent-cyan" />
-              <span className="font-mono text-[11px] font-bold">{language === 'te' ? 'తెలుగు' : 'EN'}</span>
-            </button>
-
-            {/* Guided Tour Launcher */}
-            {onOpenTour && (
-              <button
-                onClick={onOpenTour}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all cursor-pointer shadow-sm"
-                title={t('గైడెడ్ టూర్ ప్రారంభించు', 'Take Guided Tour')}
-              >
-                <Compass className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden sm:inline">{t('గైడ్ (ఫీచర్స్)', 'Guide Tour')}</span>
-              </button>
-            )}
-
-            {/* Global WhatsApp Live Alerts Engine (Owner Only - hides personal phone/telemetry from external users) */}
+          {/* Muted Right Controls */}
+          <div className="flex items-center gap-2 shrink-0">
             {isOwnerDemo && (
               <button
                 onClick={() => setShowWhatsApp(true)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 transition-all cursor-pointer shadow-sm"
-                title={t('మొబైల్ వాట్సాప్ రియల్-టైమ్ అలర్ట్స్ (అన్ని ట్రేడ్లు)', 'Mobile WhatsApp Real-Time Alerts (All Trades)')}
+                className="p-1.5 rounded-full text-[#efedfd99] hover:text-[#f4f0ff] hover:bg-white/5 transition-colors cursor-pointer"
+                title={t('వాట్సాప్ అలర్ట్స్', 'WhatsApp Alerts')}
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline font-bold">{t('వాట్సాప్', 'WhatsApp')}</span>
               </button>
             )}
+
+            <button
+              onClick={toggleLanguage}
+              className="px-2.5 py-1 rounded-full text-[11px] font-medium text-[#efedfd99] hover:text-[#f4f0ff] bg-white/[0.03] border border-white/[0.08] transition-colors cursor-pointer"
+              title="Switch Language"
+            >
+              {language === 'te' ? 'తెలుగు' : 'EN'}
+            </button>
 
             <button
               onClick={() => setShowAccount(true)}
               title={user?.email || 'Account & Balance'}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-accent-blue/10 hover:bg-accent-blue/20 text-accent-blue border border-accent-blue/20 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-[#f4f0ff] bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] transition-colors cursor-pointer"
             >
-              <User className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline font-bold">
-                {formatINR(portfolio?.cash_balance ?? 0)}
-              </span>
+              <User className="w-3.5 h-3.5 text-[#ba9cff]" />
+              <span className="font-mono">{formatINR(portfolio?.cash_balance ?? 0)}</span>
             </button>
 
-            {/* Kill switch button */}
             <button
               onClick={() => toggleKillSwitch(!isStopped)}
-              title={isStopped ? 'Resume Paper Trading' : 'Emergency Stop Paper Trading'}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              title={isStopped ? 'Resume Trading' : 'Emergency Stop'}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
                 isStopped
-                  ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30 hover:bg-rose-500/30 animate-pulse'
-                  : 'bg-slate-800 text-slate-300 hover:text-rose-400 hover:bg-rose-950/20 border border-white/10'
+                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/30 animate-pulse'
+                  : 'bg-white/[0.03] text-[#efedfd99] hover:text-[#f4f0ff] border-white/[0.08]'
               }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">{isStopped ? 'HALTED' : 'Stop'}</span>
+              {isStopped ? 'HALTED' : 'Stop'}
             </button>
 
-            {/* Desktop Logout Button */}
             <button
               type="button"
               onClick={logout}
               title={`Sign out (${user?.email || 'user'})`}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-all cursor-pointer"
+              className="p-1.5 rounded-full text-[#efedfd99] hover:text-[#f4f0ff] hover:bg-white/5 border border-transparent hover:border-white/[0.08] transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">{t('లాగ్ అవుట్', 'Logout')}</span>
             </button>
           </div>
         </div>
