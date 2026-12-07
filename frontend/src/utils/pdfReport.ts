@@ -1,4 +1,4 @@
-import { OptionTrade } from '../types';
+import { OptionTrade, ReflectTradeNote } from '../types';
 
 interface PdfReportInput {
   accountEmail: string;
@@ -7,6 +7,7 @@ interface PdfReportInput {
   winRatePct: number;
   totalFees: number;
   trades: OptionTrade[];
+  notesMap?: Record<string, ReflectTradeNote>;
 }
 
 /**
@@ -19,6 +20,7 @@ export function exportTradeLogPdf({
   winRatePct,
   totalFees,
   trades,
+  notesMap,
 }: PdfReportInput): void {
   const esc = (val: unknown) =>
     String(val ?? '')
@@ -30,8 +32,17 @@ export function exportTradeLogPdf({
   const rowsHtml =
     trades.length > 0
       ? trades
-          .map(
-            (tr) => `
+          .map((tr) => {
+            const note = notesMap?.[`OPTIONS:${tr.id}`];
+            const hasNote = Boolean(note && (note.note_text?.trim() || (note.tags && note.tags.length > 0)));
+            const noteRow = hasNote
+              ? `<tr class="note-row"><td colspan="7" style="background:#faf5ff;color:#3b0764;font-size:10.5px;padding:6px 10px;">
+                  ${note?.note_text ? `<strong>Note:</strong> ${esc(note.note_text)}` : ''}
+                  ${note?.tags && note.tags.length > 0 ? `${note?.note_text ? ' &nbsp;|&nbsp; ' : ''}<strong>Tags:</strong> ${esc(note.tags.join(' '))}` : ''}
+                  ${note?.emotion_tag ? ` &nbsp;|&nbsp; <strong>Mood:</strong> ${esc(note.emotion_tag)}` : ''}
+                </td></tr>`
+              : '';
+            return `
           <tr>
             <td>${esc(tr.symbol)}</td>
             <td>${esc(tr.quantity)}</td>
@@ -42,8 +53,8 @@ export function exportTradeLogPdf({
             </td>
             <td>${esc(tr.exit_reason)}</td>
             <td>${esc(tr.exit_time ? new Date(tr.exit_time).toLocaleString('en-IN') : '')}</td>
-          </tr>`
-          )
+          </tr>${noteRow}`;
+          })
           .join('')
       : `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:18px;">No closed trades recorded yet.</td></tr>`;
 

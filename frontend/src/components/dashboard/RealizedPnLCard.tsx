@@ -12,14 +12,19 @@ import {
   CheckCircle2, 
   ShieldCheck, 
   Sparkles,
-  Info
+  Info,
+  StickyNote
 } from 'lucide-react';
 import { GlassCard } from '../common/GlassCard';
 import { formatINR } from '../../utils/currency';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTrading } from '../../context/TradingContext';
+import { api } from '../../services/api';
+import { ReflectTradeNote } from '../../types';
+import { TradeNoteModal } from '../journal/TradeNoteModal';
 
 interface RealizedTradeRecord {
+  id: number;
   symbol: string;
   pnl: number;
   returnPct: string;
@@ -40,6 +45,14 @@ export const RealizedPnLCard: React.FC = () => {
   const { portfolio } = useTrading();
   const [activeTab, setActiveTab] = useState<'records' | 'calculator'>('records');
   const [selectedPeriod, setSelectedPeriod] = useState<'ALL' | 'PROFITS' | 'LOSSES'>('ALL');
+  const [notesMap, setNotesMap] = useState<Record<string, ReflectTradeNote>>({});
+  const [noteTarget, setNoteTarget] = useState<{ id: number; symbol: string } | null>(null);
+
+  React.useEffect(() => {
+    api.getTradeNotes({ scope: 'EQUITY' })
+      .then((res) => setNotesMap(res.notes_map || {}))
+      .catch(() => {});
+  }, []);
 
   const liveCash = portfolio?.cash_balance ?? 0;
   const liveEquity = portfolio?.total_portfolio_value ?? liveCash;
@@ -57,6 +70,7 @@ export const RealizedPnLCard: React.FC = () => {
       const costBasis = tr.gross_amount - tr.realized_pnl;
       const retPct = costBasis > 0 ? (tr.realized_pnl / costBasis) * 100 : 0;
       return {
+        id: tr.id,
         symbol: tr.symbol,
         pnl: tr.realized_pnl,
         returnPct: `+${retPct.toFixed(2)}%`,
@@ -73,6 +87,7 @@ export const RealizedPnLCard: React.FC = () => {
       const costBasis = tr.gross_amount - tr.realized_pnl;
       const retPct = costBasis > 0 ? (tr.realized_pnl / costBasis) * 100 : 0;
       return {
+        id: tr.id,
         symbol: tr.symbol,
         pnl: tr.realized_pnl,
         returnPct: `${retPct.toFixed(2)}%`,
@@ -311,16 +326,32 @@ export const RealizedPnLCard: React.FC = () => {
                   <td className="py-4 px-4">
                     {currentData.grossProfits.trades.length > 0 ? (
                       <ul className="space-y-1.5 font-mono text-xs">
-                        {currentData.grossProfits.trades.map((tr, idx) => (
-                          <li key={idx} className="flex items-center gap-2">
-                            <span className="font-bold text-white">• {tr.symbol}:</span>
-                            <span className="text-emerald-400 font-semibold">+{formatINR(tr.pnl)}</span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">
-                              {tr.returnPct}
-                            </span>
-                            <span className="text-[11px] text-slate-400 font-sans">({tr.note})</span>
-                          </li>
-                        ))}
+                        {currentData.grossProfits.trades.map((tr, idx) => {
+                          const existing = notesMap[`EQUITY:${tr.id}`];
+                          const hasNote = Boolean(existing && (existing.note_text || existing.tags?.length));
+                          return (
+                            <li key={idx} className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-white">• {tr.symbol}:</span>
+                              <span className="text-emerald-400 font-semibold">+{formatINR(tr.pnl)}</span>
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">
+                                {tr.returnPct}
+                              </span>
+                              <span className="text-[11px] text-slate-400 font-sans">({tr.note})</span>
+                              <button
+                                type="button"
+                                onClick={() => setNoteTarget({ id: tr.id, symbol: tr.symbol })}
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-medium inline-flex items-center gap-1 border cursor-pointer ${
+                                  hasNote
+                                    ? 'bg-[#9382ff]/20 text-[#ba9cff] border-[#ba9cff]/40'
+                                    : 'bg-white/[0.04] text-slate-300 border-white/10'
+                                }`}
+                              >
+                                <StickyNote className="w-2.5 h-2.5" />
+                                <span>{hasNote ? 'Note' : '+ Note'}</span>
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : (
                       <span className="text-slate-500 italic">{t('ఎటువంటి లాభాలు బుక్ కాలేదు', 'No closed profits in this session')}</span>
@@ -345,16 +376,32 @@ export const RealizedPnLCard: React.FC = () => {
                   <td className="py-4 px-4">
                     {currentData.grossLosses.trades.length > 0 ? (
                       <ul className="space-y-1.5 font-mono text-xs">
-                        {currentData.grossLosses.trades.map((tr, idx) => (
-                          <li key={idx} className="flex items-center gap-2">
-                            <span className="font-bold text-white">• {tr.symbol}:</span>
-                            <span className="text-rose-400 font-semibold">{formatINR(tr.pnl)}</span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300">
-                              {tr.returnPct}
-                            </span>
-                            <span className="text-[11px] text-slate-400 font-sans">({tr.note})</span>
-                          </li>
-                        ))}
+                        {currentData.grossLosses.trades.map((tr, idx) => {
+                          const existing = notesMap[`EQUITY:${tr.id}`];
+                          const hasNote = Boolean(existing && (existing.note_text || existing.tags?.length));
+                          return (
+                            <li key={idx} className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-white">• {tr.symbol}:</span>
+                              <span className="text-rose-400 font-semibold">{formatINR(tr.pnl)}</span>
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300">
+                                {tr.returnPct}
+                              </span>
+                              <span className="text-[11px] text-slate-400 font-sans">({tr.note})</span>
+                              <button
+                                type="button"
+                                onClick={() => setNoteTarget({ id: tr.id, symbol: tr.symbol })}
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-medium inline-flex items-center gap-1 border cursor-pointer ${
+                                  hasNote
+                                    ? 'bg-[#9382ff]/20 text-[#ba9cff] border-[#ba9cff]/40'
+                                    : 'bg-white/[0.04] text-slate-300 border-white/10'
+                                }`}
+                              >
+                                <StickyNote className="w-2.5 h-2.5" />
+                                <span>{hasNote ? 'Note' : '+ Note'}</span>
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : (
                       <span className="text-slate-500 italic">{t('సున్నా నష్టాలు (Zero Losses)', 'Zero losses recorded')}</span>
@@ -644,6 +691,30 @@ export const RealizedPnLCard: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {noteTarget && (
+        <TradeNoteModal
+          isOpen={true}
+          onClose={() => setNoteTarget(null)}
+          tradeScope="EQUITY"
+          tradeRefId={noteTarget.id}
+          symbol={noteTarget.symbol}
+          existingNote={notesMap[`EQUITY:${noteTarget.id}`]}
+          onSaved={(saved) =>
+            setNotesMap((prev) => ({
+              ...prev,
+              [`${saved.trade_scope}:${saved.trade_ref_id}`]: saved,
+            }))
+          }
+          onDeleted={(_, scope, refId) =>
+            setNotesMap((prev) => {
+              const next = { ...prev };
+              delete next[`${scope}:${refId}`];
+              return next;
+            })
+          }
+        />
       )}
     </GlassCard>
   );

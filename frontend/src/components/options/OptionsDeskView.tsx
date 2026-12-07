@@ -27,7 +27,8 @@ import {
   BarChart2,
   Lock,
   Anchor,
-  Trophy
+  Trophy,
+  StickyNote
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { exportTradeLogPdf } from '../../utils/pdfReport';
@@ -40,8 +41,10 @@ import {
   OptionsComparisonResponse,
   OptionStrikeItem,
   UnderlyingInfo,
-  PCRMaxPainData
+  PCRMaxPainData,
+  ReflectTradeNote
 } from '../../types';
+import { TradeNoteModal } from '../journal/TradeNoteModal';
 import { PCRMaxPainBar } from './PCRMaxPainBar';
 import { HedgedSpreadCard } from './HedgedSpreadCard';
 import { CompoundingChallengeWidget } from './CompoundingChallengeWidget';
@@ -94,6 +97,8 @@ export const OptionsDeskView: React.FC = () => {
   const [isBrokerModalOpen, setIsBrokerModalOpen] = useState<boolean>(false);
   const [isTaxModalOpen, setIsTaxModalOpen] = useState<boolean>(false);
   const [selectedReplayTradeId, setSelectedReplayTradeId] = useState<number | null>(null);
+  const [tradeNotesMap, setTradeNotesMap] = useState<Record<string, ReflectTradeNote>>({});
+  const [noteModalTarget, setNoteModalTarget] = useState<{ id: number; symbol: string } | null>(null);
   const [isWeeklyArchiveModalOpen, setIsWeeklyArchiveModalOpen] = useState<boolean>(false);
   const [weeklyArchives, setWeeklyArchives] = useState<Array<{ week: string; filename: string; trade_count: number; file_size_kb: number; modified_at: string }>>([]);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
@@ -182,6 +187,9 @@ export const OptionsDeskView: React.FC = () => {
 
   useEffect(() => {
     fetchUnderlyings();
+    api.getTradeNotes({ scope: 'OPTIONS' })
+      .then((res) => setTradeNotesMap(res.notes_map || {}))
+      .catch(() => {});
   }, []);
 
   const hasOpenPosition = Boolean(portfolio?.open_positions && portfolio.open_positions.length > 0);
@@ -400,6 +408,7 @@ export const OptionsDeskView: React.FC = () => {
                     winRatePct: portfolio?.win_rate_pct ?? 0,
                     totalFees: portfolio?.total_fees ?? 0,
                     trades: portfolio?.recent_trades ?? [],
+                    notesMap: tradeNotesMap,
                   })
                 }
                 className="text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-400/30 shadow-sm"
@@ -407,6 +416,17 @@ export const OptionsDeskView: React.FC = () => {
               >
                 <Download className="w-3.5 h-3.5 text-purple-300" />
                 <span>{t('📄 PDF లాగ్స్', '📄 Log PDF')}</span>
+              </button>
+
+              {/* Quick-Open Reflect Journal & Notes */}
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-journal-notes'))}
+                className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer bg-white/[0.04] hover:bg-[#9382ff]/20 text-[#ba9cff] border border-white/[0.08]"
+                title={t('ట్రేడ్ జర్నల్ & డైలీ రిఫ్లెక్షన్ తెరవండి', 'Open Reflect Journal & Notes')}
+              >
+                <StickyNote className="w-3.5 h-3.5" />
+                <span>{t('జర్నల్ & నోట్స్', 'Journal & Notes')}</span>
               </button>
             </div>
 
@@ -1258,15 +1278,44 @@ export const OptionsDeskView: React.FC = () => {
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
                   <span>In: ₹{tItem.entry_premium.toFixed(2)} → Out: ₹{tItem.exit_premium.toFixed(2)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedReplayTradeId(tItem.id)}
-                    className="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 font-sans font-semibold text-[10px] inline-flex items-center gap-1 border border-indigo-500/30 cursor-pointer"
-                  >
-                    <Play className="w-2.5 h-2.5 fill-current" />
-                    <span>{t('రిప్లే', 'Replay')}</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {(() => {
+                      const existingNote = tradeNotesMap[`OPTIONS:${tItem.id}`];
+                      const hasNote = Boolean(existingNote && (existingNote.note_text || existingNote.tags?.length));
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setNoteModalTarget({ id: tItem.id, symbol: tItem.symbol })}
+                          className={`px-2 py-0.5 rounded-lg font-sans font-semibold text-[10px] inline-flex items-center gap-1 border cursor-pointer ${
+                            hasNote
+                              ? 'bg-[#9382ff]/20 text-[#ba9cff] border-[#ba9cff]/40'
+                              : 'bg-white/[0.04] text-slate-300 border-white/10'
+                          }`}
+                        >
+                          <StickyNote className="w-2.5 h-2.5" />
+                          <span>{hasNote ? t('నోట్', 'Note') : '+ Note'}</span>
+                        </button>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReplayTradeId(tItem.id)}
+                      className="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 font-sans font-semibold text-[10px] inline-flex items-center gap-1 border border-indigo-500/30 cursor-pointer"
+                    >
+                      <Play className="w-2.5 h-2.5 fill-current" />
+                      <span>{t('రిప్లే', 'Replay')}</span>
+                    </button>
+                  </div>
                 </div>
+                {tradeNotesMap[`OPTIONS:${tItem.id}`]?.tags?.length ? (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {tradeNotesMap[`OPTIONS:${tItem.id}`].tags.map((tg) => (
+                      <span key={tg} className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#9382ff]/15 text-[#ba9cff]">
+                        {tg}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
@@ -1323,15 +1372,45 @@ export const OptionsDeskView: React.FC = () => {
                       )}
                     </td>
                     <td className="py-2 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedReplayTradeId(tItem.id)}
-                        className="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-semibold text-[11px] inline-flex items-center gap-1 transition-all border border-indigo-500/30 cursor-pointer"
-                        title={t('ఈ ట్రేడ్‌ను టిక్-బై-టిక్ ప్లే చేసి చూడండి', 'Replay this trade tick-by-tick')}
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>{t('రిప్లే', 'Replay')}</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {(() => {
+                          const existingNote = tradeNotesMap[`OPTIONS:${tItem.id}`];
+                          const hasNote = Boolean(existingNote && (existingNote.note_text || existingNote.tags?.length));
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => setNoteModalTarget({ id: tItem.id, symbol: tItem.symbol })}
+                              className={`px-2 py-1 rounded-lg font-sans font-semibold text-[11px] inline-flex items-center gap-1 transition-all border cursor-pointer ${
+                                hasNote
+                                  ? 'bg-[#9382ff]/20 hover:bg-[#9382ff]/30 text-[#ba9cff] border-[#ba9cff]/40'
+                                  : 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border-white/10'
+                              }`}
+                              title={existingNote?.note_text || t('ట్రేడ్ నోట్ & #tags జోడించండి', 'Add trade note & #tags')}
+                            >
+                              <StickyNote className="w-3 h-3" />
+                              <span>{hasNote ? t('నోట్', 'Note') : '+ Note'}</span>
+                            </button>
+                          );
+                        })()}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedReplayTradeId(tItem.id)}
+                          className="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-semibold text-[11px] inline-flex items-center gap-1 transition-all border border-indigo-500/30 cursor-pointer"
+                          title={t('ఈ ట్రేడ్‌ను టిక్-బై-టిక్ ప్లే చేసి చూడండి', 'Replay this trade tick-by-tick')}
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>{t('రిప్లే', 'Replay')}</span>
+                        </button>
+                      </div>
+                      {tradeNotesMap[`OPTIONS:${tItem.id}`]?.tags?.length ? (
+                        <div className="flex flex-wrap justify-center gap-1 mt-1">
+                          {tradeNotesMap[`OPTIONS:${tItem.id}`].tags.slice(0, 3).map((tg) => (
+                            <span key={tg} className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#9382ff]/15 text-[#ba9cff]">
+                              {tg}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -1353,6 +1432,30 @@ export const OptionsDeskView: React.FC = () => {
         tradeId={selectedReplayTradeId}
         onClose={() => setSelectedReplayTradeId(null)}
       />
+
+      {noteModalTarget && (
+        <TradeNoteModal
+          isOpen={true}
+          onClose={() => setNoteModalTarget(null)}
+          tradeScope="OPTIONS"
+          tradeRefId={noteModalTarget.id}
+          symbol={noteModalTarget.symbol}
+          existingNote={tradeNotesMap[`OPTIONS:${noteModalTarget.id}`]}
+          onSaved={(saved) =>
+            setTradeNotesMap((prev) => ({
+              ...prev,
+              [`${saved.trade_scope}:${saved.trade_ref_id}`]: saved,
+            }))
+          }
+          onDeleted={(_, scope, refId) =>
+            setTradeNotesMap((prev) => {
+              const next = { ...prev };
+              delete next[`${scope}:${refId}`];
+              return next;
+            })
+          }
+        />
+      )}
 
       <TaxAndChargesModal
         isOpen={isTaxModalOpen}

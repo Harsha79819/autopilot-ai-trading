@@ -23,7 +23,8 @@ import {
   Globe,
   Sparkles,
   MessageSquare,
-  LogOut
+  LogOut,
+  BookOpen
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
@@ -48,6 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
   const isStopped = portfolio?.is_kill_switched || riskStatus?.is_emergency_stopped;
 
   const MORE_HUBS = [
+    { id: 'journal-notes', labelTe: 'జర్నల్ & నోట్స్', labelEn: 'Journal & Notes', icon: BookOpen },
     { id: 'ai-adviser', labelTe: 'AI కోపైలట్', labelEn: 'AI Copilot', icon: BrainCircuit },
     { id: 'markets', labelTe: 'మార్కెట్స్ & స్కానర్', labelEn: 'Markets & Scanner', icon: TrendingUp },
     { id: 'risk-centre', labelTe: 'రిస్క్ & రిపోర్ట్స్', labelEn: 'Risk & Reports', icon: ShieldAlert },
@@ -122,7 +124,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
                       key={id}
                       type="button"
                       onClick={() => {
-                        setActiveTab(id);
+                        if (id === 'journal-notes') {
+                          window.dispatchEvent(new CustomEvent('open-journal-notes'));
+                        } else {
+                          setActiveTab(id);
+                        }
                         setShowMoreMenu(false);
                       }}
                       className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${

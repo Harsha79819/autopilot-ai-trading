@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { LineChart, CheckCircle2, XCircle, Clock } from 'lucide-react';
+import { LineChart, CheckCircle2, XCircle, Clock, StickyNote } from 'lucide-react';
 import { GlassCard } from '../common/GlassCard';
 import { EmptyState } from '../common/EmptyState';
-import { Order } from '../../types';
+import { Order, ReflectTradeNote } from '../../types';
 import { api } from '../../services/api';
 import { formatINR } from '../../utils/currency';
 import { formatTimeOnly } from '../../utils/formatters';
+import { TradeNoteModal } from '../journal/TradeNoteModal';
 
 import { useTrading } from '../../context/TradingContext';
 
@@ -13,12 +14,18 @@ export const OrderHistory: React.FC = () => {
   const { lastPortfolioUpdate } = useTrading();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [notesMap, setNotesMap] = useState<Record<string, ReflectTradeNote>>({});
+  const [noteTarget, setNoteTarget] = useState<{ id: number; symbol: string } | null>(null);
 
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const data = await api.getOrders();
+        const [data, notesRes] = await Promise.all([
+          api.getOrders(),
+          api.getTradeNotes({ scope: 'ORDER' }).catch(() => ({ notes_map: {} })),
+        ]);
         setOrders(data);
+        setNotesMap(notesRes.notes_map || {});
       } catch (err) {
         console.error('Failed to fetch orders:', err);
       } finally {
@@ -69,6 +76,7 @@ export const OrderHistory: React.FC = () => {
                 <th className="pb-3 text-right">Exec Price</th>
                 <th className="pb-3 text-center">Status</th>
                 <th className="pb-3 pr-2 text-left">Details / Reason</th>
+                <th className="pb-3 pr-2 text-right">Note</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.04]">
@@ -113,12 +121,55 @@ export const OrderHistory: React.FC = () => {
                     <td className="py-2.5 pr-2 text-slate-400 text-[11px] max-w-xs truncate">
                       {o.rejection_reason || 'Filled at simulated bid/ask with slippage'}
                     </td>
+                    <td className="py-2.5 pr-2 text-right">
+                      {(() => {
+                        const existing = notesMap[`ORDER:${o.id}`];
+                        const hasNote = Boolean(existing && (existing.note_text || existing.tags?.length));
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setNoteTarget({ id: o.id, symbol: o.symbol })}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-medium inline-flex items-center gap-1 border cursor-pointer ${
+                              hasNote
+                                ? 'bg-[#9382ff]/20 text-[#ba9cff] border-[#ba9cff]/40'
+                                : 'bg-white/[0.03] text-[#efedfd99] hover:text-[#f4f0ff] border-white/[0.08]'
+                            }`}
+                          >
+                            <StickyNote className="w-3 h-3" />
+                            <span>{hasNote ? 'Note' : '+ Note'}</span>
+                          </button>
+                        );
+                      })()}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+      {noteTarget && (
+        <TradeNoteModal
+          isOpen={true}
+          onClose={() => setNoteTarget(null)}
+          tradeScope="ORDER"
+          tradeRefId={noteTarget.id}
+          symbol={noteTarget.symbol}
+          existingNote={notesMap[`ORDER:${noteTarget.id}`]}
+          onSaved={(saved) =>
+            setNotesMap((prev) => ({
+              ...prev,
+              [`${saved.trade_scope}:${saved.trade_ref_id}`]: saved,
+            }))
+          }
+          onDeleted={(_, scope, refId) =>
+            setNotesMap((prev) => {
+              const next = { ...prev };
+              delete next[`${scope}:${refId}`];
+              return next;
+            })
+          }
+        />
       )}
     </GlassCard>
   );

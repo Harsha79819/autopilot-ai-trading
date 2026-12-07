@@ -700,4 +700,62 @@ export interface OptionsDipPicksResponse {
   picks: DipOptionPick[];
 }
 
+export type TradeNoteScope = 'OPTIONS' | 'EQUITY' | 'ORDER';
+
+export type TradeEmotionTag =
+  | 'DISCIPLINED'
+  | 'PATIENT'
+  | 'FOMO'
+  | 'GREED'
+  | 'FEAR'
+  | 'OVERCONFIDENT';
+
+export interface ReflectTradeNote {
+  id: number;
+  user_id: number;
+  trade_scope: TradeNoteScope;
+  trade_ref_id: string;
+  symbol: string;
+  note_text: string;
+  tags: string[];
+  links: string[];
+  emotion_tag?: TradeEmotionTag | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface DailyReflection {
+  id: number;
+  user_id: number;
+  reflection_date: string; // YYYY-MM-DD (IST)
+  title: string;
+  content: string;
+  mood_or_discipline_tag: string;
+  tags: string[];
+  links: string[];
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ReflectionTradeSummary {
+  scope: 'OPTIONS' | 'EQUITY';
+  ref_id: string;
+  symbol: string;
+  side?: string;
+  pnl: number;
+  return_pct?: number;
+  reason?: string | null;
+  time?: string | null;
+}
+
+export interface DailyReflectionDetailResponse {
+  reflection_date: string;
+  reflection: DailyReflection | null;
+  backlinks: {
+    trade_notes: ReflectTradeNote[];
+    reflections: DailyReflection[];
+  };
+  trades_on_date: ReflectionTradeSummary[];
+}
+
 

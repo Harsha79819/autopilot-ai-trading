@@ -994,6 +994,114 @@ export const api = {
     }
     return res.json();
   },
+
+  // Reflect.app-inspired Per-Trade Notes, Daily Reflections & Backlinks
+  async getTradeNotes(params?: {
+    scope?: string;
+    symbol?: string;
+    tag?: string;
+    q?: string;
+  }): Promise<{ notes: any[]; notes_map: Record<string, any> }> {
+    const qs = new URLSearchParams();
+    if (params?.scope) qs.set('scope', params.scope);
+    if (params?.symbol) qs.set('symbol', params.symbol);
+    if (params?.tag) qs.set('tag', params.tag);
+    if (params?.q) qs.set('q', params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await authFetch(`${BASE_URL}/notes/trades${suffix}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to fetch trade notes');
+    }
+    return res.json();
+  },
+
+  async upsertTradeNote(
+    scope: string,
+    refId: string | number,
+    payload: {
+      symbol: string;
+      note_text: string;
+      tags?: string[];
+      emotion_tag?: string | null;
+    }
+  ): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/notes/trades/${encodeURIComponent(scope)}/${encodeURIComponent(String(refId))}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to save trade note');
+    }
+    return res.json();
+  },
+
+  async deleteTradeNote(noteId: number): Promise<void> {
+    const res = await authFetch(`${BASE_URL}/notes/trades/${noteId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to delete trade note');
+    }
+  },
+
+  async getDailyReflections(params?: {
+    month?: string;
+    tag?: string;
+    q?: string;
+  }): Promise<{ dates: string[]; reflections: any[] }> {
+    const qs = new URLSearchParams();
+    if (params?.month) qs.set('month', params.month);
+    if (params?.tag) qs.set('tag', params.tag);
+    if (params?.q) qs.set('q', params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await authFetch(`${BASE_URL}/notes/reflections${suffix}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to fetch daily reflections');
+    }
+    return res.json();
+  },
+
+  async getDailyReflection(dateStr: string): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/notes/reflections/${encodeURIComponent(dateStr)}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to fetch daily reflection');
+    }
+    return res.json();
+  },
+
+  async upsertDailyReflection(
+    dateStr: string,
+    payload: {
+      title: string;
+      content: string;
+      mood_or_discipline_tag: string;
+      tags?: string[];
+    }
+  ): Promise<{ reflection: any }> {
+    const res = await authFetch(`${BASE_URL}/notes/reflections/${encodeURIComponent(dateStr)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to save daily reflection');
+    }
+    return res.json();
+  },
+
+  async getNoteBacklinks(target: string): Promise<{ target: string; trade_notes: any[]; reflections: any[] }> {
+    const res = await authFetch(`${BASE_URL}/notes/backlinks?target=${encodeURIComponent(target)}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to fetch backlinks');
+    }
+    return res.json();
+  },
 };
 
 

@@ -34,6 +34,7 @@ from backend.app.api.document_router import router as document_router
 from backend.app.api.reports_router import router as reports_router
 from backend.app.api.orderblock_router import router as orderblock_router
 from backend.app.api.options_router import router as options_router
+from backend.app.api.notes_router import router as notes_router
 
 # Configure logging
 logging.basicConfig(
@@ -175,6 +176,7 @@ app.include_router(document_router)
 app.include_router(reports_router)
 app.include_router(orderblock_router, prefix="/api/v1")
 app.include_router(options_router)
+app.include_router(notes_router)
 
 
 import os

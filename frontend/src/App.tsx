@@ -37,6 +37,7 @@ import { AiChatModal } from './components/chat/AiChatModal';
 import { FloatingChatButton } from './components/chat/FloatingChatButton';
 import { VoiceConversationModal } from './components/voice/VoiceConversationModal';
 import { TradingJournalModal } from './components/journal/TradingJournalModal';
+import { JournalNotesView } from './components/journal/JournalNotesView';
 import { AiAdviserFullView } from './components/views/AiAdviserFullView';
 import { MarketsView } from './components/views/MarketsView';
 import { WatchlistView } from './components/views/WatchlistView';
@@ -71,7 +72,9 @@ const MainContent: React.FC = () => {
   const [chartViewMode, setChartViewMode] = useState<'equity' | 'live_market' | 'both'>('equity');
   
   // Pro Terminal Sub-Tabs: Instant tab switching & multi-tab split view
-  type DashboardSubTab = 'ledger' | 'trading' | 'charts' | 'brain' | 'options' | 'split' | 'all';
+  type DashboardSubTab = 'ledger' | 'trading' | 'charts' | 'brain' | 'options' | 'journal-notes' | 'split' | 'all';
+  const [selectedJournalDate, setSelectedJournalDate] = useState<string | undefined>(undefined);
+  const [reflectionDates, setReflectionDates] = useState<Set<string>>(new Set());
   const [dashboardTab, setDashboardTab] = useState<DashboardSubTab>(() => {
     const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
     const saved = localStorage.getItem('autopilot_dashboard_pro_tab') as DashboardSubTab | null;
@@ -136,14 +139,34 @@ const MainContent: React.FC = () => {
   const [showJournalModal, setShowJournalModal] = useState(false);
   const [showTourModal, setShowTourModal] = useState(false);
 
+  const refreshReflectionDates = () => {
+    api.getDailyReflections()
+      .then((res) => setReflectionDates(new Set(res.dates || [])))
+      .catch(() => {});
+  };
+
   useEffect(() => {
     api.getStrategies().then(setStrategies).catch(console.error);
+    refreshReflectionDates();
 
     // Event listener for opening the guided tour from anywhere in the app
     const handleOpenTour = () => setShowTourModal(true);
-    window.addEventListener('open-product-tour', handleOpenTour);
+    const handleOpenJournalNotes = (e: Event) => {
+      const detail = (e as CustomEvent<{ date?: string }>).detail;
+      if (detail?.date) {
+        setSelectedJournalDate(detail.date);
+      }
+      setActiveTab('dashboard');
+      handleSetDashboardTab('journal-notes');
+    };
 
-    return () => window.removeEventListener('open-product-tour', handleOpenTour);
+    window.addEventListener('open-product-tour', handleOpenTour);
+    window.addEventListener('open-journal-notes', handleOpenJournalNotes);
+
+    return () => {
+      window.removeEventListener('open-product-tour', handleOpenTour);
+      window.removeEventListener('open-journal-notes', handleOpenJournalNotes);
+    };
   }, []);
 
   // Helper to render individual dashboard tab modules
@@ -403,6 +426,7 @@ const MainContent: React.FC = () => {
                     { id: 'trading', label: t('లైవ్ ట్రేడింగ్', 'Live Trading'), icon: Activity },
                     { id: 'charts', label: t('చార్టులు & ట్రేడ్స్', 'Charts & History'), icon: TrendingUp },
                     { id: 'brain', label: t('AI బ్రెయిన్', 'AI Brain'), icon: Sparkles },
+                    { id: 'journal-notes', label: t('జర్నల్ & నోట్స్', 'Journal & Notes'), icon: BookOpen },
                   ]
                     .filter((item) => !workspaceSearch.trim() || item.label.toLowerCase().includes(workspaceSearch.toLowerCase()))
                     .map((item) => {
@@ -514,6 +538,12 @@ const MainContent: React.FC = () => {
                     <BottomStatusGrid onOpenDiagnostics={() => setShowDiagnosticsModal(true)} />
                   </div>
                 )}
+                {dashboardTab === 'journal-notes' && (
+                  <JournalNotesView
+                    initialDate={selectedJournalDate}
+                    onReflectionSaved={refreshReflectionDates}
+                  />
+                )}
                 {dashboardTab === 'all' && (
                   <div className="space-y-4 animate-fade-in">
                     <PerformanceChart />
@@ -544,20 +574,33 @@ const MainContent: React.FC = () => {
                       <span key={i} className="text-[#efedfd99] py-0.5">{d}</span>
                     ))}
                     {Array.from({ length: 14 }, (_, i) => {
-                      const today = new Date().getDate();
+                      const nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+                      const today = nowIst.getDate();
                       const dayNum = Math.max(1, today - 6 + i);
+                      const cellDate = new Date(nowIst.getFullYear(), nowIst.getMonth(), dayNum);
+                      const cellDateStr = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`;
                       const isToday = dayNum === today;
+                      const hasReflection = reflectionDates.has(cellDateStr);
                       return (
-                        <span
+                        <button
                           key={i}
-                          className={`py-1 rounded-md ${
+                          type="button"
+                          onClick={() => {
+                            setSelectedJournalDate(cellDateStr);
+                            handleSetDashboardTab('journal-notes');
+                          }}
+                          title={`Open Journal & Reflection for ${cellDateStr}`}
+                          className={`py-1 rounded-md flex flex-col items-center justify-center transition cursor-pointer ${
                             isToday
                               ? 'bg-[#7c6df0] text-white font-semibold'
-                              : 'text-[#efedfdb3]'
+                              : 'text-[#efedfdb3] hover:bg-white/[0.06]'
                           }`}
                         >
-                          {dayNum}
-                        </span>
+                          <span>{dayNum}</span>
+                          {hasReflection && (
+                            <span className={`w-1 h-1 rounded-full mt-0.5 ${isToday ? 'bg-white' : 'bg-[#ba9cff]'}`} />
+                          )}
+                        </button>
                       );
                     })}
                   </div>

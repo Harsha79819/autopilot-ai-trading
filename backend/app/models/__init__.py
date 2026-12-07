@@ -14,6 +14,7 @@ from backend.app.models.financial_document import FinancialDocument
 from backend.app.models.position_risk_state import PositionRiskState
 from backend.app.models.runner_lock import RunnerLock
 from backend.app.models.options_models import OptionsPortfolio, OptionPosition, OptionTrade
+from backend.app.models.reflect_notes import TradeNote, DailyReflection
 
 __all__ = [
     "User",
@@ -38,5 +39,7 @@ __all__ = [
     "OptionsPortfolio",
     "OptionPosition",
     "OptionTrade",
+    "TradeNote",
+    "DailyReflection",
 ]
 

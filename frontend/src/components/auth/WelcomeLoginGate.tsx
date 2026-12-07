@@ -130,8 +130,8 @@ export const WelcomeLoginGate: React.FC = () => {
     },
     {
       step: '04',
-      title: t('ట్రేడ్ లాగ్స్ & PDF రిపోర్ట్', 'Audit Logs & PDF Export'),
-      desc: t('ప్రతి ట్రేడ్ ఎంట్రీ/ఎగ్జిట్, చార్జీలు మరియు P&L వివరాలను 1-క్లిక్ PDF లో డౌన్‌లోడ్ చేసుకోవచ్చు.', 'Every trade, statutory charge, and net P&L is recorded in your personal ledger and exportable as PDF.'),
+      title: t('ట్రేడ్ జర్నల్ & PDF రిపోర్ట్', 'Trade Journal & Daily Reflections'),
+      desc: t('ప్రతి ట్రేడ్ నోట్స్, #ట్యాగ్స్, రోజువారీ రిఫ్లెక్షన్లు మరియు P&L వివరాలను 1-క్లిక్ PDF లో డౌన్‌లోడ్ చేసుకోవచ్చు.', 'Record per-trade setup notes, emotion #tags, date-wise reflections, and backlinked insights exported inside PDF logs.'),
     },
   ];
 
@@ -383,17 +383,17 @@ export const WelcomeLoginGate: React.FC = () => {
           }`}
         >
           <div className="space-y-2 max-w-xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-200 text-[10px] font-bold">
-              <FileText className="w-3.5 h-3.5 text-purple-300" />
-              <span>{t('ట్రేడ్ లాగ్స్ & PDF రిపోర్ట్స్', 'Audit Logs & PDF Reports')}</span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#9382ff]/15 border border-[#ba9cff]/30 text-[#ba9cff] text-[10px] font-medium">
+              <FileText className="w-3.5 h-3.5 text-[#ba9cff]" />
+              <span>{t('జర్నల్ & నోట్స్ • PDF రిపోర్ట్స్', 'Journal & Notes • Audit Logs & PDF Reports')}</span>
             </div>
-            <h3 className="text-lg sm:text-xl font-black text-white">
-              {t('డెమో ట్రేడ్ లాగ్స్ & పన్నుల వివరాలు PDF లో డౌన్‌లోడ్ చేసుకోండి', 'Inspect Live Demo Logs & Export PDF Trade Reports')}
+            <h3 className="text-lg sm:text-xl font-medium text-[#f4f0ff]">
+              {t('డెమో ట్రేడ్ లాగ్స్, జర్నల్ నోట్స్ & PDF రిపోర్ట్ చూడండి', 'Inspect Live Demo Logs, Journal Notes & Export PDF Reports')}
             </h3>
-            <p className="text-xs text-purple-100/65 leading-relaxed">
+            <p className="text-xs text-[#efedfdb3] leading-relaxed">
               {t(
-                'డెమో అకౌంట్ లేదా మీ స్వంత ఖాతాలో జరిగిన ప్రతి ట్రేడ్, గెయిన్/లాస్, STT చార్జీలు మరియు విన్-రేట్‌ను 1-క్లిక్ PDF రిపోర్ట్ రూపంలో సేవ్ చేసుకోవచ్చు.',
-                'Inside the Options Desk, export your complete chronological trade log, entry/exit premiums, win rate, and statutory charges directly as a formatted PDF report.'
+                'డెమో అకౌంట్ లేదా మీ స్వంత ఖాతాలో జరిగిన ప్రతి ట్రేడ్ నోట్స్, #tags, డైలీ రిఫ్లెక్షన్లు, STT చార్జీలు మరియు విన్-రేట్‌ను 1-క్లిక్ PDF రిపోర్ట్ రూపంలో సేవ్ చేసుకోవచ్చు.',
+                'Inside the Options Desk and Journal & Notes workspace, capture per-trade #tags and [[backlinks]] and export your complete trade log, notes, and statutory charges as a formatted PDF.'
               )}
             </p>
           </div>

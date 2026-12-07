@@ -361,7 +361,17 @@ export const DashboardDailyLedgerCard: React.FC = () => {
                     }`}>
                       D{row.day_number}
                     </span>
-                    <span className="text-slate-300">{row.date}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.dispatchEvent(new CustomEvent('open-journal-notes', { detail: { date: row.date } }));
+                      }}
+                      className="text-slate-300 hover:text-[#ba9cff] hover:underline cursor-pointer"
+                      title={t('ఈ రోజు జర్నల్ & నోట్స్ తెరవండి', 'Open Journal & Notes for this date')}
+                    >
+                      {row.date}
+                    </button>
                     {row.day_number === maxRecordedDay && (
                       <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse shrink-0">
                         🔥 {t('నేటి రోజు', 'Today / Latest')}
