@@ -30,10 +30,11 @@ function useRevealOnScroll() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    const fallback = window.setTimeout(() => setVisible(true), 450);
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
-      return;
+      return () => window.clearTimeout(fallback);
     }
     const observer = new IntersectionObserver(
       (entries) => {
@@ -42,10 +43,13 @@ function useRevealOnScroll() {
           observer.disconnect();
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.01, rootMargin: '80px 0px' }
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      window.clearTimeout(fallback);
+      observer.disconnect();
+    };
   }, []);
 
   return { ref, visible };
@@ -270,14 +274,15 @@ export const WelcomeLoginGate: React.FC = () => {
           </div>
 
           {/* Reflect Signature Glowing Product Preview Window directly beneath Eclipse Halo */}
-          <div
-            ref={secHeroPreview.ref}
-            className={`relative rounded-2xl border border-white/[0.08] bg-[#060314]/85 backdrop-blur-xl p-5 sm:p-6 overflow-hidden reveal-section ${
-              secHeroPreview.visible ? 'is-visible' : ''
-            }`}
-          >
+          <div className="relative">
             <div className="reflect-eclipse-halo" />
             <div className="reflect-eclipse-ring" />
+            <div
+              ref={secHeroPreview.ref}
+              className={`relative z-10 rounded-2xl border border-white/[0.08] bg-[#060314]/85 backdrop-blur-xl p-5 sm:p-6 overflow-hidden reveal-section ${
+                secHeroPreview.visible ? 'is-visible' : ''
+              }`}
+            >
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-white/20" />
@@ -312,6 +317,7 @@ export const WelcomeLoginGate: React.FC = () => {
                 </div>
               ))}
             </div>
+            </div>
           </div>
         </section>
 
@@ -333,10 +339,10 @@ export const WelcomeLoginGate: React.FC = () => {
                 <GraduationCap className="w-3.5 h-3.5 text-purple-300" />
                 <span>{t('AutoPilot ట్రేడింగ్ అకాడమీ', 'AutoPilot Trading Academy')}</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-b from-white via-purple-100 to-purple-300/75 bg-clip-text text-transparent">
+              <h2 className="text-2xl sm:text-3xl font-medium reflect-heading">
                 {t('ట్రేడింగ్ అంటే ఏమిటి & AutoPilot AI ఎలా పని చేస్తుంది?', 'What Is Trading & How AutoPilot AI Works')}
               </h2>
-              <p className="text-xs sm:text-sm text-purple-100/75 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#efedfdb3] leading-relaxed">
                 {t(
                   'ట్రేడింగ్ అంటే స్టాక్స్ లేదా నిఫ్టీ కాల్ (CE) / పుట్ (PE) ఆప్షన్స్ కొని లాభంతో అమ్మడం. AutoPilot AI మీ కోసం చార్ట్స్, డిప్ ధరలు మరియు రిస్క్ లిమిట్స్ ఆటోమేటిక్‌గా పర్యవేక్షిస్తుంది.',
                   'Trading involves buying Equities or NSE Call (CE) / Put (PE) Options on market momentum while protecting downside. AutoPilot AI automates scanning, dip timing, and stop-loss discipline.'
@@ -348,13 +354,13 @@ export const WelcomeLoginGate: React.FC = () => {
               {WORKFLOW_STEPS.map((s) => (
                 <div key={s.step} className="reflect-card rounded-2xl p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono font-bold text-purple-300 bg-purple-500/15 border border-purple-400/25 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-mono font-medium text-[#ba9cff] bg-[#9382ff]/10 border border-[#ba9cff]/25 px-2 py-0.5 rounded-md">
                       STEP {s.step}
                     </span>
-                    <Layers className="w-4 h-4 text-purple-300/60" />
+                    <Layers className="w-4 h-4 text-[#ba9cff]/70" />
                   </div>
-                  <h3 className="text-xs font-bold text-white">{s.title}</h3>
-                  <p className="text-[11px] text-purple-100/70 leading-relaxed">{s.desc}</p>
+                  <h3 className="text-xs font-semibold text-[#f4f0ff]">{s.title}</h3>
+                  <p className="text-[11px] text-[#efedfdb3] leading-relaxed">{s.desc}</p>
                 </div>
               ))}
             </div>

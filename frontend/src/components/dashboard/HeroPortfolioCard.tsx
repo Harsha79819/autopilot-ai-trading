@@ -96,14 +96,14 @@ export const HeroPortfolioCard: React.FC = () => {
             <button
               onClick={handleDeployAllCash}
               disabled={isDeploying}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 border border-cyan-400/30 shadow-lg shadow-cyan-950/40 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-[#f4f0ff] reflect-btn transition-all cursor-pointer active:scale-95 disabled:opacity-50"
               title="Deploy remaining idle cash into top Nifty 50 stocks"
             >
-              <Zap className={`w-3.5 h-3.5 text-cyan-300 ${isDeploying ? 'animate-spin' : ''}`} />
+              <Zap className={`w-3.5 h-3.5 text-[#ba9cff] ${isDeploying ? 'animate-spin' : ''}`} />
               <span>
                 {isDeploying
                   ? t('ఇన్వెస్ట్ అవుతోంది...', 'Deploying Cash...')
-                  : t('⚡ మిగిలిన నగదు మొత్తం ఇన్వెస్ట్ చేయి', '⚡ Deploy All Idle Cash')}
+                  : t('మిగిలిన నగదు ఇన్వెస్ట్ చేయి', 'Deploy All Idle Cash')}
               </span>
             </button>
           </div>
@@ -111,21 +111,21 @@ export const HeroPortfolioCard: React.FC = () => {
 
         {/* Feedback Alert if triggered */}
         {deployFeedback && (
-          <div className="text-xs px-3 py-1.5 rounded-lg bg-cyan-950/70 border border-cyan-500/40 text-cyan-200 flex items-center gap-2 animate-fade-in">
-            <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <div className="text-xs px-3 py-1.5 rounded-lg bg-[#9382ff]/10 border border-[#ba9cff]/30 text-[#f4f0ff] flex items-center gap-2 animate-fade-in">
+            <Sparkles className="w-3.5 h-3.5 text-[#ba9cff] shrink-0" />
             <span>{deployFeedback}</span>
           </div>
         )}
 
         {/* Capital Allocation Bar: Active Holdings vs Cash Reserve */}
-        <div className="p-2.5 rounded-xl bg-slate-950/50 border border-white/5 space-y-1.5">
+        <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-medium">
-            <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <div className="flex items-center gap-1.5 text-[#efedfdb3]">
+              <span className="w-2 h-2 rounded-full bg-[#9382ff]" />
               <span>{t('షేర్లలో పెట్టుబడి', 'Invested in Shares')}: {formatINR(investedAmount)} ({investedPct.toFixed(0)}%)</span>
             </div>
-            <div className="flex items-center gap-1.5 text-slate-400 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-cyan-400" />
+            <div className="flex items-center gap-1.5 text-[#efedfd99]">
+              <span className="w-2 h-2 rounded-full bg-white/30" />
               <span>{t('మిగిలిన నగదు', 'Available Cash')}: {formatINR(metrics.current_cash)} ({cashPct.toFixed(0)}%)</span>
             </div>
           </div>

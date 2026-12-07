@@ -79,26 +79,31 @@ export const PerformanceChart: React.FC = () => {
     : '';
   const areaPath = points.length > 0 ? `${netPath} L 100 100 L 0 100 Z` : '';
 
-  // Active or hovered point
-  const activePoint = hoveredIndex !== null && points[hoveredIndex] ? points[hoveredIndex] : (points.length > 0 ? points[points.length - 1] : null);
+  // Hover-only active point (prevents permanently blocking chart curve)
+  const activePoint = hoveredIndex !== null && points[hoveredIndex] ? points[hoveredIndex] : null;
 
   return (
-    <GlassCard className="mt-4 overflow-hidden border border-slate-800/80 shadow-2xl relative">
+    <GlassCard className="mt-4 overflow-hidden border border-white/[0.06] relative">
       {/* Top Header & Overview */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800/60">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-cyan/20 to-accent-violet/20 border border-accent-cyan/30 flex items-center justify-center text-accent-cyan shadow-sm">
+          <div className="w-8 h-8 rounded-lg bg-[#9382ff]/15 border border-[#ba9cff]/25 flex items-center justify-center text-[#ba9cff]">
             <TrendingUp className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white tracking-wide">Equity Trajectory (పోర్ట్‌ఫోలియో ప్రయాణం)</h3>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                15-Day Live
+              <h3 className="text-sm font-semibold text-[#f4f0ff] tracking-wide">
+                {t('Equity Trajectory (పోర్ట్‌ఫోలియో ప్రయాణం)', 'Equity Trajectory')}
+              </h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#9382ff]/15 text-[#ba9cff] border border-[#ba9cff]/25">
+                {daysData.length > 0 ? `${daysData.length}-Day Live` : 'Live'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
-              Day 1 నుండి నేటి వరకు మీ మొత్తం మూలధనం & లాభాల నిజమైన కాలక్రమం (Day-by-Day Historical Ledger)
+            <p className="text-[11px] text-[#efedfd99]">
+              {t(
+                'Day 1 నుండి నేటి వరకు మీ మొత్తం మూలధనం & లాభాల నిజమైన కాలక్రమం (Day-by-Day Historical Ledger)',
+                'Day-by-day historical equity & net P&L progression from Day 1 to today'
+              )}
             </p>
           </div>
         </div>
@@ -276,7 +281,7 @@ export const PerformanceChart: React.FC = () => {
               )}
             </svg>
 
-            {/* Floating Interactive Tooltip */}
+            {/* Floating Hover-Only Interactive Tooltip */}
             {activePoint && (
               <div 
                 className="absolute top-2 pointer-events-none z-20 transition-all duration-150 ease-out"
@@ -285,49 +290,49 @@ export const PerformanceChart: React.FC = () => {
                   transform: 'translateX(-50%)'
                 }}
               >
-                <div className="bg-slate-900/95 border border-slate-700/80 rounded-lg p-2.5 shadow-2xl backdrop-blur-md min-w-[210px] text-xs space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1">
+                <div className="bg-[#060314]/95 border border-white/[0.12] rounded-lg p-2.5 shadow-2xl backdrop-blur-md min-w-[210px] text-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-1">
                     <div className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-accent-cyan" />
-                      <span className="font-bold text-white">Day {activePoint.day_number}</span>
-                      <span className="text-[10px] text-slate-400">({activePoint.date})</span>
+                      <Calendar className="w-3.5 h-3.5 text-[#ba9cff]" />
+                      <span className="font-semibold text-[#f4f0ff]">Day {activePoint.day_number}</span>
+                      <span className="text-[10px] text-[#efedfd99]">({activePoint.date})</span>
                     </div>
                     <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase ${
                       activePoint.discipline_status === 'TARGET_HIT' 
-                        ? 'bg-emerald-500/20 text-emerald-400' 
+                        ? 'bg-emerald-500/15 text-emerald-400' 
                         : activePoint.discipline_status === 'CAPITAL_PRESERVED' 
-                        ? 'bg-amber-500/20 text-amber-300' 
-                        : 'bg-slate-800 text-slate-400'
+                        ? 'bg-[#9382ff]/15 text-[#ba9cff]' 
+                        : 'bg-white/[0.05] text-[#efedfd99]'
                     }`}>
                       {activePoint.discipline_status.replace('_', ' ')}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400">మొత్తం విలువ (Net Equity):</span>
-                    <span className="font-bold text-cyan-300 font-mono">
+                    <span className="text-[#efedfd99]">{t('మొత్తం విలువ (Net Equity):', 'Net Equity:')}</span>
+                    <span className="font-semibold text-[#ba9cff] font-mono">
                       {formatINR(activePoint.equity)}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400">ఆ రోజు నికర ఫలితం (Net PnL):</span>
-                    <span className={`font-bold font-mono ${
-                      activePoint.net_pnl > 0 ? 'text-emerald-400' : activePoint.net_pnl < 0 ? 'text-rose-400' : 'text-slate-400'
+                    <span className="text-[#efedfd99]">{t('ఆ రోజు నికర ఫలితం (Net PnL):', 'Day Net PnL:')}</span>
+                    <span className={`font-semibold font-mono ${
+                      activePoint.net_pnl > 0 ? 'text-emerald-400' : activePoint.net_pnl < 0 ? 'text-rose-400' : 'text-[#efedfd99]'
                     }`}>
                       {activePoint.net_pnl > 0 ? `+${formatINR(activePoint.net_pnl)}` : activePoint.net_pnl < 0 ? formatINR(activePoint.net_pnl) : '₹0.00 (Standby)'}
                     </span>
                   </div>
 
                   {activePoint.stocks_traded && activePoint.stocks_traded !== 'None (Standby)' && activePoint.stocks_traded !== 'None' && (
-                    <div className="text-[10px] text-slate-300 flex items-center gap-1">
-                      <span className="text-slate-500">ట్రేడెడ్ స్టాక్స్:</span>
-                      <span className="font-medium text-amber-300">{activePoint.stocks_traded}</span>
+                    <div className="text-[10px] text-[#efedfdb3] flex items-center gap-1">
+                      <span className="text-[#efedfd99]">{t('ట్రేడెడ్ స్టాక్స్:', 'Traded Stocks:')}</span>
+                      <span className="font-medium text-[#ba9cff]">{activePoint.stocks_traded}</span>
                     </div>
                   )}
 
                   {activePoint.ai_decision_summary && (
-                    <div className="text-[10px] text-slate-400 italic bg-slate-950/60 p-1.5 rounded border border-slate-800/80 leading-snug">
+                    <div className="text-[10px] text-[#efedfd99] italic bg-white/[0.03] p-1.5 rounded border border-white/[0.06] leading-snug">
                       {activePoint.ai_decision_summary}
                     </div>
                   )}
@@ -337,7 +342,7 @@ export const PerformanceChart: React.FC = () => {
           </div>
 
           {/* X-Axis Timeline Milestones */}
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-3 px-2 border-t border-slate-800/60 mt-1">
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#efedfd99] pt-3 px-2 border-t border-white/[0.06] mt-1">
             <span>Day {points[0].day_number}</span>
             {points.length > 2 && <span>Day {points[Math.floor(points.length / 2)].day_number}</span>}
             <span>Day {points[points.length - 1].day_number}</span>
@@ -346,11 +351,11 @@ export const PerformanceChart: React.FC = () => {
       )}
 
       {/* Chart Legend Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-3 mt-2 border-t border-slate-800/40 text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-3 mt-2 border-t border-white/[0.06] text-[#efedfd99]">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-accent-cyan shadow-sm" />
-            <span className="text-slate-300 font-medium">Net Portfolio Equity</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-[#ba9cff]" />
+            <span className="text-[#efedfdb3] font-medium">Net Portfolio Equity</span>
           </div>
         </div>
 

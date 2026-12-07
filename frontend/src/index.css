@@ -102,8 +102,17 @@ body {
 }
 
 .reflect-eclipse-ring {
+  position: absolute;
+  top: -78px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 86vw);
+  height: 156px;
+  border-radius: 9999px;
   background: #ba9cff0a;
-  border: 1px solid rgba(186, 156, 255, 0.3);
+  border: 1px solid rgba(186, 156, 255, 0.28);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .glass-panel {

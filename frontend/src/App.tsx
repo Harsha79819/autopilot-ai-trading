@@ -353,9 +353,10 @@ const MainContent: React.FC = () => {
 
       {/* Tab: Dashboard (Single Flat Reflect Workspace Container with 1px Hairline Dividers) */}
       {activeTab === 'dashboard' && (
-        <div className="relative rounded-2xl border border-white/[0.08] bg-[#060314]/80 backdrop-blur-xl overflow-hidden">
+        <div className="relative">
           <div className="reflect-eclipse-halo" />
           <div className="reflect-eclipse-ring" />
+          <div className="relative z-10 rounded-2xl border border-white/[0.08] bg-[#060314]/80 backdrop-blur-xl overflow-hidden">
 
           {/* Top Pro Command Bar separated by 1px hairline */}
           <div className="relative z-10 p-3 sm:p-4 border-b border-white/[0.06]">
@@ -629,6 +630,7 @@ const MainContent: React.FC = () => {
               </button>
             </div>
           )}
+          </div>
         </div>
       )}
 
