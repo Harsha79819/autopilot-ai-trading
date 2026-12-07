@@ -206,16 +206,20 @@ export const WelcomeLoginGate: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: Borderless 1px Crosshair Hairline Feature Grid (Reflect Style) */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2">
+            {/* Left: Complete 1px Crosshair Hairline Feature Grid (Reflect Style) */}
+            <div className="lg:col-span-7 relative grid grid-cols-1 sm:grid-cols-2 border-y border-white/[0.06]">
+              {/* Center + crosshair intersection marker on sm+ */}
+              <div className="hidden sm:flex pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 items-center justify-center text-[#ba9cff]/50 text-xs font-mono">
+                +
+              </div>
               {FEATURES.map((f, idx) => {
                 const Icon = f.icon;
+                const mobileBottom = idx < 3 ? 'border-b border-white/[0.06]' : '';
+                const smBorder = `${idx % 2 === 0 ? 'sm:border-r sm:border-white/[0.06]' : ''} ${idx < 2 ? 'sm:border-b sm:border-white/[0.06]' : 'sm:border-b-0'}`;
                 return (
                   <div
                     key={f.title}
-                    className={`p-5 sm:p-6 space-y-2.5 reveal-stagger-${idx + 1} ${
-                      idx % 2 === 0 ? 'sm:border-r sm:border-white/[0.06]' : ''
-                    } ${idx < 2 ? 'sm:border-b sm:border-white/[0.06]' : ''} border-b sm:border-b-0 border-white/[0.06] last:border-b-0`}
+                    className={`p-5 sm:p-6 space-y-2.5 reveal-stagger-${idx + 1} ${mobileBottom} ${smBorder}`}
                   >
                     <Icon className="w-5 h-5 text-[#ba9cff] stroke-[1.5]" />
                     <h3 className="text-xs font-semibold text-[#f4f0ff] pt-0.5">{f.title}</h3>
@@ -281,6 +285,8 @@ export const WelcomeLoginGate: React.FC = () => {
                 secHeroPreview.visible ? 'is-visible' : ''
               }`}
             >
+            {/* Moving Reflect Light Beam Along Top Edge */}
+            <div className="pointer-events-none absolute top-0 left-0 w-1/3 h-[2px] bg-gradient-to-r from-transparent via-[#cfb8ff] to-transparent reflect-scan-beam" />
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-white/20" />
@@ -307,7 +313,10 @@ export const WelcomeLoginGate: React.FC = () => {
                   className="rounded-xl bg-[#030014]/80 border border-purple-400/15 p-3 space-y-1"
                 >
                   <div className="flex items-center justify-between text-[10px]">
-                    <span className="text-purple-200/70 font-bold">{item.sym}</span>
+                    <span className="text-purple-200/70 font-bold flex items-center gap-1.5">
+                      <span className={`w-1.5 h-1.5 rounded-full ${item.pos ? 'bg-emerald-400 animate-pulse' : 'bg-[#ba9cff] animate-pulse'}`} />
+                      <span>{item.sym}</span>
+                    </span>
                     <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300">{item.tag}</span>
                   </div>
                   <div className="text-sm font-black text-white">{item.val}</div>

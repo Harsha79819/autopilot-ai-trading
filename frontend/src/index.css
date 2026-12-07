@@ -85,6 +85,35 @@ body {
   position: relative;
 }
 
+@keyframes eclipse-breathe {
+  0%, 100% {
+    opacity: 0.85;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+
+@keyframes eclipse-ring-spin {
+  from {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  to {
+    transform: translateX(-50%) rotate(360deg);
+  }
+}
+
+@keyframes scan-beam {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
 .reflect-eclipse-halo::before {
   content: '';
   position: absolute;
@@ -94,25 +123,34 @@ body {
   width: min(680px, 92vw);
   height: 220px;
   border-radius: 9999px;
-  background: radial-gradient(50% 60% at 50% 70%, rgba(229, 156, 255, 0.22) 0%, rgba(148, 101, 255, 0.16) 42%, rgba(3, 0, 20, 0) 78%);
-  border-bottom: 1px solid rgba(186, 156, 255, 0.3);
-  box-shadow: 0 12px 60px rgba(147, 130, 255, 0.22);
+  background: radial-gradient(50% 60% at 50% 70%, rgba(229, 156, 255, 0.28) 0%, rgba(148, 101, 255, 0.18) 42%, rgba(3, 0, 20, 0) 78%);
+  border-bottom: 1px solid rgba(207, 184, 255, 0.42);
+  box-shadow: 0 14px 65px rgba(147, 130, 255, 0.28);
   pointer-events: none;
   z-index: 0;
+  animation: eclipse-breathe 7s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .reflect-eclipse-ring {
   position: absolute;
-  top: -78px;
+  top: -92px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(560px, 86vw);
-  height: 156px;
+  width: min(420px, 78vw);
+  height: 420px;
   border-radius: 9999px;
-  background: #ba9cff0a;
-  border: 1px solid rgba(186, 156, 255, 0.28);
+  background: radial-gradient(circle, rgba(186, 156, 255, 0.05) 0%, transparent 70%);
+  border: 1px dashed rgba(186, 156, 255, 0.22);
   pointer-events: none;
   z-index: 0;
+  animation: eclipse-ring-spin 36s linear infinite;
+  will-change: transform;
+}
+
+.reflect-scan-beam {
+  animation: scan-beam 5.5s ease-in-out infinite;
+  will-change: transform;
 }
 
 .glass-panel {

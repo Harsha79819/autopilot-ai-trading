@@ -1,24 +1,71 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, Lock, KeyRound, EyeOff } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
-const CIPHER_ROWS = [
-  '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08  AES-256-GCM  JWT:HS256',
-  'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  USER_ISOLATION  TLS_1.3',
-  '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a  OTP_VERIFIED  VAULT_PIN',
-  'ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d  ZERO_LEAK_KEY  HMAC_SHA256',
-  '7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451  NEON_SSL_REQ  PER_USER_ID',
-  '2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3  STRICT_PAPER  AUDIT_SIGNED',
-  '19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7  RISK_GUARD_ON  15:10_IST',
+const BASE_CIPHER_ROWS = [
+  '9f86d081884c7d659a2feaa0c55ad015  AES-256-GCM  a3bf4f1b2b0b822cd15d6c15b0f00a08  JWT:HS256',
+  'e3b0c44298fc1c149afbf4c8996fb924  USER_ISOLATION  27ae41e4649b934ca495991b7852b855  TLS_1.3',
+  '4b227777d4dd1fc61c6f884f48641d02  OTP_VERIFIED  b4d121d3fd328cb08b5531fcacdabf8a  VAULT_PIN',
+  'ef2d127de37b942baad06145e54b0c61  ZERO_LEAK_KEY  9a1f22327b2ebbcfbec78f5564afe39d  HMAC_SHA256',
+  '7902699be42c8a8e46fbbb4501726517  NEON_SSL_REQ  e86b22c56a189f7625a6da49081b2451  PER_USER_ID',
+  '2c624232cdd221771294dfbb310aca00  STRICT_PAPER  0a0df6ac8b66b696d90ef06fdefb64a3  AUDIT_SIGNED',
+  '19581e27de7ced00ff1ce50b2047e7a5  RISK_GUARD_ON  67c76b1cbaebabe5ef03f7c3017bb5b7  15:10_IST',
 ];
+
+const HEX_CHARS = '0123456789abcdefABCDEF';
+
+function scrambleHexSegment(row: string): string {
+  // Mutate ~12 random hex characters per tick while keeping uppercase security tags readable
+  const chars = row.split('');
+  for (let i = 0; i < 12; i++) {
+    const idx = Math.floor(Math.random() * chars.length);
+    const ch = chars[idx];
+    if (/[0-9a-f]/.test(ch)) {
+      chars[idx] = HEX_CHARS[Math.floor(Math.random() * 16)];
+    }
+  }
+  return chars.join('');
+}
 
 /**
  * Reflect.app-inspired Privacy & Security section:
- * Glowing purple padlock centered over a radial cipher-text field that illuminates
- * in electric blue/lavender around the core, paired with a borderless 1px crosshair grid.
+ * Live-scrambling radial cipher matrix illuminated in electric blue/violet around a pulsing
+ * brushed-glass padlock, paired with a complete 1px crosshair hairline grid.
  */
 export const ReflectSecuritySection: React.FC = () => {
   const { t } = useLanguage();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [cipherRows, setCipherRows] = useState<string[]>(BASE_CIPHER_ROWS);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    let isVisible = true;
+    const el = containerRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          isVisible = Boolean(entries[0]?.isIntersecting);
+        },
+        { threshold: 0.05 }
+      );
+      observer.observe(el);
+    }
+
+    const interval = window.setInterval(() => {
+      if (!isVisible || document.hidden) return;
+      setCipherRows((prev) => prev.map((row) => scrambleHexSegment(row)));
+    }, 180);
+
+    return () => {
+      window.clearInterval(interval);
+      observer?.disconnect();
+    };
+  }, []);
 
   const SECURITY_PILLARS = [
     {
@@ -56,42 +103,43 @@ export const ReflectSecuritySection: React.FC = () => {
   ];
 
   return (
-    <section className="space-y-12 py-4">
-      {/* Reflect Signature Cipher-Field & Glowing Padlock */}
+    <section ref={containerRef} className="space-y-12 py-4">
+      {/* Reflect Signature Live-Scrambling Cipher Matrix & Pulsing Padlock */}
       <div className="flex flex-col items-center text-center space-y-6">
         <div
           className="relative w-full max-w-2xl h-64 sm:h-72 flex items-center justify-center overflow-hidden"
           style={{
-            maskImage: 'radial-gradient(ellipse 68% 70% at 50% 50%, #000 32%, transparent 96%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 68% 70% at 50% 50%, #000 32%, transparent 96%)',
+            maskImage: 'radial-gradient(ellipse 70% 72% at 50% 50%, #000 32%, transparent 96%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 70% 72% at 50% 50%, #000 32%, transparent 96%)',
           }}
         >
-          {/* Dimmed Outer Cipher Matrix */}
+          {/* Dimmed Outer Live-Scrambling Cipher Matrix */}
           <div className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center items-center gap-2 font-mono text-[10px] sm:text-[11px] tracking-widest text-[#efedfd]/15 whitespace-nowrap">
-            {CIPHER_ROWS.map((row, idx) => (
+            {cipherRows.map((row, idx) => (
               <div key={idx}>{row}</div>
             ))}
           </div>
 
-          {/* Illuminated Electric-Blue/Violet Cipher Core (clipped softly to center) */}
+          {/* Illuminated Electric-Blue/Violet Cipher Core */}
           <div
-            className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center items-center gap-2 font-mono text-[10px] sm:text-[11px] tracking-widest text-[#9cb2ff]/80 whitespace-nowrap"
+            className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center items-center gap-2 font-mono text-[10px] sm:text-[11px] tracking-widest text-[#9cb2ff]/85 whitespace-nowrap"
             style={{
-              maskImage: 'radial-gradient(circle 145px at 50% 50%, #000 10%, transparent 95%)',
-              WebkitMaskImage: 'radial-gradient(circle 145px at 50% 50%, #000 10%, transparent 95%)',
+              maskImage: 'radial-gradient(circle 155px at 50% 50%, #000 12%, transparent 95%)',
+              WebkitMaskImage: 'radial-gradient(circle 155px at 50% 50%, #000 12%, transparent 95%)',
             }}
           >
-            {CIPHER_ROWS.map((row, idx) => (
+            {cipherRows.map((row, idx) => (
               <div key={idx}>{row}</div>
             ))}
           </div>
 
-          {/* Radial Blue-Violet Glow Behind Padlock */}
-          <div className="pointer-events-none absolute w-56 h-56 rounded-full bg-[radial-gradient(circle,rgba(147,130,255,0.38)_0%,rgba(80,70,228,0.16)_45%,transparent_72%)]" />
-          <div className="pointer-events-none absolute w-44 h-44 rounded-full border border-[#ba9cff]/25" />
+          {/* Pulsing Radial Blue-Violet Glow + Rotating Orbital Rings */}
+          <div className="pointer-events-none absolute w-60 h-60 rounded-full bg-[radial-gradient(circle,rgba(147,130,255,0.42)_0%,rgba(80,70,228,0.18)_45%,transparent_72%)] animate-core-pulse" />
+          <div className="pointer-events-none absolute w-48 h-48 rounded-full border border-dashed border-[#ba9cff]/30 animate-orbit-slow" />
+          <div className="pointer-events-none absolute w-36 h-36 rounded-full border border-[#9cb2ff]/25 animate-orbit-reverse" />
 
           {/* Brushed Dark-Glass Glowing Padlock */}
-          <div className="relative z-10 w-20 h-20 rounded-2xl bg-gradient-to-b from-[#1e1244]/95 to-[#080418]/95 border border-[#cfb8ff]/35 flex items-center justify-center shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_45px_rgba(147,130,255,0.45),inset_0_1px_0_rgba(255,255,255,0.28)]">
+          <div className="relative z-10 w-20 h-20 rounded-2xl bg-gradient-to-b from-[#1e1244]/95 to-[#080418]/95 border border-[#cfb8ff]/40 flex items-center justify-center shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_45px_rgba(147,130,255,0.5),inset_0_1px_0_rgba(255,255,255,0.3)] animate-core-pulse">
             <Lock className="w-8 h-8 text-[#e5d9ff] stroke-[1.6]" />
           </div>
         </div>
@@ -113,19 +161,18 @@ export const ReflectSecuritySection: React.FC = () => {
         </div>
       </div>
 
-      {/* Borderless 1px Crosshair Hairline Grid (No Boxed Cards) */}
-      <div className="relative max-w-5xl mx-auto">
+      {/* Complete 1px Crosshair Hairline Grid (Vertical + Horizontal Dividers, No Boxed Cards) */}
+      <div className="relative max-w-5xl mx-auto border-y border-white/[0.06]">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {SECURITY_PILLARS.map((item, idx) => {
             const Icon = item.icon;
+            const mobileBottom = idx < 3 ? 'border-b border-white/[0.06]' : '';
+            const smBorder = `${idx % 2 === 0 ? 'sm:border-r sm:border-white/[0.06]' : ''} ${idx < 2 ? 'sm:border-b sm:border-white/[0.06]' : 'sm:border-b-0'}`;
+            const lgBorder = `${idx < 3 ? 'lg:border-r lg:border-white/[0.06]' : 'lg:border-r-0'} lg:border-b-0`;
             return (
               <div
                 key={item.title}
-                className={`p-5 sm:p-6 space-y-2.5 ${
-                  idx < 3 ? 'lg:border-r lg:border-white/[0.06]' : ''
-                } ${idx < 2 ? 'sm:border-b lg:border-b-0 sm:border-white/[0.06]' : ''} ${
-                  idx % 2 === 0 ? 'sm:border-r sm:border-white/[0.06]' : ''
-                } border-b sm:border-b-0 border-white/[0.06] last:border-b-0`}
+                className={`p-5 sm:p-6 space-y-2.5 ${mobileBottom} ${smBorder} ${lgBorder}`}
               >
                 <Icon className="w-5 h-5 text-[#f4f0ff]/85 stroke-[1.5]" />
                 <h3 className="text-xs font-semibold text-[#f4f0ff] pt-1">{item.title}</h3>
