@@ -186,7 +186,7 @@ from fastapi.responses import FileResponse
 @app.api_route("/api/health", methods=["GET", "HEAD"])
 def health_check():
     from backend.app.market_data import market_provider
-    return {
+    resp = {
         "status": "healthy",
         "app_name": settings.APP_NAME,
         "version": settings.APP_VERSION,
@@ -199,6 +199,9 @@ def health_check():
         "intraday_only": settings.INTRADAY_ONLY,
         "kill_switch_closes_positions": settings.KILL_SWITCH_CLOSES_POSITIONS
     }
+    if hasattr(market_provider, "_last_error"):
+        resp["smartapi_status"] = "connected" if market_provider.is_configured() else (market_provider._last_error or "not_configured")
+    return resp
 
 # Production Unified SPA Static File Server
 _frontend_dist = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist"))

@@ -44,6 +44,7 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         self._feed_token: Optional[str] = None
         self._token_expiry_time: float = 0.0
         self._is_active: bool = False
+        self._last_error: Optional[str] = None
 
         # In-memory quote streaming dictionary: {symbol: Quote}
         self._stream_quotes: Dict[str, Quote] = {}
@@ -60,16 +61,45 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         self._stop_ws = False
         self._subscribed_tokens: Set[str] = set()
 
-        if self._api_key and self._client_code and self._mpin and self._totp_token:
+        missing = [
+            name
+            for name, val in [
+                ("ANGEL_ONE_API_KEY", self._api_key),
+                ("ANGEL_ONE_CLIENT_CODE", self._client_code),
+                ("ANGEL_ONE_MPIN", self._mpin),
+                ("ANGEL_ONE_TOTP_TOKEN", self._totp_token),
+            ]
+            if not val
+        ]
+        if not missing:
             if self._try_login():
                 self._start_streaming_worker()
         else:
+            self._last_error = f"missing_env_vars: {', '.join(missing)}"
             logger.info("Angel One SmartAPI credentials not provided in .env. Using fallback live NSE feed.")
 
     def _try_login(self) -> bool:
-        """Attempt login using TOTP and MPIN."""
+        """Attempt login using official SmartConnect / loginByPassword with TOTP and MPIN."""
         try:
             totp_code = pyotp.TOTP(self._totp_token).now()
+            try:
+                from SmartApi import SmartConnect
+                sc = SmartConnect(api_key=self._api_key)
+                data = sc.generateSession(self._client_code, self._mpin, totp_code)
+                if isinstance(data, dict) and data.get("status") is True and "data" in data:
+                    raw_jwt = data["data"].get("jwtToken") or ""
+                    self._jwt_token = raw_jwt.replace("Bearer ", "") if raw_jwt.startswith("Bearer ") else raw_jwt
+                    self._feed_token = data["data"].get("feedToken")
+                    self._token_expiry_time = time.time() + 3600 * 8
+                    self._is_active = True
+                    self._last_error = None
+                    logger.info(f"Successfully authenticated with Angel One SmartAPI for user {self._client_code}.")
+                    return True
+                elif isinstance(data, dict):
+                    self._last_error = f"smartconnect_error: {data.get('message') or data.get('errorcode') or 'unknown'}"
+            except Exception as sc_err:
+                self._last_error = f"smartconnect_exc: {sc_err}"
+
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json",
@@ -99,12 +129,15 @@ class AngelOneSmartApiProvider(MarketDataProvider):
                 self._feed_token = data["data"].get("feedToken")
                 self._token_expiry_time = time.time() + 3600 * 8  # 8 hours
                 self._is_active = True
+                self._last_error = None
                 logger.info(f"Successfully authenticated with Angel One SmartAPI for user {self._client_code}.")
                 return True
             else:
+                self._last_error = f"login_rejected: {data.get('message') or data.get('errorcode') or resp.status_code}"
                 logger.warning(f"Angel One SmartAPI login returned: {data.get('message')}. Falling back to live NSE feed.")
                 return False
         except Exception as e:
+            self._last_error = f"login_exception: {e}"
             logger.warning(f"Angel One SmartAPI login failed: {e}. Falling back to live NSE feed.")
             return False
 
