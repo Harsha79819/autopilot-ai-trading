@@ -22,6 +22,7 @@ import { GmailAuthPanel } from './GmailAuthPanel';
 import { ReflectSecuritySection } from './ReflectSecuritySection';
 import { ReflectDottedGlobe } from './ReflectDottedGlobe';
 import { ReflectCosmicCanvas } from './ReflectCosmicCanvas';
+import { ReflectAISuperpowersSection } from './ReflectAISuperpowersSection';
 
 /**
  * Lightweight IntersectionObserver hook for GPU-friendly scroll-reveal animations.
@@ -380,6 +381,9 @@ export const WelcomeLoginGate: React.FC = () => {
             </div>
           </div>
         </section>
+
+        {/* SECTION 2.5: Reflect-Style "Give your trading brain superpowers" AI Stack + Heart-Core + Calendar */}
+        <ReflectAISuperpowersSection />
 
         {/* SECTION 3: Reflect-Style Security & Privacy with Glowing Shield/Lock Core */}
         <div

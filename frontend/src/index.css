@@ -153,6 +153,29 @@ body {
   will-change: transform;
 }
 
+@keyframes water-ripple-wave {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+}
+
+.reflect-water-wave {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 9999px;
+  border: 1px solid rgba(156, 178, 255, 0.55);
+  box-shadow: 0 0 22px rgba(147, 130, 255, 0.28), inset 0 0 12px rgba(186, 156, 255, 0.16);
+  pointer-events: none;
+  animation: water-ripple-wave 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
 .glass-panel {
   background: radial-gradient(57.89% 132% at 65.79% -35%, #787bff0f, #787bff00), linear-gradient(180deg, #fff0 54.17%, #ffffff0a), #ffffff03;
   border: 1px solid rgba(255, 255, 255, 0.1);

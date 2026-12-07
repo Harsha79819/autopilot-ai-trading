@@ -59,7 +59,7 @@ export const ReflectSecuritySection: React.FC = () => {
     const interval = window.setInterval(() => {
       if (!isVisible || document.hidden) return;
       setCipherRows((prev) => prev.map((row) => scrambleHexSegment(row)));
-    }, 180);
+    }, 90);
 
     return () => {
       window.clearInterval(interval);
@@ -133,8 +133,11 @@ export const ReflectSecuritySection: React.FC = () => {
             ))}
           </div>
 
-          {/* Pulsing Radial Blue-Violet Glow + Rotating Orbital Rings */}
-          <div className="pointer-events-none absolute w-60 h-60 rounded-full bg-[radial-gradient(circle,rgba(147,130,255,0.42)_0%,rgba(80,70,228,0.18)_45%,transparent_72%)] animate-core-pulse" />
+          {/* Pulsing Radial Blue-Violet Glow + Expanding Water-Ripple Waves */}
+          <div className="pointer-events-none absolute w-60 h-60 rounded-full bg-[radial-gradient(circle,rgba(147,130,255,0.45)_0%,rgba(80,70,228,0.2)_45%,transparent_72%)] animate-core-pulse" />
+          <div className="reflect-water-wave" style={{ animationDelay: '0s' }} />
+          <div className="reflect-water-wave" style={{ animationDelay: '0.85s' }} />
+          <div className="reflect-water-wave" style={{ animationDelay: '1.7s' }} />
           <div className="pointer-events-none absolute w-48 h-48 rounded-full border border-dashed border-[#ba9cff]/30 animate-orbit-slow" />
           <div className="pointer-events-none absolute w-36 h-36 rounded-full border border-[#9cb2ff]/25 animate-orbit-reverse" />
 
