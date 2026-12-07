@@ -30,7 +30,7 @@ class AngelOneSmartApiProvider(MarketDataProvider):
     or if API connection fails.
     """
 
-    BASE_URL = "https://apiconnect.angelbroking.com"
+    BASE_URL = "https://apiconnect.angelone.in"
 
     def __init__(self):
         self.provider_name = "Angel One SmartAPI"
@@ -87,7 +87,7 @@ class AngelOneSmartApiProvider(MarketDataProvider):
             }
 
             resp = httpx.post(
-                f"{self.BASE_URL}/rest/auth/partner/v1/generate-totp",
+                f"{self.BASE_URL}/rest/auth/angelbroking/user/v1/loginByPassword",
                 headers=headers,
                 json=payload,
                 timeout=10.0
