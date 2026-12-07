@@ -325,20 +325,23 @@ export const OptionsDeskView: React.FC = () => {
     : null;
 
   return (
-    <div className="space-y-4 sm:space-y-6 pb-12 w-full max-w-full overflow-x-hidden">
-      {/* 1. Header Banner & Statutory Safeguard */}
-      <div className="bg-gradient-to-r from-amber-950/60 via-slate-900 to-indigo-950/60 border border-amber-600/30 rounded-2xl p-3.5 sm:p-5 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+    <div className="relative w-full max-w-full">
+      <div className="reflect-eclipse-halo" />
+      <div className="reflect-eclipse-ring" />
+      <div className="relative z-10 rounded-2xl border border-white/[0.08] bg-[#060314]/80 backdrop-blur-xl p-4 sm:p-6 space-y-6 sm:space-y-8 pb-16 overflow-x-hidden">
+      {/* 1. Reflect Monochrome Header Banner & Statutory Safeguard */}
+      <div className="border-b border-white/[0.06] pb-5 sm:pb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           <div>
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 rounded-full flex items-center gap-1">
-                <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400" />
-                {t('⚡ F&O వర్చువల్ డెస్క్', '⚡ F&O VIRTUAL DESK')}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-1 text-[11px] sm:text-xs font-medium bg-[#9382ff]/15 text-[#ba9cff] border border-[#ba9cff]/30 rounded-full flex items-center gap-1.5">
+                <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#ba9cff]" />
+                {isOwnerDemo ? t('F&O వర్చువల్ డెస్క్', 'F&O VIRTUAL DESK') : t('F&O ఆప్షన్స్ డెస్క్', 'F&O OPTIONS DESK')}
               </span>
-              <span className="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium">
+              <span className="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-white/[0.04] text-[#efedfdb3] border border-white/[0.08] font-medium">
                 {isOwnerDemo ? t('₹5,000 వర్చువల్ క్యాపిటల్', '₹5,000 Virtual Capital') : t('₹5,000 ట్రేడింగ్ క్యాపిటల్', '₹5,000 Trading Capital')}
               </span>
-              <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+              <span className="text-[10px] sm:text-xs px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.06] text-[#efedfd99] font-mono">
                 {t('1 లాట్ (-20% SL)', '1-LOT (-20% SL)')}
               </span>
 
@@ -347,10 +350,10 @@ export const OptionsDeskView: React.FC = () => {
                 type="button"
                 onClick={handleToggleAutopilot}
                 disabled={actionLoading}
-                className={`ml-1 text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`ml-1 text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer ${
                   portfolio?.is_autopilot_enabled
-                    ? 'bg-indigo-600 text-white shadow ring-1 ring-indigo-400'
-                    : 'bg-slate-800 text-slate-400 hover:text-white border border-slate-700'
+                    ? 'reflect-btn text-[#f4f0ff]'
+                    : 'bg-white/[0.03] text-[#efedfd99] hover:text-[#f4f0ff] border border-white/[0.08]'
                 }`}
                 title={t('స్వయంచాలక BUY & SELL ఆటోపైలట్', 'Autonomous background BUY & SELL')}
               >
@@ -361,7 +364,7 @@ export const OptionsDeskView: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <span className="w-2 h-2 rounded-full bg-slate-500" />
+                    <span className="w-2 h-2 rounded-full bg-white/30" />
                     <span>{t('ఆటోపైలట్: ఆఫ్', 'AutoPilot: PAUSED')}</span>
                   </>
                 )}
@@ -373,15 +376,15 @@ export const OptionsDeskView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsBrokerModalOpen(true)}
-                  className="text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer bg-slate-800 hover:bg-indigo-950/40 text-indigo-300 border border-indigo-500/30 hover:border-indigo-400 shadow-sm"
+                  className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] text-[#efedfdb3] border border-white/[0.08]"
                   title={t('రియల్ బ్రోకర్ గేట్‌వే లేదా పేపర్ సాండ్‌బాక్స్', 'Real broker bridge or paper trading')}
                 >
-                  <Cpu className="w-3.5 h-3.5" />
-                  <span>🔌 {portfolio?.broker_name || 'PAPER'}</span>
+                  <Cpu className="w-3.5 h-3.5 text-[#ba9cff]" />
+                  <span>{portfolio?.broker_name || 'PAPER'}</span>
                   {portfolio?.is_live_broker_routing ? (
-                    <span className="text-[9px] bg-rose-500/20 text-rose-300 px-1 rounded font-mono">LIVE</span>
+                    <span className="text-[9px] bg-rose-500/15 text-rose-300 px-1.5 rounded font-mono">LIVE</span>
                   ) : (
-                    <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 rounded font-mono">SANDBOX</span>
+                    <span className="text-[9px] bg-[#9382ff]/15 text-[#ba9cff] px-1.5 rounded font-mono">SANDBOX</span>
                   )}
                 </button>
               )}
@@ -390,11 +393,11 @@ export const OptionsDeskView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsTaxModalOpen(true)}
-                className="text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer bg-slate-800 hover:bg-amber-950/40 text-amber-300 border border-amber-500/30 hover:border-amber-400 shadow-sm"
+                className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] text-[#efedfdb3] border border-white/[0.08]"
                 title={t('భారతీయ పన్నులు & చార్జీల విశ్లేషణ', 'Indian F&O Statutory Taxes & Charges')}
               >
-                <Receipt className="w-3.5 h-3.5 text-amber-400" />
-                <span>{t('🏛️ పన్నులు & చార్జీలు', '🏛️ Taxes & Charges')}</span>
+                <Receipt className="w-3.5 h-3.5 text-[#ba9cff]" />
+                <span>{t('పన్నులు & చార్జీలు', 'Taxes & Charges')}</span>
               </button>
 
               {/* Export Trade Log PDF Report Button */}
@@ -411,10 +414,10 @@ export const OptionsDeskView: React.FC = () => {
                     notesMap: tradeNotesMap,
                   })
                 }
-                className="text-xs px-2.5 py-1 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-400/30 shadow-sm"
+                className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer reflect-btn text-[#f4f0ff]"
                 title={t('ట్రేడ్ లాగ్స్ PDF లో డౌన్‌లోడ్ చేయండి', 'Export Trade & Audit Logs as PDF')}
               >
-                <Download className="w-3.5 h-3.5 text-purple-300" />
+                <Download className="w-3.5 h-3.5 text-[#ba9cff]" />
                 <span>{t('📄 PDF లాగ్స్', '📄 Log PDF')}</span>
               </button>
 
@@ -1538,6 +1541,7 @@ export const OptionsDeskView: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };
