@@ -2,67 +2,158 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, Lock, KeyRound, EyeOff } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
-const BASE_CIPHER_ROWS = [
-  '9f86d081884c7d659a2feaa0c55ad015  AES-256-GCM  a3bf4f1b2b0b822cd15d6c15b0f00a08  JWT:HS256',
-  'e3b0c44298fc1c149afbf4c8996fb924  USER_ISOLATION  27ae41e4649b934ca495991b7852b855  TLS_1.3',
-  '4b227777d4dd1fc61c6f884f48641d02  OTP_VERIFIED  b4d121d3fd328cb08b5531fcacdabf8a  VAULT_PIN',
-  'ef2d127de37b942baad06145e54b0c61  ZERO_LEAK_KEY  9a1f22327b2ebbcfbec78f5564afe39d  HMAC_SHA256',
-  '7902699be42c8a8e46fbbb4501726517  NEON_SSL_REQ  e86b22c56a189f7625a6da49081b2451  PER_USER_ID',
-  '2c624232cdd221771294dfbb310aca00  STRICT_PAPER  0a0df6ac8b66b696d90ef06fdefb64a3  AUDIT_SIGNED',
-  '19581e27de7ced00ff1ce50b2047e7a5  RISK_GUARD_ON  67c76b1cbaebabe5ef03f7c3017bb5b7  15:10_IST',
+const CIPHER_TOKENS = [
+  '8dKa824HDs', '1fKa12jfj', 'AES256GCM', 'B2gsa33Xcf', 'FiM5dhX4v7', 'JWT_HS256',
+  'WlpBkdf2sd', 'RBaJ62Ntu2', 'OTP_6DIGIT', '7a9fE31cQp', 'VAULT_PIN', '9xKmL40zRt',
+  'TLS1_3_ENC', '4vPq88nWyZ', 'ZERO_LEAK', 'NEON_SSL_1', 'c7H2mK9pLx', 'PER_USER_ID',
 ];
 
-const HEX_CHARS = '0123456789abcdefABCDEF';
-
-function scrambleHexSegment(row: string): string {
-  // Mutate ~12 random hex characters per tick while keeping uppercase security tags readable
-  const chars = row.split('');
-  for (let i = 0; i < 12; i++) {
-    const idx = Math.floor(Math.random() * chars.length);
-    const ch = chars[idx];
-    if (/[0-9a-f]/.test(ch)) {
-      chars[idx] = HEX_CHARS[Math.floor(Math.random() * 16)];
-    }
-  }
-  return chars.join('');
-}
-
 /**
- * Reflect.app-inspired Privacy & Security section:
- * Live-scrambling radial cipher matrix illuminated in electric blue/violet around a pulsing
- * brushed-glass padlock, paired with a complete 1px crosshair hairline grid.
+ * 1:1 Reflect.app-inspired Privacy & Security section:
+ * - Dense 20-row monospace cipher matrix on #030014 where a circular water-wave ring
+ *   expands radially from behind the padlock, illuminating characters in electric
+ *   blue-lavender (#7c6cff / #9cb2ff) along the wave crest before fading back to #1a1535.
+ * - 2-part interactive SVG padlock: U-shaped violet shackle seats +22px into the
+ *   80x80 circular 8-node constellation medallion on hover.
  */
 export const ReflectSecuritySection: React.FC = () => {
   const { t } = useLanguage();
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [cipherRows, setCipherRows] = useState<string[]>(BASE_CIPHER_ROWS);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [badgeDecoded, setBadgeDecoded] = useState(false);
 
   useEffect(() => {
+    const canvas = canvasRef.current;
+    const section = sectionRef.current;
+    if (!canvas || !section) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let width = 0;
+    let height = 0;
+
+    // Pre-generate dense 20x7 monospace cipher grid cells
+    const ROWS = 20;
+    const COLS = 7;
+    const grid = Array.from({ length: ROWS }, (_, r) =>
+      Array.from({ length: COLS }, (__, c) => {
+        const tok = CIPHER_TOKENS[(r * 5 + c * 3) % CIPHER_TOKENS.length];
+        return `${tok} .. `;
+      })
+    );
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = rect.width || 1100;
+      height = rect.height || 520;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
 
     let isVisible = true;
-    const el = containerRef.current;
     let observer: IntersectionObserver | null = null;
-    if (el && typeof IntersectionObserver !== 'undefined') {
+    if (typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver(
         (entries) => {
-          isVisible = Boolean(entries[0]?.isIntersecting);
+          const vis = Boolean(entries[0]?.isIntersecting);
+          isVisible = vis;
+          if (vis) setBadgeDecoded(true);
         },
-        { threshold: 0.05 }
+        { threshold: 0.15 }
       );
-      observer.observe(el);
+      observer.observe(section);
+    } else {
+      setBadgeDecoded(true);
     }
 
-    const interval = window.setInterval(() => {
-      if (!isVisible || document.hidden) return;
-      setCipherRows((prev) => prev.map((row) => scrambleHexSegment(row)));
-    }, 90);
+    let waveRadius = 20;
+    let tick = 0;
+    let rafId = 0;
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      const cx = width / 2;
+      const cy = height / 2 - 18;
+      const maxRadius = Math.hypot(cx, cy) + 80;
+
+      if (!prefersReduced) {
+        waveRadius += 3.4;
+        if (waveRadius > maxRadius) {
+          waveRadius = 16;
+        }
+        tick += 1;
+        // Periodically mutate a few characters for subtle live cipher feel
+        if (tick % 6 === 0) {
+          const rr = Math.floor(Math.random() * ROWS);
+          const cc = Math.floor(Math.random() * COLS);
+          const tok = CIPHER_TOKENS[Math.floor(Math.random() * CIPHER_TOKENS.length)];
+          grid[rr][cc] = `${tok} .. `;
+        }
+      }
+
+      ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const rowStep = height / ROWS;
+      const colStep = width / COLS;
+      const bandWidth = 95;
+
+      for (let r = 0; r < ROWS; r++) {
+        const y = (r + 0.5) * rowStep;
+        for (let c = 0; c < COLS; c++) {
+          const x = (c + 0.5) * colStep;
+          const dist = Math.hypot(x - cx, y - cy);
+
+          // Proximity to expanding radial water-wave crest
+          const delta = Math.abs(dist - waveRadius);
+          const waveIntensity = prefersReduced
+            ? Math.max(0, 1 - dist / 220) * 0.65
+            : Math.max(0, 1 - delta / bandWidth);
+
+          // Subtle static center halo behind the padlock
+          const coreGlow = Math.max(0, 1 - dist / 150) * 0.35;
+          const glow = Math.min(1, waveIntensity + coreGlow);
+
+          if (glow > 0.08) {
+            // Electric lavender / periwinkle illumination along the water-wave crest
+            const alpha = 0.16 + glow * 0.82;
+            ctx.fillStyle = `rgba(156, 178, 255, ${alpha.toFixed(2)})`;
+          } else {
+            // Dimmed #1a1535 resting baseline
+            ctx.fillStyle = 'rgba(138, 122, 224, 0.14)';
+          }
+
+          ctx.fillText(grid[r][c], x, y);
+        }
+      }
+
+      if (!prefersReduced) {
+        rafId = window.requestAnimationFrame(() => {
+          if (isVisible && !document.hidden) {
+            draw();
+          } else {
+            window.setTimeout(() => {
+              rafId = window.requestAnimationFrame(draw);
+            }, 300);
+          }
+        });
+      }
+    };
+
+    draw();
 
     return () => {
-      window.clearInterval(interval);
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
       observer?.disconnect();
     };
   }, []);
@@ -103,59 +194,85 @@ export const ReflectSecuritySection: React.FC = () => {
   ];
 
   return (
-    <section ref={containerRef} className="space-y-12 py-4">
-      {/* Reflect Signature Live-Scrambling Cipher Matrix & Pulsing Padlock */}
-      <div className="flex flex-col items-center text-center space-y-6">
+    <section ref={sectionRef} className="relative py-12 sm:py-16 space-y-12 overflow-hidden">
+      {/* Radial Cipher Matrix + Expanding Water-Wave Illumination Canvas */}
+      <div className="relative flex flex-col items-center text-center">
         <div
-          className="relative w-full max-w-2xl h-64 sm:h-72 flex items-center justify-center overflow-hidden"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1100px] sm:w-[1440px] h-[520px] -z-0"
           style={{
-            maskImage: 'radial-gradient(ellipse 70% 72% at 50% 50%, #000 32%, transparent 96%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 70% 72% at 50% 50%, #000 32%, transparent 96%)',
+            maskImage: 'radial-gradient(50% 50% at 50% 50%, #fff 58%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(50% 50% at 50% 50%, #fff 58%, transparent 100%)',
           }}
         >
-          {/* Dimmed Outer Live-Scrambling Cipher Matrix */}
-          <div className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center items-center gap-2 font-mono text-[10px] sm:text-[11px] tracking-widest text-[#efedfd]/15 whitespace-nowrap">
-            {cipherRows.map((row, idx) => (
-              <div key={idx}>{row}</div>
-            ))}
-          </div>
-
-          {/* Illuminated Electric-Blue/Violet Cipher Core */}
-          <div
-            className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center items-center gap-2 font-mono text-[10px] sm:text-[11px] tracking-widest text-[#9cb2ff]/85 whitespace-nowrap"
-            style={{
-              maskImage: 'radial-gradient(circle 155px at 50% 50%, #000 12%, transparent 95%)',
-              WebkitMaskImage: 'radial-gradient(circle 155px at 50% 50%, #000 12%, transparent 95%)',
-            }}
-          >
-            {cipherRows.map((row, idx) => (
-              <div key={idx}>{row}</div>
-            ))}
-          </div>
-
-          {/* Pulsing Radial Blue-Violet Glow + Expanding Water-Ripple Waves */}
-          <div className="pointer-events-none absolute w-60 h-60 rounded-full bg-[radial-gradient(circle,rgba(147,130,255,0.45)_0%,rgba(80,70,228,0.2)_45%,transparent_72%)] animate-core-pulse" />
-          <div className="reflect-water-wave" style={{ animationDelay: '0s' }} />
-          <div className="reflect-water-wave" style={{ animationDelay: '0.85s' }} />
-          <div className="reflect-water-wave" style={{ animationDelay: '1.7s' }} />
-          <div className="pointer-events-none absolute w-48 h-48 rounded-full border border-dashed border-[#ba9cff]/30 animate-orbit-slow" />
-          <div className="pointer-events-none absolute w-36 h-36 rounded-full border border-[#9cb2ff]/25 animate-orbit-reverse" />
-
-          {/* Brushed Dark-Glass Glowing Padlock */}
-          <div className="relative z-10 w-20 h-20 rounded-2xl bg-gradient-to-b from-[#1e1244]/95 to-[#080418]/95 border border-[#cfb8ff]/40 flex items-center justify-center shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_45px_rgba(147,130,255,0.5),inset_0_1px_0_rgba(255,255,255,0.3)] animate-core-pulse">
-            <Lock className="w-8 h-8 text-[#e5d9ff] stroke-[1.6]" />
-          </div>
+          <canvas ref={canvasRef} className="w-full h-full block" aria-hidden="true" />
         </div>
 
-        <div className="space-y-3 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[#ba9cff] text-[11px] font-medium">
+        {/* 2-Part Interactive Reflect Padlock (.encryption-logo): Shackle seats +22px on hover */}
+        <div className="relative z-10 group w-[80px] mx-auto mb-10 cursor-pointer select-none">
+          {/* U-shaped metallic violet shackle */}
+          <svg
+            viewBox="0 0 52 44"
+            className="w-[52px] h-[44px] mx-auto -mb-[22px] transition-transform duration-[450ms] ease-[cubic-bezier(0.6,0.6,0,1)] group-hover:translate-y-[22px]"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="shackleGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#e5d4ff" />
+                <stop offset="50%" stopColor="#9382ff" />
+                <stop offset="100%" stopColor="#4c38a8" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M11 44 V22 C11 11.5 17.5 5 26 5 C34.5 5 41 11.5 41 22 V44"
+              fill="none"
+              stroke="url(#shackleGrad)"
+              strokeWidth="8"
+              strokeLinecap="round"
+            />
+          </svg>
+
+          {/* 80x80 Circular Purple-Violet Medallion Body with 8-Node Constellation & Keyhole */}
+          <svg
+            viewBox="0 0 80 80"
+            className="relative z-[1] w-[80px] h-[80px] drop-shadow-[0_0_32px_rgba(147,130,255,0.55)]"
+            aria-hidden="true"
+          >
+            <defs>
+              <radialGradient id="medallionGrad" cx="50%" cy="35%" r="65%">
+                <stop offset="0%" stopColor="#b89cff" />
+                <stop offset="45%" stopColor="#6c4fe0" />
+                <stop offset="100%" stopColor="#261459" />
+              </radialGradient>
+            </defs>
+            <circle cx="40" cy="40" r="38" fill="url(#medallionGrad)" stroke="rgba(229,212,255,0.45)" strokeWidth="1.2" />
+            <circle cx="40" cy="40" r="24" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
+            {/* 8-node constellation ring */}
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+              const rad = (deg * Math.PI) / 180;
+              const nx = 40 + Math.cos(rad) * 24;
+              const ny = 40 + Math.sin(rad) * 24;
+              return <circle key={deg} cx={nx} cy={ny} r="2.1" fill="#f4f0ff" opacity="0.88" />;
+            })}
+            {/* Dark #030014 keyhole cutout */}
+            <circle cx="40" cy="36" r="5" fill="#030014" />
+            <path d="M37.5 39 L42.5 39 L44 50 L36 50 Z" fill="#030014" />
+          </svg>
+        </div>
+
+        {/* Reflect-style Badge + Heading + Description */}
+        <div className="relative z-10 space-y-3 max-w-xl mx-auto px-4">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#030014]/60 backdrop-blur-md border border-[#ba9cff]/25 shadow-[inset_0_-7px_11px_rgba(164,143,255,0.12)]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#ba9cff]" />
-            <span>{t('హార్డ్‌న్డ్ సెక్యూరిటీ & ప్రైవసీ', 'Privacy & Isolation')}</span>
+            <span className="text-xs font-medium bg-gradient-to-r from-[#e59cff] via-[#ba9cff] to-[#9cb2ff] bg-clip-text text-transparent">
+              {badgeDecoded ? t('హార్డ్‌న్డ్ సెక్యూరిటీ & ప్రైవసీ', 'Privacy & Isolation') : 'xQE0 · KyoA'}
+            </span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-medium tracking-tight reflect-heading">
+
+          <h2 className="text-3xl sm:text-5xl font-medium tracking-tight reflect-heading">
             {t('మీ డేటా మరియు ట్రేడింగ్ పూర్తిగా సురక్షితం', 'Hardened security, built into every layer')}
           </h2>
-          <p className="text-xs sm:text-sm text-[#efedfdb3] leading-relaxed">
+
+          <p className="text-xs sm:text-sm text-[#efedfdb3] leading-relaxed max-w-[460px] mx-auto">
             {t(
               'ప్రతి యూజర్ డేటా JWT ఆథెంటికేషన్, OTP వెరిఫికేషన్ మరియు PIN వాల్ట్‌తో వేరుగా భద్రపరచబడుతుంది.',
               'Your trading history, capital vault, and reflections remain strictly isolated behind JWT sessions, OTP verification, and automated risk guards.'
@@ -165,8 +282,7 @@ export const ReflectSecuritySection: React.FC = () => {
       </div>
 
       {/* Complete 1px Crosshair Hairline Grid (Vertical + Horizontal Dividers + '+' Markers) */}
-      <div className="relative max-w-5xl mx-auto border-y border-white/[0.06]">
-        {/* Subtle '+' intersection markers on lg */}
+      <div className="relative z-10 max-w-5xl mx-auto border-y border-white/[0.06]">
         <span className="hidden lg:block pointer-events-none absolute left-1/4 -top-2.5 -translate-x-1/2 text-[11px] font-mono text-[#ba9cff]/40">+</span>
         <span className="hidden lg:block pointer-events-none absolute left-1/2 -top-2.5 -translate-x-1/2 text-[11px] font-mono text-[#ba9cff]/40">+</span>
         <span className="hidden lg:block pointer-events-none absolute left-3/4 -top-2.5 -translate-x-1/2 text-[11px] font-mono text-[#ba9cff]/40">+</span>
