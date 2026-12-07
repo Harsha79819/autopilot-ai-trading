@@ -113,3 +113,14 @@ def test_daily_reflections_backlinks_and_isolation(db, test_user, auth_headers):
     assert get_ref_b.json()["reflection"] is None
     assert get_ref_b.json()["backlinks"]["trade_notes"] == []
     assert client.get("/api/notes/backlinks?target=NIFTY", headers=user_b_headers).json()["reflections"] == []
+
+    # Analytics endpoint works & isolates per user
+    an_a = client.get("/api/notes/analytics", headers=auth_headers)
+    assert an_a.status_code == 200
+    assert an_a.json()["total_notes"] >= 1
+    assert any(row["tag"] == "#dip-buy" for row in an_a.json()["by_tag"])
+    assert any(row["emotion"] == "PATIENT" for row in an_a.json()["by_emotion"])
+
+    an_b = client.get("/api/notes/analytics", headers=user_b_headers)
+    assert an_b.status_code == 200
+    assert an_b.json()["total_notes"] == 0

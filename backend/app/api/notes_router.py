@@ -546,3 +546,65 @@ def get_backlinks(
         "trade_notes": results["trade_notes"],
         "reflections": results["reflections"],
     }
+
+
+@router.get("/analytics")
+def get_note_analytics(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Aggregate win-rate and realized P&L across #tags and emotion_tags for current_user."""
+    notes = db.query(TradeNote).filter(TradeNote.user_id == current_user.id).all()
+
+    pnl_lookup: Dict[str, float] = {}
+    opt_portfolio = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == current_user.id).first()
+    if opt_portfolio:
+        for tr in db.query(OptionTrade).filter(OptionTrade.portfolio_id == opt_portfolio.id).all():
+            pnl_lookup[f"OPTIONS:{tr.id}"] = float(tr.realized_pnl or 0.0)
+
+    for tr in db.query(Trade).filter(Trade.user_id == current_user.id).all():
+        pnl_lookup[f"EQUITY:{tr.id}"] = float(tr.realized_pnl or 0.0)
+
+    tag_stats: Dict[str, Dict[str, Any]] = {}
+    emotion_stats: Dict[str, Dict[str, Any]] = {}
+
+    for n in notes:
+        key = f"{n.trade_scope}:{n.trade_ref_id}"
+        has_pnl = key in pnl_lookup
+        pnl = pnl_lookup.get(key, 0.0)
+        is_win = pnl > 0
+
+        for tg in _parse_json_list(n.tags):
+            bucket = tag_stats.setdefault(
+                tg, {"tag": tg, "count": 0, "matched_trades": 0, "wins": 0, "total_pnl": 0.0}
+            )
+            bucket["count"] += 1
+            if has_pnl:
+                bucket["matched_trades"] += 1
+                bucket["total_pnl"] = round(bucket["total_pnl"] + pnl, 2)
+                if is_win:
+                    bucket["wins"] += 1
+
+        if n.emotion_tag:
+            eb = emotion_stats.setdefault(
+                n.emotion_tag,
+                {"emotion": n.emotion_tag, "count": 0, "matched_trades": 0, "wins": 0, "total_pnl": 0.0},
+            )
+            eb["count"] += 1
+            if has_pnl:
+                eb["matched_trades"] += 1
+                eb["total_pnl"] = round(eb["total_pnl"] + pnl, 2)
+                if is_win:
+                    eb["wins"] += 1
+
+    def _finalize(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        for r in rows:
+            mt = r["matched_trades"]
+            r["win_rate_pct"] = round((r["wins"] / mt) * 100.0, 1) if mt > 0 else None
+        return sorted(rows, key=lambda x: (-x["count"], -x["total_pnl"]))
+
+    return {
+        "total_notes": len(notes),
+        "by_tag": _finalize(list(tag_stats.values())),
+        "by_emotion": _finalize(list(emotion_stats.values())),
+    }

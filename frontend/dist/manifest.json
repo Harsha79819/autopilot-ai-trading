@@ -1,18 +1,18 @@
 {
-  "short_name": "AutoPilot",
-  "name": "AutoPilot AI - Smart Trading App",
-  "description": "Autonomous AI-Powered Options & Equity Paper Trading Platform",
+  "short_name": "AutoPilot AI",
+  "name": "AutoPilot AI - Trading Intelligence Platform",
+  "description": "Autonomous AI-Powered NSE Equities, F&O Options & Reflect Journal Platform",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306B6D4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M13 2L3 14h9l-1 8 10-12h-9l1-8z'/></svg>",
+      "src": "/icon.svg",
       "type": "image/svg+xml",
-      "sizes": "192x192 512x512",
+      "sizes": "any",
       "purpose": "any maskable"
     }
   ],
   "start_url": "/",
-  "background_color": "#0A0F1D",
-  "theme_color": "#0A0F1D",
+  "background_color": "#030014",
+  "theme_color": "#030014",
   "display": "standalone",
   "orientation": "portrait"
 }

@@ -12,11 +12,13 @@ import {
   Sparkles,
   CheckCircle2,
   ArrowUpRight,
+  BarChart2,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import {
   DailyReflection,
   DailyReflectionDetailResponse,
+  NoteAnalyticsResponse,
   ReflectTradeNote,
   TradeNoteScope,
 } from '../../types';
@@ -170,6 +172,7 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
     symbol: string;
   } | null>(null);
   const [tradeNotesMap, setTradeNotesMap] = useState<Record<string, ReflectTradeNote>>({});
+  const [analytics, setAnalytics] = useState<NoteAnalyticsResponse | null>(null);
 
   useEffect(() => {
     if (initialDate) {
@@ -179,12 +182,14 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
 
   const loadListAndNotes = useCallback(async () => {
     try {
-      const [refsRes, notesRes] = await Promise.all([
+      const [refsRes, notesRes, analyticsRes] = await Promise.all([
         api.getDailyReflections(searchQuery.trim() ? { q: searchQuery.trim() } : undefined),
         api.getTradeNotes(),
+        api.getNoteAnalytics().catch(() => null),
       ]);
       setReflectionsList(refsRes.reflections || []);
       setTradeNotesMap(notesRes.notes_map || {});
+      if (analyticsRes) setAnalytics(analyticsRes);
     } catch (err) {
       console.error('Failed to load reflections list:', err);
     }
@@ -688,6 +693,58 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
                 );
               })}
             </div>
+          )}
+
+          {/* Psychology & #Tag Win-Rate Analytics */}
+          {analytics && (analytics.by_tag.length > 0 || analytics.by_emotion.length > 0) && (
+            <>
+              <div className="border-t border-white/[0.06] pt-3" />
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-[#f4f0ff] flex items-center gap-1.5">
+                    <BarChart2 className="w-3.5 h-3.5 text-[#ba9cff]" />
+                    <span>{t('#ట్యాగ్ & ఎమోషన్ విన్-రేట్', 'Psychology & #Tag Win-Rate')}</span>
+                  </h3>
+                  <span className="text-[10px] font-mono text-[#efedfd99]">{analytics.total_notes} notes</span>
+                </div>
+
+                {analytics.by_tag.length > 0 && (
+                  <div className="space-y-1.5">
+                    {analytics.by_tag.slice(0, 4).map((b) => (
+                      <button
+                        key={b.tag}
+                        type="button"
+                        onClick={() => b.tag && handleInspectTarget(b.tag)}
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] text-[11px] cursor-pointer"
+                      >
+                        <span className="font-mono text-[#ba9cff]">{b.tag}</span>
+                        <span className="font-mono text-[#efedfdb3]">
+                          {b.win_rate_pct !== null ? `${b.win_rate_pct}%` : `${b.count}x`}
+                          {b.matched_trades > 0 && (
+                            <span className={`ml-1.5 ${b.total_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              ({b.total_pnl >= 0 ? '+' : ''}₹{b.total_pnl.toFixed(0)})
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {analytics.by_emotion.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {analytics.by_emotion.slice(0, 4).map((e) => (
+                      <span
+                        key={e.emotion}
+                        className="px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.07] text-[10px] font-mono text-[#efedfdb3]"
+                      >
+                        {e.emotion}: {e.win_rate_pct !== null ? `${e.win_rate_pct}%` : `${e.count}`}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </aside>
       </div>

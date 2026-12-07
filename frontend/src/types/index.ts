@@ -763,4 +763,20 @@ export interface DailyReflectionDetailResponse {
   trades_on_date: ReflectionTradeSummary[];
 }
 
+export interface NoteAnalyticsBucket {
+  tag?: string;
+  emotion?: string;
+  count: number;
+  matched_trades: number;
+  wins: number;
+  win_rate_pct: number | null;
+  total_pnl: number;
+}
+
+export interface NoteAnalyticsResponse {
+  total_notes: number;
+  by_tag: NoteAnalyticsBucket[];
+  by_emotion: NoteAnalyticsBucket[];
+}
+
 

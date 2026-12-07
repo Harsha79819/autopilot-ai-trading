@@ -1102,6 +1102,15 @@ export const api = {
     }
     return res.json();
   },
+
+  async getNoteAnalytics(): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/notes/analytics`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to fetch note analytics');
+    }
+    return res.json();
+  },
 };
 
 
