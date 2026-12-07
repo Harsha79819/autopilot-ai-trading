@@ -348,7 +348,10 @@ const MainContent: React.FC = () => {
         <div className="inline-flex items-center p-1 rounded-full bg-[#ffffff05] border border-white/[0.08]">
           <button
             type="button"
-            onClick={() => setActiveTab('dashboard')}
+            onClick={() => {
+              setActiveTab('dashboard');
+              if (dashboardTab === 'split') handleSetDashboardTab('all');
+            }}
             className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
               activeTab === 'dashboard'
                 ? 'bg-[#9382ff]/20 text-[#f4f0ff]'
@@ -635,7 +638,19 @@ const MainContent: React.FC = () => {
             </div>
           ) : (
             /* Multi-Tab Split Mode: 2 Tabs Side-by-Side */
-            <div className="space-y-4 animate-fade-in">
+            <div className="p-4 sm:p-5 space-y-4 animate-fade-in">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#f4f0ff]">
+                  {t('స్ప్లిట్ 2 ప్యానెల్ వ్యూ', 'Split 2-Pane Workspace')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSetDashboardTab('all')}
+                  className="px-3 py-1 rounded-full reflect-btn text-xs font-medium text-[#f4f0ff] cursor-pointer"
+                >
+                  {t('← అన్ని వ్యూస్ (All Views)', '← Back to All Views')}
+                </button>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl reflect-card">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#ba9cff]">
