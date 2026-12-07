@@ -21,6 +21,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { GmailAuthPanel } from './GmailAuthPanel';
 import { ReflectSecuritySection } from './ReflectSecuritySection';
 import { ReflectDottedGlobe } from './ReflectDottedGlobe';
+import { ReflectCosmicCanvas } from './ReflectCosmicCanvas';
 
 /**
  * Lightweight IntersectionObserver hook for GPU-friendly scroll-reveal animations.
@@ -182,8 +183,9 @@ export const WelcomeLoginGate: React.FC = () => {
       {/* Main Content Sections */}
       <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-24">
         {/* SECTION 1: Centered Hero ("Think smarter. Trade faster") + Auth Card */}
-        <section className="space-y-14">
-          <div className="max-w-3xl mx-auto text-center space-y-5">
+        <section className="relative space-y-14">
+          <ReflectCosmicCanvas className="absolute inset-x-0 -top-8 h-[560px] w-full opacity-90" />
+          <div className="relative z-10 max-w-3xl mx-auto text-center space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[#efedfdb3] text-[11px] font-medium">
               <Sparkles className="w-3.5 h-3.5 text-[#ba9cff]" />
               <span>{t('₹5,000 ప్రారంభ క్యాపిటల్ • లైవ్ NSE & F&O', '₹5,000 Starting Capital • Live NSE & F&O')}</span>
@@ -361,7 +363,10 @@ export const WelcomeLoginGate: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {WORKFLOW_STEPS.map((s) => (
-                <div key={s.step} className="reflect-card rounded-2xl p-4 space-y-2.5">
+                <div
+                  key={s.step}
+                  className="rounded-2xl bg-[#060314]/45 backdrop-blur-md border border-white/[0.08] hover:border-[#ba9cff]/35 hover:-translate-y-0.5 transition-all p-4 space-y-2.5"
+                >
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-mono font-medium text-[#ba9cff] bg-[#9382ff]/10 border border-[#ba9cff]/25 px-2 py-0.5 rounded-md">
                       STEP {s.step}

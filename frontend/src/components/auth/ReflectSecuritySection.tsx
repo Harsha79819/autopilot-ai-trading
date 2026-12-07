@@ -161,8 +161,12 @@ export const ReflectSecuritySection: React.FC = () => {
         </div>
       </div>
 
-      {/* Complete 1px Crosshair Hairline Grid (Vertical + Horizontal Dividers, No Boxed Cards) */}
+      {/* Complete 1px Crosshair Hairline Grid (Vertical + Horizontal Dividers + '+' Markers) */}
       <div className="relative max-w-5xl mx-auto border-y border-white/[0.06]">
+        {/* Subtle '+' intersection markers on lg */}
+        <span className="hidden lg:block pointer-events-none absolute left-1/4 -top-2.5 -translate-x-1/2 text-[11px] font-mono text-[#ba9cff]/40">+</span>
+        <span className="hidden lg:block pointer-events-none absolute left-1/2 -top-2.5 -translate-x-1/2 text-[11px] font-mono text-[#ba9cff]/40">+</span>
+        <span className="hidden lg:block pointer-events-none absolute left-3/4 -top-2.5 -translate-x-1/2 text-[11px] font-mono text-[#ba9cff]/40">+</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {SECURITY_PILLARS.map((item, idx) => {
             const Icon = item.icon;
