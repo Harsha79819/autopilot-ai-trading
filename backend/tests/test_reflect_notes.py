@@ -124,3 +124,12 @@ def test_daily_reflections_backlinks_and_isolation(db, test_user, auth_headers):
     an_b = client.get("/api/notes/analytics", headers=user_b_headers)
     assert an_b.status_code == 200
     assert an_b.json()["total_notes"] == 0
+
+
+def test_demo_login_and_learning_state_require_auth():
+    """Passwordless /demo-login is disabled (403) and /learning-state requires JWT (401)."""
+    client = TestClient(app)
+    res_demo = client.post("/api/auth/demo-login")
+    assert res_demo.status_code == 403
+    res_learn = client.get("/api/autopilot/learning-state")
+    assert res_learn.status_code == 401

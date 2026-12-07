@@ -40,20 +40,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Switch to Primary Demo Profile (Preserves primary trading history)
-  const handleSelectPrimaryProfile = async () => {
-    setFeedback(null);
-    try {
-      await login('demo@autopilot.ai', 'demo1234');
-      await refreshPortfolio();
-      setFeedback({ type: 'success', message: 'Switched to Primary Trading Desk' });
-      setTimeout(() => {
-        setFeedback(null);
-        onClose();
-      }, 800);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Failed to switch profile' });
-    }
+  // Switch to Email/Password Login form (credentials required)
+  const handleSelectPrimaryProfile = () => {
+    setFeedback({
+      type: 'success',
+      message: 'Please enter your Email & Password credentials in the Sign In form.',
+    });
+    setActiveTab('ACCOUNTS');
   };
 
   // Generate Isolated Guest Profile with Clean ₹5,000
@@ -62,7 +55,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     try {
       const randomId = Math.floor(1000 + Math.random() * 9000);
       const guestEmail = `trader_${randomId}@autopilot.ai`;
-      const guestPass = 'demo1234';
+      const guestPass = `Ap!${Math.random().toString(36).slice(2, 10)}9`;
       const guestName = `Guest Trader #${randomId}`;
       await register(guestEmail, guestPass, guestName);
       await refreshPortfolio();
@@ -341,9 +334,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-950/80 border border-white/5 font-mono text-[11px] text-slate-300 space-y-0.5">
-                  <div>Email: <strong className="text-white">demo@autopilot.ai</strong></div>
+                  <div>Sign in with your verified credentials via Email &amp; Password.</div>
                   <div className="text-[10px] text-emerald-400 pt-0.5">
-                    ✓ Your trades, Capital Vault &amp; history stay safe here.
+                    ✓ Credentials required — strict per-user JWT isolation.
                   </div>
                 </div>
 
@@ -353,7 +346,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   onClick={handleSelectPrimaryProfile}
                   className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {isLoading ? 'Switching...' : 'Switch to Owner Demo (demo@autopilot.ai)'}
+                  Sign In with Credentials
                 </button>
               </div>
 

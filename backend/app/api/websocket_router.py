@@ -36,13 +36,6 @@ async def websocket_stream(
                 pass
 
     if not user:
-        from backend.app.config import settings
-        if settings.STRICT_PAPER_TRADING_ONLY:
-            user = db.query(User).filter(User.email == "demo@autopilot.ai", User.is_active == True).first()
-            if user:
-                user_id = user.id
-
-    if not user:
         logger.warning("WebSocket handshake rejected: User authentication required.")
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Authentication required")
         return

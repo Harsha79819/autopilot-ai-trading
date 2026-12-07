@@ -46,33 +46,6 @@ function getAuthHeaders(): HeadersInit {
   return headers;
 }
 
-let demoRecoveryPromise: Promise<string | null> | null = null;
-
-async function recoverDemoToken(): Promise<string | null> {
-  if (!demoRecoveryPromise) {
-    demoRecoveryPromise = (async () => {
-      try {
-        const loginRes = await fetch(`${BASE_URL}/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: 'demo@autopilot.ai', password: 'demo1234' }),
-        });
-        if (loginRes.ok) {
-          const loginData = await loginRes.json();
-          if (loginData.access_token) {
-            localStorage.setItem('autopilot_token', loginData.access_token);
-            return loginData.access_token as string;
-          }
-        }
-      } catch (_) {}
-      return null;
-    })().finally(() => {
-      demoRecoveryPromise = null;
-    });
-  }
-  return demoRecoveryPromise;
-}
-
 export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   const token = localStorage.getItem('autopilot_token');
   const headers: Record<string, string> = {
@@ -83,15 +56,7 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  let res = await fetch(url, { ...init, headers });
-  if (res.status === 401 && token) {
-    const recoveredToken = await recoverDemoToken();
-    if (recoveredToken) {
-      headers['Authorization'] = `Bearer ${recoveredToken}`;
-      res = await fetch(url, { ...init, headers });
-    }
-  }
-  return res;
+  return fetch(url, { ...init, headers });
 }
 
 export const api = {

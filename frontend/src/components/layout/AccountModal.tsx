@@ -51,18 +51,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
     }
   };
 
-  const handleDemoQuickLogin = async () => {
-    setError(null);
-    try {
-      await login('demo@autopilot.ai', 'demo1234');
-      await refreshPortfolio();
-      setSuccess('Logged into Demo Account');
-      setTimeout(() => onClose(), 800);
-    } catch (err: any) {
-      setError(err.message || 'Demo login failed');
-    }
-  };
-
   return createPortal(
     <div
       onClick={onClose}
@@ -136,12 +124,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200/90 text-[11px] leading-relaxed">
-              <strong>Demo Account Credentials:</strong>
+            <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] text-slate-300 text-[11px] leading-relaxed">
+              <strong>Credential-Protected Access:</strong>
               <br />
-              Email: <code className="text-white font-mono">demo@autopilot.ai</code>
-              <br />
-              Password: <code className="text-white font-mono">demo1234</code>
+              All accounts (including Demo) require Email &amp; Password authentication.
             </div>
 
             <button
@@ -228,16 +214,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
             >
               {isLoading ? 'Processing...' : mode === 'LOGIN' ? 'Log In' : 'Create Account & Start Paper Trading'}
             </button>
-
-            <div className="pt-2 text-center">
-              <button
-                type="button"
-                onClick={handleDemoQuickLogin}
-                className="text-xs text-accent-cyan hover:underline"
-              >
-                ⚡ Quick 1-Click Login as Demo User (demo@autopilot.ai)
-              </button>
-            </div>
           </form>
         )}
       </div>

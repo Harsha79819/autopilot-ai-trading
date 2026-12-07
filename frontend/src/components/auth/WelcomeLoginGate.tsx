@@ -74,13 +74,17 @@ export const WelcomeLoginGate: React.FC = () => {
   const secSecurity = useRevealOnScroll();
   const secPdf = useRevealOnScroll();
 
-  const handleEnterPresentDemo = async () => {
-    setFeedback(null);
-    try {
-      await login('demo@autopilot.ai', 'demo1234');
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Demo login failed' });
-    }
+  const authCardRef = useRef<HTMLDivElement | null>(null);
+
+  const handleEnterPresentDemo = () => {
+    setFeedback({
+      type: 'success',
+      message: t(
+        'దయచేసి పైన ఉన్న Email & Password తో లాగిన్ అవ్వండి లేదా OTP తో కొత్త ఖాతా తెరవండి.',
+        'Please sign in with your Email & Password credentials or verify via Email OTP.'
+      ),
+    });
+    authCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const FEATURES = [
@@ -233,7 +237,7 @@ export const WelcomeLoginGate: React.FC = () => {
             </div>
 
             {/* Right: Compact Cosmic Auth Card */}
-            <div className="lg:col-span-5 w-full max-w-md mx-auto space-y-3.5 animate-float-slow" style={{ animationDuration: '9s' }}>
+            <div ref={authCardRef} className="lg:col-span-5 w-full max-w-md mx-auto space-y-3.5 animate-float-slow" style={{ animationDuration: '9s' }}>
               {feedback && (
                 <div
                   className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 border ${
@@ -256,25 +260,6 @@ export const WelcomeLoginGate: React.FC = () => {
                 onSuccess={(msg) => setFeedback({ type: 'success', message: msg })}
                 onError={(msg) => setFeedback({ type: 'error', message: msg })}
               />
-
-              <div className="flex items-center gap-3 text-[11px] text-purple-200/40">
-                <div className="flex-1 h-px bg-purple-400/15" />
-                <span>{t('లేదా', 'or')}</span>
-                <div className="flex-1 h-px bg-purple-400/15" />
-              </div>
-
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={handleEnterPresentDemo}
-                className="w-full py-2.5 px-4 rounded-xl reflect-card text-xs font-bold text-purple-100 flex items-center justify-between cursor-pointer disabled:opacity-50"
-              >
-                <span className="flex items-center gap-2">
-                  <span>⭐</span>
-                  <span>{t('లైవ్ డెమో ఖాతాలోకి వెళ్ళండి', 'Try Live Demo Account')}</span>
-                </span>
-                <ArrowRight className="w-4 h-4 text-purple-300" />
-              </button>
             </div>
           </div>
 

@@ -55,20 +55,10 @@ async def trigger_deploy_all(current_user: User = Depends(get_current_user)):
 
 @router.get("/learning-state")
 def get_learning_state(
-    token: Optional[str] = Depends(oauth2_scheme),
-    db: Session = Depends(get_db)
+    current_user: User = Depends(get_current_user),
 ):
-    """Retrieve active AGI learning penalties, boosts, and self-correction rules."""
-    user = None
-    if token:
-        try:
-            user = get_current_user(token, db)
-        except Exception:
-            pass
-    if not user:
-        user = db.query(User).filter(User.email == "demo@autopilot.ai").first()
-
-    user_id = user.id if user else 1
+    """Retrieve active AGI learning penalties, boosts, and self-correction rules for current_user."""
+    user_id = current_user.id
     penalties = {
         sym: score
         for (uid, sym), score in getattr(autopilot_runner, "_agi_error_penalties", {}).items()

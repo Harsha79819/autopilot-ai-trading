@@ -63,8 +63,24 @@ def test_gmail_registration_and_google_oauth_isolation(db):
 
     client = TestClient(app)
 
-    # 1. Owner demo login stays untouched
-    res_demo = client.post("/api/auth/demo-login")
+    # 1. Passwordless /demo-login is disabled (403); credentials are required via /api/auth/login
+    res_demo_noauth = client.post("/api/auth/demo-login")
+    assert res_demo_noauth.status_code == 403
+
+    demo_user = db.query(User).filter(User.email == "demo@autopilot.ai").first()
+    if not demo_user:
+        demo_user = User(
+            email="demo@autopilot.ai",
+            hashed_password=get_password_hash("demo1234"),
+            full_name="Paper Trader Demo",
+            is_active=True,
+        )
+        db.add(demo_user)
+        db.flush()
+    res_demo = client.post(
+        "/api/auth/login",
+        json={"email": "demo@autopilot.ai", "password": "demo1234"},
+    )
     assert res_demo.status_code == 200
     demo_data = res_demo.json()
     assert demo_data["user"]["email"] == "demo@autopilot.ai"
