@@ -55,7 +55,7 @@ import { ProCommandBar } from './components/dashboard/ProCommandBar';
 import { OptionsDeskView } from './components/options/OptionsDeskView';
 import { StrategyInfo } from './types';
 import { api } from './services/api';
-import { Sliders, TrendingUp, BarChart2, Layers, Receipt, Table, ShoppingCart, Radio, Sparkles, Activity, Columns, Zap, BookOpen, X } from 'lucide-react';
+import { Sliders, TrendingUp, BarChart2, Layers, Receipt, Table, ShoppingCart, Radio, Sparkles, Activity, Columns, Zap, BookOpen, X, Search, Calendar } from 'lucide-react';
 
 const MainContent: React.FC = () => {
   const { user } = useAuth();
@@ -82,6 +82,7 @@ const MainContent: React.FC = () => {
   });
   const [splitLeftTab, setSplitLeftTab] = useState<'ledger' | 'trading' | 'charts' | 'brain' | 'options'>('ledger');
   const [splitRightTab, setSplitRightTab] = useState<'ledger' | 'trading' | 'charts' | 'brain' | 'options'>('options');
+  const [workspaceSearch, setWorkspaceSearch] = useState<string>('');
   const [isExpandedHero, setIsExpandedHero] = useState<boolean>(() => {
     const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
     const cached = localStorage.getItem('autopilot_expanded_hero');
@@ -369,10 +370,10 @@ const MainContent: React.FC = () => {
         </div>
       </div>
 
-      {/* Tab: Dashboard (Pro Terminal with Instant Tabs & Multi-Tab Split) */}
+      {/* Tab: Dashboard (Double-Framed 3-Column Reflect Workspace) */}
       {activeTab === 'dashboard' && (
-        <div className="space-y-4">
-          {/* Top Sticky Pro Command Bar (~52px compact header with live metrics and quick actions) */}
+        <div className="reflect-workspace-frame p-3 sm:p-4 lg:p-5 space-y-4">
+          {/* Top Sticky Pro Command Bar */}
           <ProCommandBar
             onOpenInvest={() => setShowInvestModal(true)}
             onOpenWithdraw={() => setShowWithdrawModal(true)}
@@ -385,141 +386,215 @@ const MainContent: React.FC = () => {
             onToggleExpandedView={handleToggleExpandedHero}
           />
 
-          {/* Optional Expanded Classic Hero Cards (Only visible when user toggles 'Hero Cards') */}
-          {isExpandedHero && (
+          {/* Reflect 3-Column Workspace (Responsive: 1 col on mobile, 3-6-3 on desktop) */}
+          {dashboardTab !== 'split' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* LEFT SIDEBAR (3 cols): ⌘K Quick Search + Vertical Sub-Tabs + Pinned Status */}
+              <aside className="lg:col-span-3 space-y-3">
+                <div className="reflect-card rounded-2xl p-3 space-y-3">
+                  {/* ⌘K Search Input */}
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-[#efedfd99] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={workspaceSearch}
+                      onChange={(e) => setWorkspaceSearch(e.target.value)}
+                      placeholder={t('వెతకండి... (Search)', 'Search views...')}
+                      className="w-full pl-8 pr-11 py-1.5 rounded-xl bg-[#030014]/80 border border-white/10 text-xs text-[#f4f0ff] placeholder-[#efedfd99] focus:outline-none focus:border-[#ba9cff]/50"
+                    />
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/5 border border-white/10 text-[#efedfd99]">
+                      ⌘K
+                    </span>
+                  </div>
+
+                  <div className="reflect-divider" />
+
+                  {/* Vertical Dashboard Sub-Tabs */}
+                  <nav className="space-y-1 text-xs">
+                    {[
+                      { id: 'all', label: t('అన్ని వ్యూస్ (All)', 'All Views'), icon: Layers },
+                      { id: 'ledger', label: t('రోజువారీ లెడ్జర్', 'Daily Ledger'), icon: Table },
+                      { id: 'trading', label: t('లైవ్ ట్రేడింగ్', 'Live Trading'), icon: Activity },
+                      { id: 'charts', label: t('చార్టులు & ట్రేడ్స్', 'Charts & History'), icon: TrendingUp },
+                      { id: 'brain', label: t('AI బ్రెయిన్', 'AI Brain'), icon: Sparkles },
+                    ]
+                      .filter((item) => !workspaceSearch.trim() || item.label.toLowerCase().includes(workspaceSearch.toLowerCase()))
+                      .map((item) => {
+                        const Icon = item.icon;
+                        const active = dashboardTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleSetDashboardTab(item.id as DashboardSubTab)}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 shadow-[0_0_15px_rgba(147,130,255,0.18)]'
+                                : 'text-[#efedfd99] hover:text-white hover:bg-white/[0.04] border border-transparent'
+                            }`}
+                          >
+                            <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#ba9cff]' : 'text-[#efedfd99]'}`} />
+                            <span className="truncate">{item.label}</span>
+                          </button>
+                        );
+                      })}
+
+                    <button
+                      type="button"
+                      onClick={() => handleSetDashboardTab('split')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[#efedfd99] hover:text-white hover:bg-white/[0.04] border border-transparent transition-all cursor-pointer"
+                    >
+                      <Columns className="w-3.5 h-3.5 text-[#ba9cff]" />
+                      <span>{t('స్ప్లిట్ వ్యూ', 'Split 2 Panes')}</span>
+                    </button>
+                  </nav>
+
+                  <div className="reflect-divider" />
+
+                  {/* Pinned Quick Status */}
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="text-[10px] uppercase tracking-wider text-[#efedfd99] font-semibold px-1">
+                      {t('పిన్ చేసిన స్టేటస్', 'Pinned Status')}
+                    </div>
+                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+                      <span className="text-[#efedfd99]">AI Engine</span>
+                      <span className="font-mono font-bold text-[#ba9cff]">{aiStatus?.status || 'ACTIVE'}</span>
+                    </div>
+                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+                      <span className="text-[#efedfd99]">Cash</span>
+                      <span className="font-mono font-bold text-white">
+                        ₹{(portfolio?.cash_balance ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('options')}
+                      className="w-full py-1.5 px-2.5 rounded-lg reflect-btn text-[11px] font-bold text-[#f4f0ff] flex items-center justify-between cursor-pointer mt-1"
+                    >
+                      <span>{t('ఆప్షన్స్ డెస్క్ తెరవండి', 'Open Options Desk')}</span>
+                      <Zap className="w-3.5 h-3.5 text-[#ba9cff]" />
+                    </button>
+                  </div>
+                </div>
+              </aside>
+
+              {/* CENTER MAIN PANE (6 cols): Hero + Charts + Ledger / Modules */}
+              <div className="lg:col-span-6 space-y-4 min-w-0">
+                {isExpandedHero && (
+                  <div className="space-y-4 animate-fade-in">
+                    <HeroPortfolioCard />
+                    <ThreeOptionCards
+                      onOpenInvest={() => setShowInvestModal(true)}
+                      onOpenPortfolio={() => setShowPortfolioModal(true)}
+                      onOpenWithdraw={() => setShowWithdrawModal(true)}
+                    />
+                  </div>
+                )}
+
+                {dashboardTab === 'ledger' && <DashboardDailyLedgerCard />}
+                {dashboardTab === 'trading' && (
+                  <div className="space-y-4 animate-fade-in">
+                    <MarketScannerCard />
+                  </div>
+                )}
+                {dashboardTab === 'charts' && (
+                  <div className="space-y-4 animate-fade-in">
+                    <div className="flex items-center gap-1 bg-[#ffffff05] p-1 rounded-full border border-white/10 text-xs w-fit">
+                      {(['equity', 'live_market', 'both'] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setChartViewMode(m)}
+                          className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                            chartViewMode === m
+                              ? 'bg-[#9382ff]/25 text-[#f4f0ff] border border-[#ba9cff]/40'
+                              : 'text-[#efedfd99] hover:text-white'
+                          }`}
+                        >
+                          {m === 'equity' ? 'Equity' : m === 'live_market' ? 'Market' : 'Both'}
+                        </button>
+                      ))}
+                    </div>
+                    {(chartViewMode === 'equity' || chartViewMode === 'both') && <PerformanceChart />}
+                    {(chartViewMode === 'live_market' || chartViewMode === 'both') && <LiveStockChart />}
+                    <RealizedPnLCard />
+                    <OrderHistory />
+                  </div>
+                )}
+                {dashboardTab === 'brain' && (
+                  <div className="space-y-4 animate-fade-in">
+                    <AutoPilotBanner />
+                    <AiDailyLearningCard />
+                    <DailySummaryCard onOpenJournal={() => setShowJournalModal(true)} />
+                    <BottomStatusGrid onOpenDiagnostics={() => setShowDiagnosticsModal(true)} />
+                  </div>
+                )}
+                {dashboardTab === 'all' && (
+                  <div className="space-y-4 animate-fade-in">
+                    <PerformanceChart />
+                    <DashboardDailyLedgerCard />
+                    <MarketScannerCard />
+                    <AutoPilotBanner />
+                    <RealizedPnLCard />
+                    <OrderHistory />
+                  </div>
+                )}
+              </div>
+
+              {/* RIGHT CONTEXT SIDEBAR (3 cols): Calendar Day Tracker + OrderForm + Open Positions */}
+              <aside className="lg:col-span-3 space-y-3">
+                {/* Reflect Trading Calendar / Day Tracker */}
+                <div className="reflect-card rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#f4f0ff]">
+                      <Calendar className="w-3.5 h-3.5 text-[#ba9cff]" />
+                      <span>{new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span>
+                    </div>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#9382ff]/20 text-[#ba9cff] border border-[#ba9cff]/30">
+                      LIVE SESSION
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono">
+                    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                      <span key={i} className="text-[#efedfd99] py-0.5">{d}</span>
+                    ))}
+                    {Array.from({ length: 14 }, (_, i) => {
+                      const today = new Date().getDate();
+                      const dayNum = Math.max(1, today - 6 + i);
+                      const isToday = dayNum === today;
+                      return (
+                        <span
+                          key={i}
+                          className={`py-1 rounded-md ${
+                            isToday
+                              ? 'bg-[#9382ff] text-white font-bold shadow-[0_0_12px_rgba(147,130,255,0.6)]'
+                              : 'text-[#efedfdb3] bg-white/[0.02]'
+                          }`}
+                        >
+                          {dayNum}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Quick Order Execution & Open Positions */}
+                <OrderForm />
+                <OpenPositionsCard />
+              </aside>
+            </div>
+          ) : (
+            /* Multi-Tab Split Mode: 2 Tabs Side-by-Side */
             <div className="space-y-4 animate-fade-in">
-              <HeroPortfolioCard />
-              <ThreeOptionCards
-                onOpenInvest={() => setShowInvestModal(true)}
-                onOpenPortfolio={() => setShowPortfolioModal(true)}
-                onOpenWithdraw={() => setShowWithdrawModal(true)}
-              />
-            </div>
-          )}
-
-          {/* Pro Sub-Tab Selector Bar with Split Mode & Distinct Radio Pills */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-white/10 shadow-lg">
-            <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll no-scrollbar text-xs py-0.5">
-              {/* Tab 1: 15-Day Ledger */}
-              <button
-                type="button"
-                onClick={() => handleSetDashboardTab('ledger')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  dashboardTab === 'ledger'
-                    ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 shadow-sm ring-1 ring-cyan-400/40'
-                    : 'bg-white/5 text-slate-400 hover:text-white border border-white/5'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${dashboardTab === 'ledger' ? 'bg-cyan-400 ring-2 ring-cyan-400/50' : 'border border-slate-500'}`} />
-                <Table className="w-3.5 h-3.5" />
-                <span>{t('రోజువారీ లెడ్జర్', 'Daily Ledger')}</span>
-              </button>
-
-              {/* Tab 2: Live Trading & Scanner */}
-              <button
-                type="button"
-                onClick={() => handleSetDashboardTab('trading')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  dashboardTab === 'trading'
-                    ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/60 shadow-sm ring-1 ring-emerald-400/40'
-                    : 'bg-white/5 text-slate-400 hover:text-white border border-white/5'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${dashboardTab === 'trading' ? 'bg-emerald-400 ring-2 ring-emerald-400/50' : 'border border-slate-500'}`} />
-                <Activity className="w-3.5 h-3.5" />
-                <span>{t('లైవ్ ట్రేడింగ్ & స్కానర్', 'Live Trading & Scanner')}</span>
-              </button>
-
-              {/* Tab 3: Realized Trades & Charts */}
-              <button
-                type="button"
-                onClick={() => handleSetDashboardTab('charts')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  dashboardTab === 'charts'
-                    ? 'bg-blue-500/25 text-blue-200 border border-blue-400/60 shadow-sm ring-1 ring-blue-400/40'
-                    : 'bg-white/5 text-slate-400 hover:text-white border border-white/5'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${dashboardTab === 'charts' ? 'bg-blue-400 ring-2 ring-blue-400/50' : 'border border-slate-500'}`} />
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>{t('రియలైజ్డ్ ట్రేడ్స్ & చార్టులు', 'Realized Trades & Charts')}</span>
-              </button>
-
-              {/* Tab 4: AI Brain & Automation */}
-              <button
-                type="button"
-                onClick={() => handleSetDashboardTab('brain')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  dashboardTab === 'brain'
-                    ? 'bg-violet-500/25 text-violet-200 border border-violet-400/60 shadow-sm ring-1 ring-violet-400/40'
-                    : 'bg-white/5 text-slate-400 hover:text-white border border-white/5'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${dashboardTab === 'brain' ? 'bg-violet-400 ring-2 ring-violet-400/50' : 'border border-slate-500'}`} />
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{t('AGI బ్రెయిన్ & ఆటోమేషన్', 'AGI Brain & Automation')}</span>
-              </button>
-            </div>
-
-            {/* Right: Multi-Tab Split Mode and Show All buttons (Desktop only) */}
-            <div className="hidden md:flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
-              <button
-                type="button"
-                onClick={() => handleSetDashboardTab(dashboardTab === 'split' ? 'ledger' : 'split')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  dashboardTab === 'split'
-                    ? 'bg-amber-500/25 text-amber-200 border border-amber-400/60 shadow-sm ring-1 ring-amber-400/40'
-                    : 'bg-white/5 text-slate-400 hover:text-white border border-white/5'
-                }`}
-                title={t('రెండు ట్యాబ్స్ పక్కపక్కనే ఒకేసారి తెరవండి', 'Open 2 tabs side-by-side simultaneously')}
-              >
-                <Columns className="w-3.5 h-3.5" />
-                <span>{t('⚡ స్ప్లిట్ 2 ట్యాబ్స్', '⚡ Split 2 Tabs')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSetDashboardTab(dashboardTab === 'all' ? 'ledger' : 'all')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  dashboardTab === 'all'
-                    ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/60 shadow-sm ring-1 ring-indigo-400/40'
-                    : 'bg-white/5 text-slate-400 hover:text-white border border-white/5'
-                }`}
-                title={t('అన్ని మోడ్యూల్స్ ఒకే పేజీలో వరుసగా చూడండి', 'View all modules sequentially')}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>{t('అన్నీ (All)', 'All')}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Tab 1 Content: 15-Day Daily Ledger (Day 17 at Top) */}
-          {dashboardTab === 'ledger' && renderTabContent('ledger')}
-
-          {/* Tab 2 Content: Live Trading & Scanner */}
-          {dashboardTab === 'trading' && renderTabContent('trading')}
-
-          {/* Tab 3 Content: Realized Trades & Charts */}
-          {dashboardTab === 'charts' && renderTabContent('charts')}
-
-          {/* Tab 4 Content: AI Brain & Automation */}
-          {dashboardTab === 'brain' && renderTabContent('brain')}
-
-          {/* Tab 5 Content: Options Trading Desk (F&O Virtual Desk) */}
-          {dashboardTab === 'options' && renderTabContent('options')}
-
-          {/* Multi-Tab Split Mode: 2 Tabs Side-by-Side (or stacked on mobile) */}
-          {dashboardTab === 'split' && (
-            <div className="space-y-4 animate-fade-in">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-900/80 border border-amber-500/30">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl reflect-card">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-amber-300">
+                  <span className="text-xs font-bold text-[#ba9cff]">
                     {t('ఎడమ ప్యానెల్ (Left):', 'Left Pane:')}
                   </span>
                   <select
                     value={splitLeftTab}
                     onChange={(e) => setSplitLeftTab(e.target.value as any)}
-                    className="bg-slate-800 text-white text-xs rounded-lg px-2.5 py-1 border border-white/10"
+                    className="bg-[#030014] text-white text-xs rounded-lg px-2.5 py-1 border border-white/10"
                   >
                     <option value="ledger">📑 Daily Ledger</option>
                     <option value="trading">⚡ Live Trading & Scanner</option>
@@ -530,13 +605,13 @@ const MainContent: React.FC = () => {
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-amber-300">
+                  <span className="text-xs font-bold text-[#ba9cff]">
                     {t('కుడి ప్యానెల్ (Right):', 'Right Pane:')}
                   </span>
                   <select
                     value={splitRightTab}
                     onChange={(e) => setSplitRightTab(e.target.value as any)}
-                    className="bg-slate-800 text-white text-xs rounded-lg px-2.5 py-1 border border-white/10"
+                    className="bg-[#030014] text-white text-xs rounded-lg px-2.5 py-1 border border-white/10"
                   >
                     <option value="options">⚡ NIFTY Options Desk</option>
                     <option value="trading">⚡ Live Trading & Scanner</option>
@@ -555,17 +630,14 @@ const MainContent: React.FC = () => {
                   {renderTabContent(splitRightTab)}
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* All Modules View */}
-          {dashboardTab === 'all' && (
-            <div className="space-y-5 animate-fade-in">
-              {renderTabContent('ledger')}
-              {renderTabContent('trading')}
-              {renderTabContent('charts')}
-              {renderTabContent('brain')}
-              {renderTabContent('options')}
+              <button
+                type="button"
+                onClick={() => handleSetDashboardTab('all')}
+                className="px-3 py-1.5 rounded-full reflect-btn text-xs font-bold text-white cursor-pointer"
+              >
+                {t('← 3-కాలమ్ వర్క్‌స్పేస్ కు వెళ్ళండి', '← Back to 3-Column Workspace')}
+              </button>
             </div>
           )}
         </div>

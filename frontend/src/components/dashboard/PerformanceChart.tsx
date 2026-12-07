@@ -217,8 +217,8 @@ export const PerformanceChart: React.FC = () => {
               <path
                 d={netPath}
                 fill="none"
-                stroke="#06B6D4"
-                strokeWidth="1.8"
+                stroke="#9382ff"
+                strokeWidth="1.9"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -226,7 +226,7 @@ export const PerformanceChart: React.FC = () => {
               {/* Day Nodes on SVG */}
               {points.map((p) => {
                 const isSelected = activePoint && activePoint.day_number === p.day_number;
-                const fill = p.net_pnl > 0 ? '#10B981' : p.net_pnl < 0 ? '#F43F5E' : '#06B6D4';
+                const fill = p.net_pnl > 0 ? '#10B981' : p.net_pnl < 0 ? '#F43F5E' : '#ba9cff';
 
                 return (
                   <g key={p.day_number}>
@@ -260,7 +260,7 @@ export const PerformanceChart: React.FC = () => {
                     y1="0"
                     x2={activePoint.x}
                     y2="100"
-                    stroke="rgba(6, 182, 212, 0.4)"
+                    stroke="rgba(186, 156, 255, 0.45)"
                     strokeDasharray="1,1"
                     strokeWidth="0.5"
                   />

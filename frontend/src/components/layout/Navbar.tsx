@@ -57,28 +57,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
   ];
 
   return (
-    <header className="hidden md:block sticky top-0 z-40 bg-[#030014]/88 backdrop-blur-xl border-b border-purple-400/15">
+    <header className="hidden md:block sticky top-0 z-40 bg-[#030014]/10 backdrop-blur-xl border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Brand */}
           <div className="flex items-center gap-2.5 cursor-pointer shrink-0" onClick={() => setActiveTab('dashboard')}>
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-accent-blue via-accent-violet to-accent-cyan p-[1px] shadow-glass-glow-blue">
-              <div className="w-full h-full bg-[#080B12] rounded-[11px] flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 text-accent-cyan" />
+            <div className="w-8 h-8 rounded-xl reflect-btn p-[1px]">
+              <div className="w-full h-full bg-[#030014]/80 rounded-[10px] flex items-center justify-center">
+                <TrendingUp className="w-4 h-4 text-[#ba9cff]" />
               </div>
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm tracking-tight text-white">AutoPilot</span>
-                <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                <span className="font-bold text-sm tracking-tight reflect-heading">AutoPilot</span>
+                <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.2 rounded-full bg-[#9382ff]/15 text-[#ba9cff] border border-[#ba9cff]/30">
                   AI Finance
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Desktop Navigation: 2 Master Hubs (1. Main Trading | 2. Options Trading) */}
-          <nav className="hidden md:flex items-center gap-2 bg-slate-900/90 p-1 rounded-xl border border-white/10 shadow-lg">
+          {/* Desktop Navigation: Centered Floating Pill Bar */}
+          <nav className="hidden md:flex items-center gap-1.5 bg-[#ffffff05] px-2 py-1 rounded-full border border-white/[0.08] backdrop-blur-md">
             {/* Master Tab 1: Main Equity Trading */}
             <button
               type="button"
@@ -86,16 +86,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
                 setActiveTab('dashboard');
                 setShowMoreMenu(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'dashboard'
-                  ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-cyan-500/20 border border-cyan-400/50'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 shadow-[0_0_16px_rgba(147,130,255,0.22)]'
+                  : 'text-[#efedfd99] hover:text-white hover:bg-white/5 border border-transparent'
               }`}
             >
-              <Activity className="w-3.5 h-3.5" />
+              <Activity className="w-3.5 h-3.5 text-[#ba9cff]" />
               <span>1. {t('మెయిన్ ట్రేడింగ్', 'Main Trading')}</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
-                activeTab === 'dashboard' ? 'bg-white/20 text-white font-bold' : 'bg-slate-800 text-slate-400'
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                activeTab === 'dashboard' ? 'bg-[#9382ff]/25 text-[#f4f0ff]' : 'bg-white/5 text-[#efedfd99]'
               }`}>
                 {t('ఈక్విటీ', 'Equity')}
               </span>
@@ -108,16 +108,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
                 setActiveTab('options');
                 setShowMoreMenu(false);
               }}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'options'
-                  ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md shadow-amber-500/20 border border-amber-400/50'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40 shadow-[0_0_16px_rgba(147,130,255,0.22)]'
+                  : 'text-[#efedfd99] hover:text-white hover:bg-white/5 border border-transparent'
               }`}
             >
-              <Activity className="w-3.5 h-3.5 text-amber-300" />
+              <Activity className="w-3.5 h-3.5 text-[#e59cff]" />
               <span>2. {t('ఆప్షన్స్ ట్రేడింగ్', 'Options Trading')}</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
-                activeTab === 'options' ? 'bg-white/20 text-white font-bold' : 'bg-amber-500/10 text-amber-300'
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                activeTab === 'options' ? 'bg-[#9382ff]/25 text-[#f4f0ff]' : 'bg-white/5 text-[#ba9cff]'
               }`}>
                 {t('F&O నిఫ్టీ', 'F&O')}
               </span>
@@ -128,10 +128,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
               <button
                 type="button"
                 onClick={() => setShowMoreMenu(prev => !prev)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   MORE_HUBS.some(h => h.id === activeTab)
-                    ? 'bg-slate-800 text-cyan-300 border border-cyan-500/30'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-[#9382ff]/20 text-[#ba9cff] border border-[#ba9cff]/35'
+                    : 'text-[#efedfd99] hover:text-white hover:bg-white/5 border border-transparent'
                 }`}
               >
                 <span>{t('మరిన్ని టూల్స్', 'More Tools')}</span>

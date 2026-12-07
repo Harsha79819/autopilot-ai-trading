@@ -65,18 +65,18 @@ export const HeroPortfolioCard: React.FC = () => {
       <div className="relative z-10 flex flex-col gap-4">
         {/* Top Row: Portfolio Title + Total Value + Quick Deploy Button */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+          <div className="pl-3 border-l-2 border-[#9382ff]">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-[#efedfd99] uppercase tracking-wider">
                 {t('మొత్తం పోర్ట్‌ఫోలియో విలువ', 'Total Portfolio Value')}
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#9382ff]/15 text-[#ba9cff] border border-[#ba9cff]/30">
                 Live Ledger
               </span>
             </div>
 
             <div className="flex items-baseline gap-3 mt-0.5">
-              <div className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight text-white leading-tight">
+              <div className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight reflect-heading leading-tight">
                 {formatINR(metrics.total_portfolio_value)}
               </div>
 
