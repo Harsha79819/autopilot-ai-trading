@@ -19,7 +19,8 @@ import {
   Settings,
   MessageSquare,
   User,
-  Sparkles
+  Sparkles,
+  BookOpen
 } from 'lucide-react';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -37,6 +38,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenWhatsApp
   const ALL_DRAWER_VIEWS = [
     { id: 'dashboard', labelTe: '1. ఓవర్‌వ్యూ డ్యాష్‌బోర్డ్', labelEn: 'Overview Dashboard', icon: Activity },
     { id: 'options', labelTe: '2. F&O ఆప్షన్స్ ట్రేడింగ్ డెస్క్', labelEn: 'Options Trading Desk', icon: Zap },
+    { id: 'journal-notes', labelTe: 'జర్నల్ & డైలీ నోట్స్', labelEn: 'Journal & Notes', icon: BookOpen },
     { id: 'ai-adviser', labelTe: 'AI కోపైలట్ & సలహాదారు', labelEn: 'AI Copilot & Advisor', icon: BrainCircuit },
     { id: 'markets', labelTe: 'NSE ఈక్విటీస్ & మార్కెట్స్', labelEn: 'NSE Equities & Markets', icon: TrendingUp },
     { id: 'watchlist', labelTe: 'కస్టమ్ వాచ్‌లిస్ట్', labelEn: 'Custom Watchlist', icon: Star },
@@ -57,15 +59,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenWhatsApp
     <>
       {/* Mobile Drawer Slide-up Modal */}
       {showDrawer && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex flex-col justify-end p-2.5 animate-fade-in md:hidden">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 max-h-[82vh] overflow-y-auto space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <span className="font-bold text-white text-sm">
+        <div className="fixed inset-0 z-50 bg-[#030014]/85 backdrop-blur-md flex flex-col justify-end p-3 animate-fade-in md:hidden">
+          <div className="bg-[#060314] border border-white/[0.08] rounded-3xl p-4 max-h-[82vh] overflow-y-auto space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+              <span className="font-semibold text-[#f4f0ff] text-sm">
                 {t('అన్ని ప్లాట్‌ఫామ్ విభాగాలు', 'All Institutional Views & Tools')}
               </span>
               <button
                 onClick={() => setShowDrawer(false)}
-                className="p-1.5 rounded-full bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="p-2 rounded-full bg-white/[0.05] text-[#efedfd99] hover:text-[#f4f0ff] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -78,9 +80,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenWhatsApp
                   setShowDrawer(false);
                   onOpenProfile();
                 }}
-                className="w-full flex items-center justify-center gap-2 p-3 rounded-2xl text-xs font-bold text-cyan-300 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 transition-all cursor-pointer shadow-md"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 p-3 rounded-2xl text-xs font-medium text-[#f4f0ff] reflect-btn transition-all cursor-pointer"
               >
-                <User className="w-4 h-4 text-cyan-400" />
+                <User className="w-4 h-4 text-[#ba9cff]" />
                 <span>{t('👤 యూజర్ ప్రొఫైల్ & సెట్టింగ్స్', '👤 User Profile & Settings')}</span>
               </button>
             )}
@@ -91,9 +93,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenWhatsApp
                 setShowDrawer(false);
                 window.dispatchEvent(new CustomEvent('open-product-tour'));
               }}
-              className="w-full flex items-center justify-center gap-2 p-2.5 rounded-2xl text-xs font-bold text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 transition-all cursor-pointer shadow-md"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 p-2.5 rounded-2xl text-xs font-medium text-[#efedfdb3] bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all cursor-pointer"
             >
-              <Compass className="w-4 h-4 text-amber-400" />
+              <Compass className="w-4 h-4 text-[#ba9cff]" />
               <span>{t('🎓 ఇంటరాక్టివ్ గైడెడ్ టూర్', '🎓 Guided Tour & Feature Walkthrough')}</span>
             </button>
 
@@ -117,16 +119,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenWhatsApp
                 <button
                   key={id}
                   onClick={() => {
-                    setActiveTab(id);
+                    if (id === 'journal-notes') {
+                      window.dispatchEvent(new CustomEvent('open-journal-notes'));
+                    } else {
+                      setActiveTab(id);
+                    }
                     setShowDrawer(false);
                   }}
-                  className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer ${
+                  className={`min-h-[44px] flex items-center gap-2 p-2.5 rounded-xl text-xs font-medium text-left transition-all cursor-pointer ${
                     activeTab === id
-                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                      : 'bg-slate-950/70 text-slate-300 hover:text-white border border-slate-800/80 hover:border-slate-700'
+                      ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40'
+                      : 'bg-white/[0.03] text-[#efedfdb3] hover:text-[#f4f0ff] border border-white/[0.06]'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0 text-cyan-400" />
+                  <Icon className="w-4 h-4 shrink-0 text-[#ba9cff]" />
                   <span className="truncate">{t(labelTe, labelEn)}</span>
                 </button>
               ))}

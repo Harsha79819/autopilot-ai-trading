@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { TradingProvider, useTrading } from './context/TradingContext';
@@ -28,6 +28,7 @@ import { OrderForm } from './components/orders/OrderForm';
 import { OrderHistory } from './components/orders/OrderHistory';
 import { AuditLogView } from './components/orders/AuditLogView';
 import { BacktestRunner } from './components/backtest/BacktestRunner';
+import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { RiskSettingsModal } from './components/risk/RiskSettingsModal';
 import { InvestModal } from './components/modals/InvestModal';
 import { WithdrawModal } from './components/modals/WithdrawModal';
@@ -37,23 +38,22 @@ import { AiChatModal } from './components/chat/AiChatModal';
 import { FloatingChatButton } from './components/chat/FloatingChatButton';
 import { VoiceConversationModal } from './components/voice/VoiceConversationModal';
 import { TradingJournalModal } from './components/journal/TradingJournalModal';
-import { JournalNotesView } from './components/journal/JournalNotesView';
-import { AiAdviserFullView } from './components/views/AiAdviserFullView';
-import { MarketsView } from './components/views/MarketsView';
-import { WatchlistView } from './components/views/WatchlistView';
-import { PortfolioDetailView } from './components/views/PortfolioDetailView';
-import { RiskCentreView } from './components/views/RiskCentreView';
-import { NewsResearchView } from './components/views/NewsResearchView';
-import { FinancialPlannerView } from './components/views/FinancialPlannerView';
-import { AlertsManagerView } from './components/views/AlertsManagerView';
-import { DocumentsView } from './components/views/DocumentsView';
-import { ReportsView } from './components/views/ReportsView';
-import { SettingsView } from './components/views/SettingsView';
-import { OrderBlockView } from './components/views/OrderBlockView';
-import { AiLearningView } from './components/views/AiLearningView';
+const JournalNotesView = lazy(() => import('./components/journal/JournalNotesView').then(m => ({ default: m.JournalNotesView })));
+const AiAdviserFullView = lazy(() => import('./components/views/AiAdviserFullView').then(m => ({ default: m.AiAdviserFullView })));
+const MarketsView = lazy(() => import('./components/views/MarketsView').then(m => ({ default: m.MarketsView })));
+const WatchlistView = lazy(() => import('./components/views/WatchlistView').then(m => ({ default: m.WatchlistView })));
+const RiskCentreView = lazy(() => import('./components/views/RiskCentreView').then(m => ({ default: m.RiskCentreView })));
+const NewsResearchView = lazy(() => import('./components/views/NewsResearchView').then(m => ({ default: m.NewsResearchView })));
+const FinancialPlannerView = lazy(() => import('./components/views/FinancialPlannerView').then(m => ({ default: m.FinancialPlannerView })));
+const AlertsManagerView = lazy(() => import('./components/views/AlertsManagerView').then(m => ({ default: m.AlertsManagerView })));
+const DocumentsView = lazy(() => import('./components/views/DocumentsView').then(m => ({ default: m.DocumentsView })));
+const ReportsView = lazy(() => import('./components/views/ReportsView').then(m => ({ default: m.ReportsView })));
+const SettingsView = lazy(() => import('./components/views/SettingsView').then(m => ({ default: m.SettingsView })));
+const OrderBlockView = lazy(() => import('./components/views/OrderBlockView').then(m => ({ default: m.OrderBlockView })));
+const AiLearningView = lazy(() => import('./components/views/AiLearningView').then(m => ({ default: m.AiLearningView })));
+const OptionsDeskView = lazy(() => import('./components/options/OptionsDeskView').then(m => ({ default: m.OptionsDeskView })));
 import { ProductTourModal } from './components/onboarding/ProductTourModal';
 import { ProCommandBar } from './components/dashboard/ProCommandBar';
-import { OptionsDeskView } from './components/options/OptionsDeskView';
 import { StrategyInfo } from './types';
 import { api } from './services/api';
 import { Sliders, TrendingUp, BarChart2, Layers, Receipt, Table, ShoppingCart, Radio, Sparkles, Activity, Columns, Zap, BookOpen, X, Search, Calendar } from 'lucide-react';
@@ -138,6 +138,7 @@ const MainContent: React.FC = () => {
   const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [showJournalModal, setShowJournalModal] = useState(false);
   const [showTourModal, setShowTourModal] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
 
   const refreshReflectionDates = () => {
     api.getDailyReflections()
@@ -160,12 +161,21 @@ const MainContent: React.FC = () => {
       handleSetDashboardTab('journal-notes');
     };
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+      }
+    };
+
     window.addEventListener('open-product-tour', handleOpenTour);
     window.addEventListener('open-journal-notes', handleOpenJournalNotes);
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       window.removeEventListener('open-product-tour', handleOpenTour);
       window.removeEventListener('open-journal-notes', handleOpenJournalNotes);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
@@ -411,9 +421,14 @@ const MainContent: React.FC = () => {
                     placeholder={t('వెతకండి... (Search)', 'Search...')}
                     className="w-full pl-8 pr-11 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs text-[#f4f0ff] placeholder-[#efedfd99] focus:outline-none focus:border-[#ba9cff]/40"
                   />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/[0.04] border border-white/[0.06] text-[#efedfd99]">
+                  <button
+                    type="button"
+                    onClick={() => setShowCommandPalette(true)}
+                    title="Open Command Palette (⌘K)"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/[0.06] hover:bg-[#9382ff]/25 border border-white/[0.08] text-[#ba9cff] cursor-pointer"
+                  >
                     ⌘K
-                  </span>
+                  </button>
                 </div>
 
                 <div className="border-t border-white/[0.06]" />
@@ -539,10 +554,12 @@ const MainContent: React.FC = () => {
                   </div>
                 )}
                 {dashboardTab === 'journal-notes' && (
-                  <JournalNotesView
-                    initialDate={selectedJournalDate}
-                    onReflectionSaved={refreshReflectionDates}
-                  />
+                  <Suspense fallback={<div className="py-12 text-center text-xs text-[#efedfd99]">Loading Journal &amp; Notes...</div>}>
+                    <JournalNotesView
+                      initialDate={selectedJournalDate}
+                      onReflectionSaved={refreshReflectionDates}
+                    />
+                  </Suspense>
                 )}
                 {dashboardTab === 'all' && (
                   <div className="space-y-4 animate-fade-in">
@@ -679,66 +696,82 @@ const MainContent: React.FC = () => {
 
       {/* Master Tab 2: Options Trading Desk (F&O Virtual Desk) */}
       {activeTab === 'options' && (
-        <div className="space-y-6 animate-fade-in">
-          <OptionsDeskView />
-        </div>
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Options Desk...</div>}>
+          <div className="space-y-6 animate-fade-in">
+            <OptionsDeskView />
+          </div>
+        </Suspense>
       )}
 
       {/* Tab: AI Adviser & Copilot (Hub 2) */}
-      {activeTab === 'ai-adviser' && <AiAdviserFullView />}
+      {activeTab === 'ai-adviser' && (
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading AI Copilot...</div>}>
+          <AiAdviserFullView />
+        </Suspense>
+      )}
 
       {/* Tab: Market Intelligence (Hub 3 - Consolidates Markets, Scanner, Watchlist, News) */}
       {(activeTab === 'markets' || activeTab === 'scanner' || activeTab === 'watchlist' || activeTab === 'research') && (
-        <div className="space-y-6 animate-fade-in">
-          <MarketsView />
-          <ScannerTable />
-          <NewsResearchView />
-          <WatchlistView />
-        </div>
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Market Intelligence...</div>}>
+          <div className="space-y-6 animate-fade-in">
+            <MarketsView />
+            <ScannerTable />
+            <NewsResearchView />
+            <WatchlistView />
+          </div>
+        </Suspense>
       )}
 
       {/* Tab: Risk & Performance Reports (Hub 4 - Consolidates Risk Centre, Reports, Strategies, Backtesting) */}
       {(activeTab === 'risk-centre' || activeTab === 'reports' || activeTab === 'strategies' || activeTab === 'backtest') && (
-        <div className="space-y-6 animate-fade-in">
-          <RiskCentreView />
-          <ReportsView />
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-white mb-1">
-              {t('క్వాంటిటేటివ్ స్ట్రాటజీ ల్యాబ్ & బ్యాక్‌టెస్ట్', 'Quantitative Strategy Lab & Backtesting')}
-            </h2>
-            <div className="grid grid-cols-1 gap-4">
-              {strategies.map((strat) => (
-                <StrategyCard key={strat.name} strategy={strat} />
-              ))}
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Risk &amp; Reports...</div>}>
+          <div className="space-y-6 animate-fade-in">
+            <RiskCentreView />
+            <ReportsView />
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white mb-1">
+                {t('క్వాంటిటేటివ్ స్ట్రాటజీ ల్యాబ్ & బ్యాక్‌టెస్ట్', 'Quantitative Strategy Lab & Backtesting')}
+              </h2>
+              <div className="grid grid-cols-1 gap-4">
+                {strategies.map((strat) => (
+                  <StrategyCard key={strat.name} strategy={strat} />
+                ))}
+              </div>
+              <CostGateWidget />
             </div>
-            <CostGateWidget />
+            <BacktestRunner />
           </div>
-          <BacktestRunner />
-        </div>
+        </Suspense>
       )}
 
       {/* Tab: Financial Tools & Settings (Hub 5 - Consolidates Planner, Alerts, Documents, Settings) */}
       {(activeTab === 'planner' || activeTab === 'alerts' || activeTab === 'documents' || activeTab === 'settings') && (
-        <div className="space-y-6 animate-fade-in">
-          <FinancialPlannerView />
-          <AlertsManagerView />
-          <DocumentsView />
-          <SettingsView />
-        </div>
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Tools...</div>}>
+          <div className="space-y-6 animate-fade-in">
+            <FinancialPlannerView />
+            <AlertsManagerView />
+            <DocumentsView />
+            <SettingsView />
+          </div>
+        </Suspense>
       )}
 
       {/* Tab: Live Order Block & Liquidity Terminal (SMC) */}
       {activeTab === 'orderblock' && (
-        <div className="space-y-6 animate-fade-in">
-          <OrderBlockView />
-        </div>
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Order Blocks...</div>}>
+          <div className="space-y-6 animate-fade-in">
+            <OrderBlockView />
+          </div>
+        </Suspense>
       )}
 
       {/* Tab: AI Learning Mechanism & Self-Correction Engine */}
       {activeTab === 'ai-learning' && (
-        <div className="space-y-6 animate-fade-in">
-          <AiLearningView />
-        </div>
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading AI Learning...</div>}>
+          <div className="space-y-6 animate-fade-in">
+            <AiLearningView />
+          </div>
+        </Suspense>
       )}
 
 
@@ -767,6 +800,22 @@ const MainContent: React.FC = () => {
         onClose={() => setShowTourModal(false)}
         onOpenVoice={() => setShowVoiceModal(true)}
         onOpenChat={() => setShowAiChatModal(true)}
+      />
+      <CommandPaletteModal
+        isOpen={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        onSelectDashboardSubTab={(tab) => handleSetDashboardTab(tab as DashboardSubTab)}
+        onSelectMasterTab={(tab) => setActiveTab(tab)}
+        onOpenJournalToday={() => {
+          const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+          setSelectedJournalDate(todayIst);
+          setActiveTab('dashboard');
+          handleSetDashboardTab('journal-notes');
+        }}
+        onOpenInvest={() => setShowInvestModal(true)}
+        onOpenRisk={() => setShowRiskModal(true)}
+        onOpenChat={() => setShowAiChatModal(true)}
+        onOpenVoice={() => setShowVoiceModal(true)}
       />
     </main>
   );

@@ -449,9 +449,32 @@ def get_daily_reflection(
         exclude_reflection_date=date_str,
         extra_symbols=symbols_on_date,
     )
+
+    suggested_draft = None
+    if ref is None and trades_on_date:
+        total_pnl = round(sum(float(tr.get("pnl") or 0.0) for tr in trades_on_date), 2)
+        wins = sum(1 for tr in trades_on_date if float(tr.get("pnl") or 0.0) > 0)
+        win_rate = round((wins / len(trades_on_date)) * 100.0, 1)
+        unique_syms = list(dict.fromkeys(symbols_on_date))[:6]
+        sym_links = " ".join(f"[[{s}]]" for s in unique_syms)
+        pnl_sign = "+" if total_pnl >= 0 else ""
+        suggested_draft = {
+            "title": f"15:15 IST Session Review — {date_str} ({pnl_sign}₹{total_pnl:.2f})",
+            "mood_or_discipline_tag": "Disciplined" if total_pnl >= 0 else "Choppy Market",
+            "content": (
+                f"## Session Summary ({date_str})\n"
+                f"- **Trades Executed:** {len(trades_on_date)} | **Win Rate:** {win_rate}% | **Net P&L:** {pnl_sign}₹{total_pnl:.2f}\n"
+                f"- **Instruments:** {sym_links}\n"
+                f"- **What worked:** \n"
+                f"- **Mistake / Lesson:** \n"
+                f"#session-review #1510-exit"
+            ),
+        }
+
     return {
         "reflection_date": date_str,
         "reflection": _serialize_reflection(ref) if ref else None,
+        "suggested_draft": suggested_draft,
         "backlinks": backlinks,
         "trades_on_date": trades_on_date,
     }

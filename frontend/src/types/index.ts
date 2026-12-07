@@ -751,6 +751,11 @@ export interface ReflectionTradeSummary {
 export interface DailyReflectionDetailResponse {
   reflection_date: string;
   reflection: DailyReflection | null;
+  suggested_draft?: {
+    title: string;
+    content: string;
+    mood_or_discipline_tag: string;
+  } | null;
   backlinks: {
     trade_notes: ReflectTradeNote[];
     reflections: DailyReflection[];

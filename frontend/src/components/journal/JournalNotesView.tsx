@@ -161,6 +161,7 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [isAutoDraft, setIsAutoDraft] = useState(false);
 
   // Trade Note Modal state for right-column trades
   const [noteModalTarget, setNoteModalTarget] = useState<{
@@ -198,10 +199,17 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
         setTitle(res.reflection.title || '');
         setContent(res.reflection.content || '');
         setMood(res.reflection.mood_or_discipline_tag || 'Disciplined');
+        setIsAutoDraft(false);
+      } else if (res.suggested_draft) {
+        setTitle(res.suggested_draft.title || '');
+        setContent(res.suggested_draft.content || '');
+        setMood(res.suggested_draft.mood_or_discipline_tag || 'Disciplined');
+        setIsAutoDraft(true);
       } else {
         setTitle('');
         setContent('');
         setMood('Disciplined');
+        setIsAutoDraft(false);
       }
     } catch (err) {
       console.error('Failed to load reflection detail:', err);
@@ -431,7 +439,14 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
                 <div className="text-lg sm:text-xl font-semibold text-[#f4f0ff] tracking-tight">
                   {formatReadableDate(selectedDate)}
                 </div>
-                <div className="text-[11px] font-mono text-[#efedfd99]">{selectedDate} · IST</div>
+                <div className="text-[11px] font-mono text-[#efedfd99] flex items-center gap-2">
+                  <span>{selectedDate} · IST</span>
+                  {isAutoDraft && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#9382ff]/15 border border-[#ba9cff]/30 text-[#ba9cff] text-[10px]">
+                      Auto-Draft (15:15 IST)
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

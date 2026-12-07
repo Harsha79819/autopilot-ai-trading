@@ -187,64 +187,63 @@ export const RealizedPnLCard: React.FC = () => {
 
         {/* View Mode Switcher: Records vs Calculator */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center p-1 rounded-xl bg-slate-950/80 border border-white/10 text-xs">
+          <div className="flex items-center p-1 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs">
             <button
               onClick={() => setActiveTab('records')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
                 activeTab === 'records'
-                  ? 'bg-blue-600/40 text-blue-200 border border-blue-500/40 shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff]'
               }`}
             >
-              <Receipt className="w-3.5 h-3.5" />
+              <Receipt className="w-3.5 h-3.5 text-[#ba9cff]" />
               <span>{t('వాస్తవ ట్రేడ్ల టేబుల్', 'Realized Table')}</span>
             </button>
             <button
               onClick={() => setActiveTab('calculator')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
                 activeTab === 'calculator'
-                  ? 'bg-emerald-600/40 text-emerald-200 border border-emerald-500/40 shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#9382ff]/20 text-[#f4f0ff] border border-[#ba9cff]/40'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff]'
               }`}
             >
-              <Calculator className="w-3.5 h-3.5" />
-              <span>{t('🧮 లైవ్ కాలిక్యులేటర్', '🧮 Live Calculator')}</span>
+              <Calculator className="w-3.5 h-3.5 text-[#ba9cff]" />
+              <span>{t('🧮 లైవ్ కాలిక్యులేటర్', 'Live Calculator')}</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* 🚀 HIGHLIGHT: "ఇప్పుడే మార్కెట్ నుండి ఎగ్జిట్ అయితే ఎంత లాభం?" (Instant Total Exit Net Profit) */}
-      <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-teal-950/60 to-slate-900 border border-emerald-500/40 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-full bg-emerald-500/10 blur-2xl pointer-events-none" />
+      {/* Instant Exit Net Profit Summary (Reflect Monochrome) */}
+      <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-white/[0.02] border border-white/[0.08] relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
           <div>
-            <div className="flex items-center gap-2 text-emerald-300 font-bold text-sm sm:text-base">
-              <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping" />
-              <span>{t('⚡ ఇప్పుడే మార్కెట్ నుండి ఎగ్జిట్ అయితే చేతికి వచ్చే నికర లాభం:', '⚡ If You Exit Market Right Now (Instant In-Hand Net Profit):')}</span>
+            <div className="flex items-center gap-2 text-[#f4f0ff] font-semibold text-sm sm:text-base">
+              <span className="flex h-2 w-2 rounded-full bg-[#ba9cff]" />
+              <span>{t('⚡ ఇప్పుడే మార్కెట్ నుండి ఎగ్జిట్ అయితే చేతికి వచ్చే నికర లాభం:', 'If You Exit Market Right Now (In-Hand Net Profit):')}</span>
             </div>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs text-[#efedfd99] mt-1">
               {t(
                 'మీరు ఇప్పుడే మార్కెట్ నుండి పూర్తిగా ఎగ్జిట్ అయితే (ఓపెన్ షేర్లన్నీ అమ్మేస్తే), డిపాజిట్ పోగా మీ చేతికి మిగిలే ఖచ్చితమైన లాభం.',
                 'If you exit the market right now (liquidating all open positions), this is your exact net profit over total deposits.'
               )}
             </p>
-            <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-400 flex-wrap">
-              <span>• {t('మొత్తం డిపాజిట్:', 'Total Capital Deposited:')} <strong className="text-white font-mono font-bold">{formatINR(totalDeposit)}</strong></span>
-              <span>• {t('బ్యాంకుకు వచ్చే మొత్తం క్యాష్:', 'Total Liquid Bank Balance:')} <strong className="text-emerald-300 font-mono font-bold">{formatINR(instantExitLiquidCash)}</strong></span>
-              <span>• {t('ఎగ్జిట్ ఛార్జీల అంచనా:', 'Est. Exit STT/Taxes:')} <strong className="text-amber-300 font-mono">~{formatINR(estimatedExitTaxes)}</strong></span>
+            <div className="flex items-center gap-3 mt-2 text-[11px] text-[#efedfd99] flex-wrap">
+              <span>• {t('మొత్తం డిపాజిట్:', 'Total Capital Deposited:')} <strong className="text-[#f4f0ff] font-mono font-semibold">{formatINR(totalDeposit)}</strong></span>
+              <span>• {t('బ్యాంకుకు వచ్చే మొత్తం క్యాష్:', 'Total Liquid Bank Balance:')} <strong className="text-[#ba9cff] font-mono font-semibold">{formatINR(instantExitLiquidCash)}</strong></span>
+              <span>• {t('ఎగ్జిట్ ఛార్జీల అంచనా:', 'Est. Exit STT/Taxes:')} <strong className="text-[#efedfdb3] font-mono">~{formatINR(estimatedExitTaxes)}</strong></span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0 bg-slate-950/80 p-3 sm:p-4 rounded-xl border border-emerald-500/40 shadow-lg">
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0 bg-[#060314]/80 p-3.5 sm:p-4 rounded-xl border border-white/[0.08]">
             <div className="text-right">
-              <div className="text-[10px] sm:text-xs text-slate-400 font-semibold uppercase tracking-wider">
+              <div className="text-[10px] sm:text-xs text-[#efedfd99] font-medium uppercase tracking-wider">
                 {t('చేతికి వచ్చే నికర లాభం (Net Profit)', 'In-Hand Net Profit')}
               </div>
-              <div className={`text-2xl sm:text-3xl font-extrabold font-mono ${instantExitNetProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <div className={`text-2xl sm:text-3xl font-bold font-mono ${instantExitNetProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {instantExitNetProfit >= 0 ? `+${formatINR(instantExitNetProfit)}` : formatINR(instantExitNetProfit)}
               </div>
-              <div className="text-[11px] font-bold text-emerald-300">
+              <div className={`text-[11px] font-semibold ${instantExitROI >= 0 ? 'text-emerald-400/90' : 'text-rose-400/90'}`}>
                 {instantExitROI >= 0 ? `+${instantExitROI.toFixed(2)}%` : `${instantExitROI.toFixed(2)}%`} ROI {t(`(పన్ను పోగా ${instantExitAfterTaxProfit >= 0 ? '+' : ''}${formatINR(instantExitAfterTaxProfit)})`, `(After Tax ${instantExitAfterTaxProfit >= 0 ? '+' : ''}${formatINR(instantExitAfterTaxProfit)})`)}
               </div>
             </div>
