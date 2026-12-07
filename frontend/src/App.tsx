@@ -275,7 +275,7 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <main className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 relative z-10 overflow-x-hidden">
+    <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 relative z-10 overflow-x-hidden space-y-5 sm:space-y-6">
       {/* Risk modal trigger floating button (Desktop only; mobile accesses via More -> Risk Centre) */}
       <button
         onClick={() => setShowRiskModal(true)}
@@ -488,7 +488,7 @@ const MainContent: React.FC = () => {
               </aside>
 
               {/* CENTER MAIN PANE (6 cols): Hero + Charts + Ledger / Modules */}
-              <div className="lg:col-span-6 p-5 sm:p-6 space-y-5 min-w-0">
+              <div className="lg:col-span-6 p-4 sm:p-6 space-y-6 sm:space-y-5 min-w-0">
                 {isExpandedHero && (
                   <div className="space-y-4 animate-fade-in">
                     <HeroPortfolioCard />

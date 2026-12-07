@@ -181,11 +181,11 @@ export const WelcomeLoginGate: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Content Sections */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-24">
+      {/* Main Content Sections (Golden Ratio φ=1.618 mobile vertical rhythm & breathing room) */}
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-5 sm:px-6 py-10 sm:py-16 space-y-20 sm:space-y-28">
         {/* SECTION 1: Centered Hero ("Think smarter. Trade faster") + Auth Card */}
-        <section className="relative space-y-14">
-          <ReflectCosmicCanvas className="absolute inset-x-0 -top-8 h-[560px] w-full opacity-90" />
+        <section className="relative space-y-12 sm:space-y-16">
+          <ReflectCosmicCanvas className="absolute inset-x-0 -top-8 h-[420px] sm:h-[560px] w-full opacity-90" />
           <div className="relative z-10 max-w-3xl mx-auto text-center space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[#efedfdb3] text-[11px] font-medium">
               <Sparkles className="w-3.5 h-3.5 text-[#ba9cff]" />
@@ -208,7 +208,7 @@ export const WelcomeLoginGate: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
             {/* Left: Complete 1px Crosshair Hairline Feature Grid (Reflect Style) */}
             <div className="lg:col-span-7 relative grid grid-cols-1 sm:grid-cols-2 border-y border-white/[0.06]">
               {/* Center + crosshair intersection marker on sm+ */}
@@ -336,7 +336,7 @@ export const WelcomeLoginGate: React.FC = () => {
         {/* SECTION 2: Reflect-Style Trading Academy with Real 3D Canvas Dotted Globe Background */}
         <section
           ref={secAcademy.ref}
-          className={`relative rounded-3xl py-14 px-4 sm:px-8 overflow-hidden border border-purple-400/15 bg-[#060218]/70 reveal-section ${
+          className={`relative rounded-3xl py-12 px-5 sm:py-16 sm:px-8 overflow-hidden border border-purple-400/15 bg-[#060218]/70 reveal-section ${
             secAcademy.visible ? 'is-visible' : ''
           }`}
         >

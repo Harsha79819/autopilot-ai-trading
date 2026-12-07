@@ -102,7 +102,7 @@ export const ReflectAISuperpowersSection: React.FC = () => {
     const timer = window.setInterval(() => {
       if (!isVisible || document.hidden) return;
       setActiveIdx((prev) => (prev + 1) % AI_MODULES.length);
-    }, 2400);
+    }, 2600);
 
     return () => {
       window.clearInterval(timer);
@@ -120,7 +120,7 @@ export const ReflectAISuperpowersSection: React.FC = () => {
   ];
 
   return (
-    <section ref={sectionRef} className="relative space-y-12 py-6">
+    <section ref={sectionRef} className="relative space-y-10 sm:space-y-12 py-6 sm:py-8">
       {/* Top Reflect Spire / Cusp Light Beam */}
       <div className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-[2px] h-24 bg-gradient-to-b from-transparent via-[#9cb2ff] to-[#ba9cff]/40 shadow-[0_0_24px_rgba(156,178,255,0.85)]" />
       <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 w-80 h-24 bg-[radial-gradient(ellipse_at_center,rgba(147,130,255,0.28)_0%,transparent_70%)]" />
@@ -144,9 +144,9 @@ export const ReflectAISuperpowersSection: React.FC = () => {
 
       {/* 2-Column Reflect Showcase: Left Heart-Core Radar | Right Live AI Stack + Calendar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Left: Heart-Core AI Neural Radar */}
-        <div className="lg:col-span-5 flex flex-col items-center space-y-4">
-          <div className="relative w-72 h-72 sm:w-80 sm:h-80 rounded-full border border-white/[0.06] bg-[#060314]/60 flex items-center justify-center overflow-hidden">
+        {/* Left: Heart-Core AI Neural Radar (Golden Ratio scaled on mobile) */}
+        <div className="lg:col-span-5 flex flex-col items-center space-y-5">
+          <div className="relative w-64 h-64 sm:w-80 sm:h-80 rounded-full border border-white/[0.06] bg-[#060314]/60 flex items-center justify-center overflow-hidden">
             {/* Concentric Radar Rings + Water Waves */}
             <div className="pointer-events-none absolute w-64 h-64 rounded-full border border-[#ba9cff]/15 animate-orbit-slow" />
             <div className="pointer-events-none absolute w-44 h-44 rounded-full border border-dashed border-[#9cb2ff]/25 animate-orbit-reverse" />

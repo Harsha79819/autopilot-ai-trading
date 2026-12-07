@@ -33,13 +33,14 @@ export const ReflectSecuritySection: React.FC = () => {
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     let width = 0;
     let height = 0;
 
-    // Pre-generate dense 20x7 monospace cipher grid cells
-    const ROWS = 20;
-    const COLS = 7;
+    // Pre-generate dense monospace cipher grid cells (lighter on mobile)
+    const ROWS = isMobile ? 14 : 18;
+    const COLS = isMobile ? 4 : 7;
     const grid = Array.from({ length: ROWS }, (_, r) =>
       Array.from({ length: COLS }, (__, c) => {
         const tok = CIPHER_TOKENS[(r * 5 + c * 3) % CIPHER_TOKENS.length];
@@ -59,24 +60,10 @@ export const ReflectSecuritySection: React.FC = () => {
     window.addEventListener('resize', resize);
 
     let isVisible = true;
-    let observer: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      observer = new IntersectionObserver(
-        (entries) => {
-          const vis = Boolean(entries[0]?.isIntersecting);
-          isVisible = vis;
-          if (vis) setBadgeDecoded(true);
-        },
-        { threshold: 0.15 }
-      );
-      observer.observe(section);
-    } else {
-      setBadgeDecoded(true);
-    }
-
     let waveRadius = 20;
-    let tick = 0;
+    let tickCount = 0;
     let rafId = 0;
+    let lastDraw = 0;
 
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
@@ -85,13 +72,12 @@ export const ReflectSecuritySection: React.FC = () => {
       const maxRadius = Math.hypot(cx, cy) + 80;
 
       if (!prefersReduced) {
-        waveRadius += 3.4;
+        waveRadius += 5.5;
         if (waveRadius > maxRadius) {
           waveRadius = 16;
         }
-        tick += 1;
-        // Periodically mutate a few characters for subtle live cipher feel
-        if (tick % 6 === 0) {
+        tickCount += 1;
+        if (tickCount % 4 === 0) {
           const rr = Math.floor(Math.random() * ROWS);
           const cc = Math.floor(Math.random() * COLS);
           const tok = CIPHER_TOKENS[Math.floor(Math.random() * CIPHER_TOKENS.length)];
@@ -112,48 +98,71 @@ export const ReflectSecuritySection: React.FC = () => {
         for (let c = 0; c < COLS; c++) {
           const x = (c + 0.5) * colStep;
           const dist = Math.hypot(x - cx, y - cy);
-
-          // Proximity to expanding radial water-wave crest
           const delta = Math.abs(dist - waveRadius);
           const waveIntensity = prefersReduced
             ? Math.max(0, 1 - dist / 220) * 0.65
             : Math.max(0, 1 - delta / bandWidth);
-
-          // Subtle static center halo behind the padlock
           const coreGlow = Math.max(0, 1 - dist / 150) * 0.35;
           const glow = Math.min(1, waveIntensity + coreGlow);
 
-          if (glow > 0.08) {
-            // Electric lavender / periwinkle illumination along the water-wave crest
-            const alpha = 0.16 + glow * 0.82;
-            ctx.fillStyle = `rgba(156, 178, 255, ${alpha.toFixed(2)})`;
-          } else {
-            // Dimmed #1a1535 resting baseline
-            ctx.fillStyle = 'rgba(138, 122, 224, 0.14)';
-          }
+          ctx.fillStyle =
+            glow > 0.08
+              ? `rgba(156, 178, 255, ${(0.16 + glow * 0.82).toFixed(2)})`
+              : 'rgba(138, 122, 224, 0.14)';
 
           ctx.fillText(grid[r][c], x, y);
         }
       }
+    };
 
-      if (!prefersReduced) {
-        rafId = window.requestAnimationFrame(() => {
-          if (isVisible && !document.hidden) {
-            draw();
-          } else {
-            window.setTimeout(() => {
-              rafId = window.requestAnimationFrame(draw);
-            }, 300);
-          }
-        });
+    const tick = (now: number) => {
+      if (!isVisible || document.hidden || prefersReduced) {
+        rafId = 0;
+        return;
+      }
+      if (now - lastDraw >= 40) {
+        lastDraw = now;
+        draw();
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (!prefersReduced && isVisible && !document.hidden && !rafId) {
+        rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const vis = Boolean(entries[0]?.isIntersecting);
+          isVisible = vis;
+          if (vis) {
+            setBadgeDecoded(true);
+            startLoop();
+          }
+        },
+        { threshold: 0.05 }
+      );
+      observer.observe(section);
+    } else {
+      setBadgeDecoded(true);
+    }
+
+    const onVisibility = () => {
+      if (!document.hidden && isVisible) startLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     draw();
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibility);
       observer?.disconnect();
     };
   }, []);
@@ -194,11 +203,11 @@ export const ReflectSecuritySection: React.FC = () => {
   ];
 
   return (
-    <section ref={sectionRef} className="relative py-12 sm:py-16 space-y-12 overflow-hidden">
+    <section ref={sectionRef} className="relative py-10 sm:py-16 space-y-10 sm:space-y-12 overflow-hidden">
       {/* Radial Cipher Matrix + Expanding Water-Wave Illumination Canvas */}
       <div className="relative flex flex-col items-center text-center">
         <div
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1100px] sm:w-[1440px] h-[520px] -z-0"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] sm:w-[1440px] h-[395px] sm:h-[520px] -z-0"
           style={{
             maskImage: 'radial-gradient(50% 50% at 50% 50%, #fff 58%, transparent 100%)',
             WebkitMaskImage: 'radial-gradient(50% 50% at 50% 50%, #fff 58%, transparent 100%)',
