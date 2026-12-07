@@ -1,10 +1,10 @@
 import React from 'react';
-import { ShieldCheck, Lock, KeyRound, EyeOff, Heart } from 'lucide-react';
+import { ShieldCheck, Lock, KeyRound, EyeOff } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
 /**
- * Reflect.app-inspired Security & Privacy section featuring an animated
- * Cosmic Globe with rotating orbital rings and a pulsing Heart/Shield Core.
+ * Reflect.app-inspired Privacy & Encryption section with a glowing radial Shield/Lock core
+ * and concentric radar rings, plus 4 crisp security pillars.
  */
 export const ReflectSecuritySection: React.FC = () => {
   const { t } = useLanguage();
@@ -34,37 +34,26 @@ export const ReflectSecuritySection: React.FC = () => {
 
   return (
     <section className="space-y-8">
-      {/* Centerpiece Cosmic Globe with Pulsing Heart Core */}
+      {/* Reflect Privacy Centerpiece: Glowing Shield/Lock Core + Concentric Radar Rings */}
       <div className="flex flex-col items-center text-center space-y-5">
-        <div className="relative w-52 h-52 sm:w-64 sm:h-64 flex items-center justify-center">
-          {/* Ambient Soft Radial Glow (pointer-events-none, static blur) */}
+        <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+          {/* Ambient Violet Radial Glow */}
           <div className="absolute inset-4 rounded-full bg-purple-600/25 blur-2xl pointer-events-none" />
 
-          {/* Outer Rotating Orbital Ring */}
-          <div className="absolute inset-0 rounded-full border border-purple-400/20 animate-orbit-slow pointer-events-none">
-            <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-purple-300 shadow-[0_0_14px_rgba(216,180,254,0.9)]" />
-            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-indigo-400/80" />
+          {/* Diagonal Subtle Light Beams */}
+          <div className="absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgba(167,139,250,0.14)_35deg,transparent_70deg,transparent_180deg,rgba(192,132,252,0.12)_215deg,transparent_250deg)] animate-orbit-slow pointer-events-none" />
+
+          {/* Outer & Middle Concentric Rings */}
+          <div className="absolute inset-1 rounded-full border border-purple-400/20 pointer-events-none" />
+          <div className="absolute inset-7 rounded-full border border-dashed border-violet-300/25 animate-orbit-reverse pointer-events-none">
+            <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-purple-300 shadow-[0_0_12px_rgba(216,180,254,0.9)]" />
           </div>
+          <div className="absolute inset-14 rounded-full border border-purple-400/25 pointer-events-none" />
 
-          {/* Middle Reverse Orbital Ring */}
-          <div className="absolute inset-5 rounded-full border border-dashed border-violet-300/25 animate-orbit-reverse pointer-events-none">
-            <span className="absolute top-1/2 -right-1 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-fuchsia-300 shadow-[0_0_12px_rgba(240,171,252,0.9)]" />
-          </div>
-
-          {/* Inner Cosmic Globe Sphere */}
-          <div className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full reflect-card flex items-center justify-center overflow-hidden shadow-[0_0_50px_rgba(124,58,237,0.38)]">
-            {/* Subtle Globe Latitude/Longitude SVG */}
-            <svg viewBox="0 0 120 120" className="absolute inset-0 w-full h-full opacity-35 pointer-events-none">
-              <circle cx="60" cy="60" r="52" fill="none" stroke="#c4b5fd" strokeWidth="0.7" />
-              <ellipse cx="60" cy="60" rx="28" ry="52" fill="none" stroke="#a78bfa" strokeWidth="0.7" />
-              <ellipse cx="60" cy="60" rx="52" ry="20" fill="none" stroke="#a78bfa" strokeWidth="0.7" />
-              <line x1="8" y1="60" x2="112" y2="60" stroke="#c4b5fd" strokeWidth="0.6" />
-              <line x1="60" y1="8" x2="60" y2="112" stroke="#c4b5fd" strokeWidth="0.6" />
-            </svg>
-
-            {/* Pulsing Heart-Core inside the Globe */}
-            <div className="relative z-10 w-14 h-14 rounded-2xl reflect-btn flex items-center justify-center animate-core-pulse">
-              <Heart className="w-7 h-7 text-white fill-purple-200/80" />
+          {/* Central Glowing Shield/Lock Emblem */}
+          <div className="relative z-10 w-20 h-20 rounded-2xl reflect-card flex items-center justify-center shadow-[0_0_45px_rgba(124,58,237,0.45)] animate-core-pulse">
+            <div className="w-12 h-12 rounded-xl reflect-btn flex items-center justify-center">
+              <Lock className="w-6 h-6 text-white" />
             </div>
           </div>
         </div>
