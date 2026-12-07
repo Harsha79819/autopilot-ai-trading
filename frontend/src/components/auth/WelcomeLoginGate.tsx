@@ -206,21 +206,19 @@ export const WelcomeLoginGate: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: 4 Feature Cards */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {/* Left: Borderless 1px Crosshair Hairline Feature Grid (Reflect Style) */}
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2">
               {FEATURES.map((f, idx) => {
                 const Icon = f.icon;
                 return (
                   <div
                     key={f.title}
-                    className={`reflect-card rounded-2xl p-5 space-y-2.5 reveal-stagger-${idx + 1}`}
+                    className={`p-5 sm:p-6 space-y-2.5 reveal-stagger-${idx + 1} ${
+                      idx % 2 === 0 ? 'sm:border-r sm:border-white/[0.06]' : ''
+                    } ${idx < 2 ? 'sm:border-b sm:border-white/[0.06]' : ''} border-b sm:border-b-0 border-white/[0.06] last:border-b-0`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#9382ff]/10 border border-[#ba9cff]/20 flex items-center justify-center">
-                        <Icon className="w-4 h-4 text-[#ba9cff]" />
-                      </div>
-                      <h3 className="text-xs font-semibold text-[#f4f0ff]">{f.title}</h3>
-                    </div>
+                    <Icon className="w-5 h-5 text-[#ba9cff] stroke-[1.5]" />
+                    <h3 className="text-xs font-semibold text-[#f4f0ff] pt-0.5">{f.title}</h3>
                     <p className="text-[11px] text-[#efedfd99] leading-relaxed">{f.desc}</p>
                   </div>
                 );
@@ -273,13 +271,13 @@ export const WelcomeLoginGate: React.FC = () => {
             </div>
           </div>
 
-          {/* Reflect Signature Glowing Product Preview Window directly beneath Eclipse Halo */}
+          {/* Reflect Signature Glowing Product Preview Window with Translucent Top & Bottom Fade */}
           <div className="relative">
             <div className="reflect-eclipse-halo" />
             <div className="reflect-eclipse-ring" />
             <div
               ref={secHeroPreview.ref}
-              className={`relative z-10 rounded-2xl border border-white/[0.08] bg-[#060314]/85 backdrop-blur-xl p-5 sm:p-6 overflow-hidden reveal-section ${
+              className={`relative z-10 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#060314]/55 via-[#060314]/85 to-[#030014] backdrop-blur-xl p-5 sm:p-6 overflow-hidden reveal-section ${
                 secHeroPreview.visible ? 'is-visible' : ''
               }`}
             >
@@ -317,6 +315,8 @@ export const WelcomeLoginGate: React.FC = () => {
                 </div>
               ))}
             </div>
+            {/* Reflect Signature Bottom Dissolve Gradient into #030014 */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#030014] via-[#030014]/65 to-transparent z-20" />
             </div>
           </div>
         </section>
