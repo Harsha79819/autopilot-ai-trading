@@ -3,8 +3,8 @@ import { ShieldCheck, Lock, KeyRound, EyeOff } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
 /**
- * Reflect.app-inspired Privacy & Encryption section with a glowing radial Shield/Lock core
- * and concentric radar rings, plus 4 crisp security pillars.
+ * Reflect.app-inspired Hardened Security & Privacy section featuring
+ * ultra-fine faded concentric radar rings, a top-down violet spotlight, and a brushed-glass Lock core.
  */
 export const ReflectSecuritySection: React.FC = () => {
   const { t } = useLanguage();
@@ -33,59 +33,60 @@ export const ReflectSecuritySection: React.FC = () => {
   ];
 
   return (
-    <section className="space-y-8">
-      {/* Reflect Privacy Centerpiece: Glowing Shield/Lock Core + Concentric Radar Rings */}
+    <section className="space-y-10">
+      {/* Architectural Privacy Radar & Brushed-Glass Lock Core */}
       <div className="flex flex-col items-center text-center space-y-5">
-        <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
-          {/* Ambient Violet Radial Glow */}
-          <div className="absolute inset-4 rounded-full bg-purple-600/25 blur-2xl pointer-events-none" />
+        <div
+          className="relative w-72 h-56 sm:w-96 sm:h-64 flex items-center justify-center overflow-hidden"
+          style={{
+            maskImage: 'radial-gradient(ellipse 72% 72% at 50% 50%, #000 35%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 72% 72% at 50% 50%, #000 35%, transparent 100%)',
+          }}
+        >
+          {/* Soft Top-Down Violet Spotlight Cone */}
+          <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-56 h-48 bg-gradient-to-b from-purple-400/25 via-violet-600/15 to-transparent blur-2xl" />
 
-          {/* Diagonal Subtle Light Beams */}
-          <div className="absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgba(167,139,250,0.14)_35deg,transparent_70deg,transparent_180deg,rgba(192,132,252,0.12)_215deg,transparent_250deg)] animate-orbit-slow pointer-events-none" />
+          {/* Fine 1px Hairline Concentric Radar Rings */}
+          <div className="pointer-events-none absolute w-72 h-72 rounded-full border border-purple-300/10" />
+          <div className="pointer-events-none absolute w-56 h-56 rounded-full border border-purple-300/15" />
+          <div className="pointer-events-none absolute w-40 h-40 rounded-full border border-purple-300/20" />
+          <div className="pointer-events-none absolute inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-purple-300/15 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 w-[1px] bg-gradient-to-b from-transparent via-purple-300/15 to-transparent" />
 
-          {/* Outer & Middle Concentric Rings */}
-          <div className="absolute inset-1 rounded-full border border-purple-400/20 pointer-events-none" />
-          <div className="absolute inset-7 rounded-full border border-dashed border-violet-300/25 animate-orbit-reverse pointer-events-none">
-            <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-purple-300 shadow-[0_0_12px_rgba(216,180,254,0.9)]" />
-          </div>
-          <div className="absolute inset-14 rounded-full border border-purple-400/25 pointer-events-none" />
-
-          {/* Central Glowing Shield/Lock Emblem */}
-          <div className="relative z-10 w-20 h-20 rounded-2xl reflect-card flex items-center justify-center shadow-[0_0_45px_rgba(124,58,237,0.45)] animate-core-pulse">
-            <div className="w-12 h-12 rounded-xl reflect-btn flex items-center justify-center">
-              <Lock className="w-6 h-6 text-white" />
-            </div>
+          {/* Brushed Dark-Glass Lock Emblem */}
+          <div className="relative z-10 w-20 h-20 rounded-2xl bg-gradient-to-b from-[#1A1038]/95 to-[#08041A]/95 border border-purple-300/25 flex items-center justify-center shadow-[0_18px_45px_rgba(0,0,0,0.75),0_0_40px_rgba(124,58,237,0.28),inset_0_1px_0_rgba(233,213,255,0.28)]">
+            <Lock className="w-8 h-8 text-purple-200 stroke-[1.6]" />
           </div>
         </div>
 
-        <div className="space-y-2 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-400/25 text-purple-200 text-[11px] font-semibold">
+        <div className="space-y-2.5 max-w-2xl">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-400/20 text-purple-200/90 text-[11px] font-medium">
             <ShieldCheck className="w-3.5 h-3.5 text-purple-300" />
-            <span>{t('హార్డ్‌న్డ్ సెక్యూరిటీ & ప్రైవసీ', 'Hardened Security & Privacy')}</span>
+            <span>{t('హార్డ్‌న్డ్ సెక్యూరిటీ & ప్రైవసీ', 'Encryption & Privacy')}</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-b from-white via-purple-100 to-purple-300/75 bg-clip-text text-transparent">
-            {t('మీ డేటా మరియు ట్రేడింగ్ పూర్తిగా సురక్షితం', 'Built with privacy & risk protection at the core')}
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.025em] bg-gradient-to-b from-white via-purple-100 to-purple-300/75 bg-clip-text text-transparent">
+            {t('మీ డేటా మరియు ట్రేడింగ్ పూర్తిగా సురక్షితం', 'Hardened security, built into every layer')}
           </h2>
-          <p className="text-xs sm:text-sm text-purple-100/65 leading-relaxed">
+          <p className="text-xs sm:text-sm text-purple-100/60 leading-relaxed">
             {t(
               'ప్రతి యూజర్ డేటా JWT ఆథెంటికేషన్, OTP వెరిఫికేషన్ మరియు PIN వాల్ట్‌తో వేరుగా భద్రపరచబడుతుంది.',
-              'Your trading history, capital vault, and analytics stay isolated behind JWT authentication, OTP verification, and automated risk guards.'
+              'Your trading history, capital vault, and analytics remain strictly isolated behind JWT sessions, OTP verification, and automated risk guards.'
             )}
           </p>
         </div>
       </div>
 
-      {/* 4 Crisp Privacy & Security Pillar Cards */}
+      {/* 4 Crisp Architectural Pillar Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {SECURITY_PILLARS.map((item) => {
           const Icon = item.icon;
           return (
             <div key={item.title} className="reflect-card rounded-2xl p-4 space-y-2">
-              <div className="w-8 h-8 rounded-xl bg-purple-500/15 border border-purple-400/25 flex items-center justify-center">
-                <Icon className="w-4 h-4 text-purple-300" />
+              <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-400/20 flex items-center justify-center">
+                <Icon className="w-4 h-4 text-purple-200 stroke-[1.6]" />
               </div>
-              <h3 className="text-xs font-bold text-white">{item.title}</h3>
-              <p className="text-[11px] text-purple-100/65 leading-relaxed">{item.desc}</p>
+              <h3 className="text-xs font-semibold text-white">{item.title}</h3>
+              <p className="text-[11px] text-purple-100/60 leading-relaxed">{item.desc}</p>
             </div>
           );
         })}

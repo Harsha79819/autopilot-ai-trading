@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { GmailAuthPanel } from './GmailAuthPanel';
 import { ReflectSecuritySection } from './ReflectSecuritySection';
+import { ReflectDottedGlobe } from './ReflectDottedGlobe';
 
 /**
  * Lightweight IntersectionObserver hook for GPU-friendly scroll-reveal animations.
@@ -325,36 +326,16 @@ export const WelcomeLoginGate: React.FC = () => {
           </div>
         </section>
 
-        {/* SECTION 2: Reflect-Style Trading Academy with Large Dotted/Wireframe Cosmic Globe Background */}
+        {/* SECTION 2: Reflect-Style Trading Academy with Real 3D Canvas Dotted Globe Background */}
         <section
           ref={secAcademy.ref}
-          className={`relative rounded-3xl py-12 px-4 sm:px-8 overflow-hidden border border-purple-400/15 bg-[#060218]/65 reveal-section ${
+          className={`relative rounded-3xl py-14 px-4 sm:px-8 overflow-hidden border border-purple-400/15 bg-[#060218]/70 reveal-section ${
             secAcademy.visible ? 'is-visible' : ''
           }`}
         >
-          {/* Large Rotating Cosmic Wireframe + Dotted Globe Background (Reflect Academy Vibe) */}
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-35">
-            <div className="w-[460px] h-[460px] sm:w-[560px] sm:h-[560px] rounded-full bg-purple-700/20 blur-3xl absolute" />
-            <svg
-              viewBox="0 0 400 400"
-              className="w-[440px] h-[440px] sm:w-[540px] sm:h-[540px] animate-orbit-slow"
-            >
-              <defs>
-                <radialGradient id="academyGlobeGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#a855f7" stopOpacity="0.35" />
-                  <stop offset="70%" stopColor="#6366f1" stopOpacity="0.12" />
-                  <stop offset="100%" stopColor="#030014" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              <circle cx="200" cy="200" r="170" fill="url(#academyGlobeGlow)" stroke="#a78bfa" strokeOpacity="0.32" strokeWidth="1" strokeDasharray="3 5" />
-              <ellipse cx="200" cy="200" rx="170" ry="62" fill="none" stroke="#c4b5fd" strokeOpacity="0.24" strokeWidth="0.9" strokeDasharray="2 6" />
-              <ellipse cx="200" cy="200" rx="170" ry="120" fill="none" stroke="#c4b5fd" strokeOpacity="0.18" strokeWidth="0.9" />
-              <ellipse cx="200" cy="200" rx="68" ry="170" fill="none" stroke="#a78bfa" strokeOpacity="0.24" strokeWidth="0.9" strokeDasharray="2 6" />
-              <ellipse cx="200" cy="200" rx="125" ry="170" fill="none" stroke="#a78bfa" strokeOpacity="0.18" strokeWidth="0.9" />
-              <circle cx="200" cy="30" r="4" fill="#e9d5ff" />
-              <circle cx="370" cy="200" r="3.5" fill="#c084fc" />
-              <circle cx="65" cy="295" r="3" fill="#818cf8" />
-            </svg>
+          {/* Real 3D Rotating Dotted Globe Background */}
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-75">
+            <ReflectDottedGlobe className="translate-y-6 scale-95 sm:scale-110" />
           </div>
 
           <div className="relative z-10 space-y-8">
