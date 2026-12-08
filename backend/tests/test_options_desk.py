@@ -462,7 +462,13 @@ def test_options_adaptive_sl_wait_and_chart_endpoint(db, test_user, auth_headers
         db.refresh(pos)
         assert a2 == [] and pos.is_open is True
 
-        # Tick 3 sustained breach: exit confirmed
+        # Tick 3 before 180s wait elapses: still holds position
+        a2_early = OptionsEngine.update_positions_and_check_risk(db, test_user.id)
+        db.refresh(pos)
+        assert a2_early == [] and pos.is_open is True
+
+        # After 180s recovery window elapses with sustained breach: exit confirmed
+        OptionsEngine._sl_breach_state[pos.id]["first_ts"] -= 185.0
         a3 = OptionsEngine.update_positions_and_check_risk(db, test_user.id)
         db.refresh(pos)
         assert len(a3) == 1 and a3[0]["action"] == "STOP_LOSS"

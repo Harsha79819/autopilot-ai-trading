@@ -848,8 +848,8 @@ class OptionsEngine:
                 continue
 
             # Adaptive Market-Aware Stop-Loss Protection:
-            # - Immediate exit if drop >= 28% (catastrophe floor) or strong adverse spot move (>= 1.5% against direction)
-            # - For mild -20% to -28% shakeouts in calm markets, wait 20-45s (or 3 consecutive ticks) for bounce recovery
+            # - Immediate exit if drop >= 35% (catastrophe floor) or strong adverse spot move (>= 1.5% against direction)
+            # - For mild -20% to -35% shakeouts, wait 90-180s AND 3 ticks for bounce recovery before exiting
             if cur_price <= pos.stop_loss_premium:
                 loss_from_entry = (pos.entry_premium - cur_price) / pos.entry_premium if pos.entry_premium > 0 else 0.25
                 adverse_spot_move = (
@@ -857,7 +857,7 @@ class OptionsEngine:
                     or (pos.option_type.upper() == "PE" and change_pct >= 1.5)
                 )
                 now_ts = _time.time()
-                wait_window_secs = 20.0 if abs(change_pct) >= 0.8 else 45.0
+                wait_window_secs = 90.0 if abs(change_pct) >= 0.8 else 180.0
                 state = cls._sl_breach_state.get(pos.id)
                 if state is None:
                     state = {"first_ts": now_ts, "ticks": 1}
@@ -867,10 +867,9 @@ class OptionsEngine:
                 elapsed_breach = now_ts - state["first_ts"]
 
                 confirmed_exit = (
-                    loss_from_entry >= 0.28
+                    loss_from_entry >= 0.35
                     or adverse_spot_move
-                    or state["ticks"] >= 3
-                    or elapsed_breach >= wait_window_secs
+                    or (elapsed_breach >= wait_window_secs and state["ticks"] >= 3)
                 )
                 if not confirmed_exit:
                     pos.current_premium = cur_price
