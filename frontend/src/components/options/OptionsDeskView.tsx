@@ -193,6 +193,22 @@ export const OptionsDeskView: React.FC = () => {
   }, []);
 
   const hasOpenPosition = Boolean(portfolio?.open_positions && portfolio.open_positions.length > 0);
+  const syncedPositionIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const openPos = portfolio?.open_positions && portfolio.open_positions.length > 0
+      ? portfolio.open_positions[0]
+      : null;
+    if (openPos && openPos.id !== syncedPositionIdRef.current) {
+      syncedPositionIdRef.current = openPos.id;
+      if (openPos.underlying && openPos.underlying !== selectedUnderlying) {
+        activeUnderlyingRef.current = openPos.underlying;
+        setSelectedUnderlying(openPos.underlying);
+      }
+    } else if (!openPos) {
+      syncedPositionIdRef.current = null;
+    }
+  }, [portfolio?.open_positions, selectedUnderlying]);
 
   useEffect(() => {
     activeUnderlyingRef.current = selectedUnderlying;
@@ -636,6 +652,17 @@ export const OptionsDeskView: React.FC = () => {
                   </span>
                 </div>
               </div>
+
+              {activePosition.underlying !== selectedUnderlying && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectUnderlying(activePosition.underlying)}
+                  className="px-3 py-2 bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-200 text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <BarChart2 className="w-3.5 h-3.5" />
+                  {t('చార్ట్ చూడండి', 'View Graph')}
+                </button>
+              )}
 
               <button
                 disabled={actionLoading}
