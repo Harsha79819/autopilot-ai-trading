@@ -2046,13 +2046,16 @@ class OptionsEngine:
 
     @classmethod
     def get_whatsapp_config(cls, db: Session, user_id: int) -> Dict[str, Any]:
-        """Fetch current WhatsApp notification settings."""
+        """Fetch current WhatsApp notification settings (with .env fallback so secrets stay out of git)."""
+        from backend.app.config import settings
         portfolio = cls.get_or_create_portfolio(db, user_id)
-        token = getattr(portfolio, "whatsapp_access_token", "") or ""
+        token = (getattr(portfolio, "whatsapp_access_token", "") or "").strip() or (settings.WHATSAPP_ACCESS_TOKEN or "").strip()
+        phone = (getattr(portfolio, "whatsapp_phone", "") or "").strip() or (settings.WHATSAPP_ALERT_PHONE or "").strip()
+        phone_id = (getattr(portfolio, "whatsapp_phone_number_id", "") or "").strip() or (settings.WHATSAPP_PHONE_NUMBER_ID or "").strip()
         return {
-            "whatsapp_phone": getattr(portfolio, "whatsapp_phone", "") or "",
-            "whatsapp_phone_number_id": getattr(portfolio, "whatsapp_phone_number_id", "") or "",
-            "has_meta_token": bool(token.strip()),
+            "whatsapp_phone": phone,
+            "whatsapp_phone_number_id": phone_id,
+            "has_meta_token": bool(token),
             "whatsapp_api_key": getattr(portfolio, "whatsapp_api_key", "") or "",
             "whatsapp_provider": getattr(portfolio, "whatsapp_provider", "META_CLOUD_API") or "META_CLOUD_API",
             "whatsapp_alerts_enabled": bool(getattr(portfolio, "whatsapp_alerts_enabled", True))

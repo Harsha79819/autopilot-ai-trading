@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     ANGEL_ONE_MPIN: str = ""
     ANGEL_ONE_TOTP_TOKEN: str = ""
 
+    # WhatsApp Meta Cloud API (keep in .env / Render Env Vars, never commit to DB in git)
+    WHATSAPP_ACCESS_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_ALERT_PHONE: str = ""
+
     # Risk Management Defaults & Position Sizing
     CAPITAL_DEPLOYMENT_MODE: str = "FULL_UTILIZATION"  # "FULL_UTILIZATION" | "CONSERVATIVE_SPLIT"
     MAX_POSITION_SIZE_PCT: float = 95.0    # Deploys up to 95% of available cash into highest-conviction setup (5% cash buffer)

@@ -709,27 +709,29 @@ class WhatsAppAlertService:
         delivery_provider = "WHATSAPP_LINK"
 
         try:
+            from backend.app.config import settings
             from backend.app.models.options_models import OptionsPortfolio
             opt = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == user_id).first()
-            if opt:
-                meta_token = getattr(opt, "whatsapp_access_token", None)
-                meta_phone_id = getattr(opt, "whatsapp_phone_number_id", None)
-                if meta_token and meta_phone_id and meta_token.strip() and meta_phone_id.strip():
-                    meta_res = cls.send_meta_cloud_api(phone, message, meta_token, meta_phone_id)
-                    if meta_res.get("success"):
-                        direct_sent = True
-                        direct_resp = meta_res
-                        delivery_provider = "META_CLOUD_API"
+            meta_token = (getattr(opt, "whatsapp_access_token", None) or "").strip() or (settings.WHATSAPP_ACCESS_TOKEN or "").strip()
+            meta_phone_id = (getattr(opt, "whatsapp_phone_number_id", None) or "").strip() or (settings.WHATSAPP_PHONE_NUMBER_ID or "").strip()
+            if not phone:
+                phone = (settings.WHATSAPP_ALERT_PHONE or "").strip()
+            if meta_token and meta_phone_id:
+                meta_res = cls.send_meta_cloud_api(phone, message, meta_token, meta_phone_id)
+                if meta_res.get("success"):
+                    direct_sent = True
+                    direct_resp = meta_res
+                    delivery_provider = "META_CLOUD_API"
 
-                        # Only attach audio voice note on explicit WHATSAPP_TEST to avoid 2x Meta API quota burn
-                        if category == "WHATSAPP_TEST":
-                            try:
-                                audio_res = cls.send_meta_voice_note(phone, message, meta_token, meta_phone_id)
-                                direct_resp["audio_voice_note"] = audio_res
-                            except Exception as ae:
-                                logger.warning(f"Voice note delivery skipped: {ae}")
-                elif not api_key and getattr(opt, "whatsapp_api_key", None):
-                    api_key = opt.whatsapp_api_key.strip()
+                    # Only attach audio voice note on explicit WHATSAPP_TEST to avoid 2x Meta API quota burn
+                    if category == "WHATSAPP_TEST":
+                        try:
+                            audio_res = cls.send_meta_voice_note(phone, message, meta_token, meta_phone_id)
+                            direct_resp["audio_voice_note"] = audio_res
+                        except Exception as ae:
+                            logger.warning(f"Voice note delivery skipped: {ae}")
+            elif opt and not api_key and getattr(opt, "whatsapp_api_key", None):
+                api_key = opt.whatsapp_api_key.strip()
         except Exception as e:
             logger.debug(f"Credentials lookup error: {e}")
 

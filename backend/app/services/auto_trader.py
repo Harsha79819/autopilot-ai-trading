@@ -829,12 +829,15 @@ class AutoPilotRunner:
                                 f"━━━━━━━━━━━━━━━━━━\n"
                                 f"_AutoPilot AI • Risk Guardian_"
                             )
-                            if opt_port.whatsapp_phone_number_id and opt_port.whatsapp_access_token:
+                            meta_phone_id = (opt_port.whatsapp_phone_number_id or "").strip() or (getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
+                            meta_token = (opt_port.whatsapp_access_token or "").strip() or (getattr(settings, "WHATSAPP_ACCESS_TOKEN", "") or "").strip()
+                            meta_phone = (opt_port.whatsapp_phone or "").strip() or (getattr(settings, "WHATSAPP_ALERT_PHONE", "") or "").strip()
+                            if meta_phone_id and meta_token and meta_phone:
                                 WhatsAppAlertService.send_meta_cloud_api(
-                                    phone=opt_port.whatsapp_phone,
+                                    phone=meta_phone,
                                     message=halt_msg,
-                                    phone_number_id=opt_port.whatsapp_phone_number_id,
-                                    access_token=opt_port.whatsapp_access_token
+                                    phone_number_id=meta_phone_id,
+                                    access_token=meta_token
                                 )
                             db.add(NotificationLog(
                                 user_id=user.id,

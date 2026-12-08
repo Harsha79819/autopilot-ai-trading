@@ -434,9 +434,10 @@ class DailySchedulerService:
         text_message = payload["text"]
         voice_text = payload["voice"]
 
-        phone = opt_port.whatsapp_phone
-        phone_id = opt_port.whatsapp_phone_number_id
-        token = opt_port.whatsapp_access_token
+        from backend.app.config import settings
+        phone = (opt_port.whatsapp_phone or "").strip() or (settings.WHATSAPP_ALERT_PHONE or "").strip()
+        phone_id = (opt_port.whatsapp_phone_number_id or "").strip() or (settings.WHATSAPP_PHONE_NUMBER_ID or "").strip()
+        token = (opt_port.whatsapp_access_token or "").strip() or (settings.WHATSAPP_ACCESS_TOKEN or "").strip()
 
         # 1. Dispatch text via Meta Cloud API or CallMeBot
         if phone_id and token:
