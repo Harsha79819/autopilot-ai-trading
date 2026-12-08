@@ -266,6 +266,14 @@ export const OptionsDeskView: React.FC = () => {
     setOrderFeedback(null);
     try {
       const res = await api.squareOffOption(positionId);
+      setPortfolio((prev) =>
+        prev
+          ? {
+              ...prev,
+              open_positions: (prev.open_positions || []).filter((p) => p.id !== positionId),
+            }
+          : prev
+      );
       setOrderFeedback({
         type: 'success',
         message: res.message || t(
@@ -273,7 +281,7 @@ export const OptionsDeskView: React.FC = () => {
           'Position successfully squared off.'
         )
       });
-      await fetchData();
+      await fetchData(selectedUnderlying, false);
     } catch (err: any) {
       setOrderFeedback({
         type: 'error',

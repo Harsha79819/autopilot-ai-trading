@@ -1,20 +1,44 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { LogOut, RefreshCw } from 'lucide-react';
 import { useTrading } from '../../context/TradingContext';
 import { formatINR } from '../../utils/currency';
 import { useLanguage } from '../../context/LanguageContext';
+import { api } from '../../services/api';
+import { OptionPosition } from '../../types';
 
 export const OpenPositionsCard: React.FC = () => {
-  const { portfolio, placeOrder, refreshPortfolio } = useTrading();
+  const { portfolio, placeOrder, refreshPortfolio, lastPortfolioUpdate } = useTrading();
   const { t } = useLanguage();
-  const [exitingSymbol, setExitingSymbol] = useState<string | null>(null);
+  const [optionPositions, setOptionPositions] = useState<OptionPosition[]>([]);
+  const [exitingKey, setExitingKey] = useState<string | null>(null);
   const [exitFeedback, setExitFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const positions = portfolio?.positions || [];
-  const hasLivePositions = positions.length > 0;
+  const fetchOptionPositions = useCallback(async () => {
+    try {
+      const optPort = await api.getOptionsPortfolio();
+      setOptionPositions(optPort?.open_positions || []);
+    } catch {
+      // Ignore transient options portfolio fetch errors
+    }
+  }, []);
 
-  const handleExitPosition = async (symbol: string, quantity: number) => {
-    setExitingSymbol(symbol);
+  useEffect(() => {
+    fetchOptionPositions();
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        fetchOptionPositions();
+      }
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [fetchOptionPositions, lastPortfolioUpdate]);
+
+  const equityPositions = portfolio?.positions || [];
+  const totalCount = equityPositions.length + optionPositions.length;
+  const hasLivePositions = totalCount > 0;
+
+  const handleExitEquity = async (symbol: string, quantity: number) => {
+    const key = `EQ:${symbol}`;
+    setExitingKey(key);
     setExitFeedback(null);
     try {
       const res = await placeOrder({ symbol, side: 'SELL', quantity, order_type: 'MARKET' });
@@ -33,45 +57,67 @@ export const OpenPositionsCard: React.FC = () => {
     } catch (err: any) {
       setExitFeedback({ type: 'error', text: err?.message || 'Exit failed' });
     } finally {
-      setExitingSymbol(null);
+      setExitingKey(null);
+    }
+  };
+
+  const handleExitOption = async (pos: OptionPosition) => {
+    const key = `OPT:${pos.id}`;
+    setExitingKey(key);
+    setExitFeedback(null);
+    try {
+      const res = await api.squareOffOption(pos.id);
+      setOptionPositions((prev) => prev.filter((p) => p.id !== pos.id));
+      await Promise.all([fetchOptionPositions(), refreshPortfolio()]);
+      setExitFeedback({
+        type: 'success',
+        text: res?.message || t(`${pos.symbol} విజయవంతంగా ఎగ్జిట్ చేయబడింది!`, `Squared off ${pos.symbol}`),
+      });
+    } catch (err: any) {
+      setExitFeedback({ type: 'error', text: err?.message || 'Square-off failed' });
+    } finally {
+      setExitingKey(null);
     }
   };
 
   const handleExitAll = async () => {
-    setExitingSymbol('ALL');
+    setExitingKey('ALL');
     setExitFeedback(null);
     try {
-      for (const pos of positions) {
+      for (const pos of equityPositions) {
         const res = await placeOrder({ symbol: pos.symbol, side: 'SELL', quantity: pos.quantity, order_type: 'MARKET' });
         if (res?.status !== 'FILLED') {
           throw new Error(res?.rejection_reason || `Could not exit ${pos.symbol}`);
         }
       }
-      await refreshPortfolio();
+      for (const opt of optionPositions) {
+        await api.squareOffOption(opt.id);
+      }
+      setOptionPositions([]);
+      await Promise.all([refreshPortfolio(), fetchOptionPositions()]);
       setExitFeedback({
         type: 'success',
-        text: t('అన్ని ఈక్విటీ పొజిషన్లు స్క్వేర్-ఆఫ్ చేయబడ్డాయి!', 'All open equity positions squared off!'),
+        text: t('అన్ని పొజిషన్లు స్క్వేర్-ఆఫ్ చేయబడ్డాయి!', 'All open positions squared off!'),
       });
     } catch (err: any) {
-      await refreshPortfolio();
+      await Promise.all([refreshPortfolio(), fetchOptionPositions()]);
       setExitFeedback({ type: 'error', text: err?.message || 'Square-off all failed' });
     } finally {
-      setExitingSymbol(null);
+      setExitingKey(null);
     }
   };
 
-  // Reconcile dynamic gross, costs, net across all open positions
-  const grossPnl = hasLivePositions
-    ? positions.reduce((acc, pos) => acc + (pos.gross_pnl ?? pos.unrealized_pnl), 0)
-    : 0.0;
+  // Reconcile dynamic gross, costs, net across equity + options open positions
+  const eqGross = equityPositions.reduce((acc, pos) => acc + (pos.gross_pnl ?? pos.unrealized_pnl), 0);
+  const optGross = optionPositions.reduce((acc, pos) => acc + (pos.unrealized_pnl ?? 0), 0);
+  const grossPnl = eqGross + optGross;
 
-  const costs = hasLivePositions
-    ? positions.reduce((acc, pos) => acc + (pos.estimated_exit_costs ?? 0.0), 0)
-    : 0.0;
-
-  const netPnl = hasLivePositions
-    ? positions.reduce((acc, pos) => acc + (pos.net_pnl ?? ((pos.gross_pnl ?? pos.unrealized_pnl) - (pos.estimated_exit_costs ?? 0))), 0)
-    : 0.0;
+  const costs = equityPositions.reduce((acc, pos) => acc + (pos.estimated_exit_costs ?? 0.0), 0);
+  const eqNet = equityPositions.reduce(
+    (acc, pos) => acc + (pos.net_pnl ?? ((pos.gross_pnl ?? pos.unrealized_pnl) - (pos.estimated_exit_costs ?? 0))),
+    0
+  );
+  const netPnl = eqNet + optGross;
 
   return (
     <div className="flex flex-col justify-between space-y-3">
@@ -86,17 +132,17 @@ export const OpenPositionsCard: React.FC = () => {
             {hasLivePositions && (
               <button
                 type="button"
-                disabled={exitingSymbol !== null}
+                disabled={exitingKey !== null}
                 onClick={handleExitAll}
                 className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-50 border border-rose-500/30 text-rose-300 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
               >
-                {exitingSymbol === 'ALL' ? <RefreshCw className="w-3 h-3 animate-spin" /> : <LogOut className="w-3 h-3" />}
+                {exitingKey === 'ALL' ? <RefreshCw className="w-3 h-3 animate-spin" /> : <LogOut className="w-3 h-3" />}
                 <span>{t('అన్నీ ఎగ్జిట్', 'Exit All')}</span>
               </button>
             )}
             <span className="text-[11px] text-[#efedfd99] font-medium whitespace-nowrap">
               {hasLivePositions
-                ? `${positions.length} ${t('యాక్టివ్', 'active')}`
+                ? `${totalCount} ${t('యాక్టివ్', 'active')}`
                 : t('లేవు', '0 active')}
             </span>
           </div>
@@ -113,43 +159,82 @@ export const OpenPositionsCard: React.FC = () => {
           </div>
         )}
 
-        {/* Compact 2-Line Position Cards (Zero Horizontal Clipping) */}
+        {/* Compact 2-Line Position Cards (Equity + F&O Options, Zero Horizontal Clipping) */}
         <div className="divide-y divide-white/[0.06]">
           {hasLivePositions ? (
-            positions.map((pos) => {
-              const pnl = pos.net_pnl ?? pos.unrealized_pnl;
-              const isPos = pnl >= 0;
-              return (
-                <div key={pos.symbol} className="py-2.5 flex items-center justify-between gap-2 min-w-0">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f4f0ff] truncate">
-                      <span className="truncate">{pos.symbol}</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[#efedfdb3] shrink-0">
-                        {pos.quantity} sh
-                      </span>
+            <>
+              {optionPositions.map((opt) => {
+                const pnl = opt.unrealized_pnl ?? 0;
+                const isPos = pnl >= 0;
+                const key = `OPT:${opt.id}`;
+                return (
+                  <div key={key} className="py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f4f0ff] truncate">
+                        <span className="truncate">{opt.symbol}</span>
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#9382ff]/15 border border-[#ba9cff]/30 text-[#ba9cff] shrink-0">
+                          F&amp;O · {opt.quantity}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#efedfd99] mt-0.5 font-mono truncate">
+                        {formatINR(opt.entry_premium)} → {formatINR(opt.current_premium)}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-[#efedfd99] mt-0.5 font-mono truncate">
-                      {formatINR(pos.average_buy_price)} → {formatINR(pos.current_price)}
-                    </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className={`text-xs font-semibold font-mono text-right ${isPos ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      {isPos ? '+' : ''}
-                      {formatINR(pnl)}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className={`text-xs font-semibold font-mono text-right ${isPos ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {isPos ? '+' : ''}
+                        {formatINR(pnl)}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={exitingKey !== null}
+                        onClick={() => handleExitOption(opt)}
+                        className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {exitingKey === key ? '...' : t('ఎగ్జిట్', 'Exit')}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      disabled={exitingSymbol !== null}
-                      onClick={() => handleExitPosition(pos.symbol, pos.quantity)}
-                      className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {exitingSymbol === pos.symbol ? '...' : t('ఎగ్జిట్', 'Exit')}
-                    </button>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+
+              {equityPositions.map((pos) => {
+                const pnl = pos.net_pnl ?? pos.unrealized_pnl;
+                const isPos = pnl >= 0;
+                const key = `EQ:${pos.symbol}`;
+                return (
+                  <div key={key} className="py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f4f0ff] truncate">
+                        <span className="truncate">{pos.symbol}</span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[#efedfdb3] shrink-0">
+                          {pos.quantity} sh
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#efedfd99] mt-0.5 font-mono truncate">
+                        {formatINR(pos.average_buy_price)} → {formatINR(pos.current_price)}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className={`text-xs font-semibold font-mono text-right ${isPos ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {isPos ? '+' : ''}
+                        {formatINR(pnl)}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={exitingKey !== null}
+                        onClick={() => handleExitEquity(pos.symbol, pos.quantity)}
+                        className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {exitingKey === key ? '...' : t('ఎగ్జిట్', 'Exit')}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
           ) : (
             <div className="py-4 text-center text-xs text-[#efedfd99]">
               {t('ఓపెన్ పొజిషన్లు లేవు. స్కానర్ ఉత్తమ అవకాశాల కోసం వెతుకుతోంది.', 'No open positions. Scanner is evaluating market opportunities.')}

@@ -236,7 +236,16 @@ def square_off_position(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Square off active option position manually."""
+    """Square off active option position manually (strictly owned by current_user)."""
+    from backend.app.models.options_models import OptionPosition, OptionsPortfolio
+    owned = (
+        db.query(OptionPosition)
+        .join(OptionsPortfolio, OptionPosition.portfolio_id == OptionsPortfolio.id)
+        .filter(OptionPosition.id == position_id, OptionsPortfolio.user_id == current_user.id)
+        .first()
+    )
+    if not owned:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active option position not found.")
     try:
         res = OptionsEngine.square_off_position(
             db=db,
