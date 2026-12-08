@@ -457,14 +457,43 @@ export const OptionsDeskView: React.FC = () => {
               </button>
             </div>
 
-            <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white mt-2 tracking-tight flex flex-wrap items-center gap-2">
-              {chain?.underlying_name || chain?.underlying || 'NIFTY 50'} {t('ఆప్షన్స్ ట్రేడింగ్ డెస్క్', 'Options Trading Desk')}
-              <span className="hidden sm:inline text-xs font-normal text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded">
-                {t('(చిన్న & పెద్ద అన్ని స్టాక్స్)', '(Multi-Asset Stock & Index Options)')}
-              </span>
-            </h1>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white tracking-tight flex flex-wrap items-center gap-2">
+                {chain?.underlying_name || chain?.underlying || 'NIFTY 50'} {t('ఆప్షన్స్ ట్రేడింగ్ డెస్క్', 'Options Trading Desk')}
+                <span className="hidden sm:inline text-xs font-normal text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded">
+                  {t('(చిన్న & పెద్ద అన్ని స్టాక్స్)', '(Multi-Asset Stock & Index Options)')}
+                </span>
+              </h1>
 
-            <p className="hidden sm:block text-xs md:text-sm text-slate-300 mt-1">
+              {/* Prominent Auto-Buy Option ON / OFF Switch directly on the Trading Desk header */}
+              <button
+                type="button"
+                onClick={handleToggleAutopilot}
+                disabled={actionLoading}
+                className={`w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between sm:justify-center gap-2.5 cursor-pointer border shadow-md ${
+                  portfolio?.is_autopilot_enabled
+                    ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-400/50 shadow-emerald-950/40'
+                    : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border-rose-500/40'
+                }`}
+                title={t('ఆప్షన్స్ ఆటో-బై ఆన్ లేదా ఆఫ్ చేయండి', 'Turn Auto-Buy Options ON or OFF')}
+              >
+                <span className="flex items-center gap-2">
+                  <span className={`w-2.5 h-2.5 rounded-full ${
+                    portfolio?.is_autopilot_enabled ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'
+                  }`} />
+                  <span>{t('ఆటో-బై ఆప్షన్:', 'Auto-Buy Option:')}</span>
+                </span>
+                <span className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-black ${
+                  portfolio?.is_autopilot_enabled
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'bg-rose-500/30 text-rose-200'
+                }`}>
+                  {portfolio?.is_autopilot_enabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+
+            <p className="hidden sm:block text-xs md:text-sm text-slate-300 mt-1.5">
               {t(
                 'సెబీ 93% నష్టాల నివారణకు -20% కఠినమైన స్టాప్ లాస్ మరియు 15:10 IST స్క్వేర్-ఆఫ్ తో రక్షించబడిన నిబంధనలు.',
                 'Enforces SEBI top-7% investor rules: Strict -20% Stop-Loss, trailing gains, and mandatory 15:10 IST square-off against Theta decay.'
@@ -472,7 +501,7 @@ export const OptionsDeskView: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 bg-slate-900/90 border border-slate-700/60 p-3.5 rounded-xl shrink-0">
+          <div className="w-full lg:w-auto flex items-center justify-between lg:justify-end gap-3 bg-slate-900/90 border border-slate-700/60 p-3 sm:p-3.5 rounded-xl shrink-0">
             <div className="text-right">
               <div className="text-xs text-slate-400 font-medium">{chain?.underlying} SPOT</div>
               <div className="text-lg font-black text-white font-mono flex items-center justify-end gap-1.5">
@@ -520,9 +549,9 @@ export const OptionsDeskView: React.FC = () => {
       </div>
 
       {/* 2. Top Metric Cards (Virtual Cash Balance & Live Account Metrics at the very top) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Cash Balance */}
-        <div className="reflect-card rounded-xl p-4">
+        <div className="reflect-card rounded-xl p-3 sm:p-4 min-w-0">
           <div className="text-xs text-slate-400 font-medium">
             {isOwnerDemo ? t('వర్చువల్ క్యాష్ బ్యాలెన్స్', 'Virtual Cash Balance') : t('క్యాష్ బ్యాలెన్స్', 'Available Cash Balance')}
           </div>
