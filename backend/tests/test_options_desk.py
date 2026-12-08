@@ -60,6 +60,8 @@ def test_option_chain_structure_and_multi_underlyings():
 
 def test_options_portfolio_and_order_execution(db, test_user):
     """Verify order execution, margin check, and risk stops."""
+    OptionsEngine._prescan_cache = None
+    OptionsEngine._prescan_ts = 0.0
     portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
     assert portfolio.cash_balance == 5000.00
     assert portfolio.is_autopilot_enabled is True
@@ -122,6 +124,8 @@ def test_options_portfolio_and_order_execution(db, test_user):
 
 def test_autonomous_options_cycle(db, test_user):
     """Verify autonomous options scanning and execution."""
+    OptionsEngine._prescan_cache = None
+    OptionsEngine._prescan_ts = 0.0
     portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
     assert portfolio.is_autopilot_enabled is True
 
@@ -239,6 +243,8 @@ def test_challenge_and_trade_replay(db, test_user):
     pos_id = order_res["position"]["id"]
     exit_res = OptionsEngine.square_off_position(db, pos_id, exit_reason="TARGET_HIT")
 
+    OptionsEngine._prescan_cache = None
+    OptionsEngine._prescan_ts = 0.0
     portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
     assert len(portfolio.trades) > 0
     last_trade = portfolio.trades[-1]
@@ -357,6 +363,8 @@ def test_options_post_exit_cooldown_and_underlying_block(db, test_user):
     from datetime import datetime, timedelta
     from unittest.mock import patch
 
+    OptionsEngine._prescan_cache = None
+    OptionsEngine._prescan_ts = 0.0
     portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
     now_utc = datetime.utcnow()
 
@@ -391,8 +399,8 @@ def test_options_post_exit_cooldown_and_underlying_block(db, test_user):
         res = OptionsEngine.autonomous_options_cycle(db, test_user.id)
     assert res["status"] == "COOLDOWN"
 
-    # Move exit back 10 minutes (past 5-min global cooldown, inside 30-min underlying block)
-    trade.exit_time = now_utc - timedelta(minutes=10)
+    # Move exit back 2 minutes (past 45s global cooldown, inside 5-min underlying block)
+    trade.exit_time = now_utc - timedelta(minutes=2)
     db.commit()
 
     with patch("backend.app.services.options_engine.OptionsEngine.evaluate_ai_signal") as mock_sig:
@@ -428,6 +436,8 @@ def test_options_adaptive_sl_wait_and_chart_endpoint(db, test_user, auth_headers
     from datetime import datetime
     from unittest.mock import patch
 
+    OptionsEngine._prescan_cache = None
+    OptionsEngine._prescan_ts = 0.0
     portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
     pos = OptionPosition(
         portfolio_id=portfolio.id,

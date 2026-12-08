@@ -201,9 +201,39 @@ class OptionsEngine:
     _spot_ttl_seconds: float = 20.0
     _spot_refresh_lock = threading.Lock()
     _spot_refreshing: bool = False
-    POST_EXIT_COOLDOWN_SECONDS: int = 300
-    SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30
+    _prescan_lock = threading.Lock()
+    _prescan_running: bool = False
+    _prescan_cache: Optional[Dict[str, Any]] = None
+    _prescan_ts: float = 0.0
+    PRE_SCAN_TTL_SECONDS: float = 180.0
+    POST_EXIT_COOLDOWN_SECONDS: int = 45
+    POST_SL_COOLDOWN_SECONDS: int = 180
+    SAME_UNDERLYING_COOLDOWN_MINUTES: int = 5
     MIN_AUTOPILOT_PREMIUM: float = 3.00
+
+    @classmethod
+    def _refresh_prescan_bg(cls, max_lot_cost: Optional[float] = None) -> None:
+        """Pre-scan the next best option setup every 3 minutes in the background so post-exit entry is instant."""
+        now_ts = _time.time()
+        if (now_ts - cls._prescan_ts) < cls.PRE_SCAN_TTL_SECONDS:
+            return
+        with cls._prescan_lock:
+            if cls._prescan_running:
+                return
+            cls._prescan_running = True
+
+        def _worker():
+            try:
+                candidate = cls.scan_all_options_opportunities(max_lot_cost=max_lot_cost)
+                cls._prescan_cache = candidate
+                cls._prescan_ts = _time.time()
+            except Exception as exc:
+                logger.debug(f"Background options pre-scan skipped: {exc}")
+            finally:
+                with cls._prescan_lock:
+                    cls._prescan_running = False
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     @classmethod
     def _refresh_index_spots_bg(cls) -> None:
@@ -1313,11 +1343,15 @@ class OptionsEngine:
             OptionPosition.is_open == True
         ).first()
 
+        max_affordable = max(portfolio.cash_balance - 25.0, 0.0)
+
         if open_pos:
+            # Pre-scan next setup every 3 minutes in background while holding so post-exit re-entry is instant
+            cls._refresh_prescan_bg(max_lot_cost=max_affordable)
             return {"status": "POSITION_HELD", "symbol": open_pos.symbol, "exits": exits}
 
         # 2. Anti-churn / Re-entry Cooldown Guard:
-        # Never immediately re-buy right after a manual exit, SL, or target hit.
+        # Fast 45s cooldown after Profit/Manual exit; 3-minute (180s) cooldown after Stop-Loss.
         cooldown_cutoff = now_utc - timedelta(minutes=cls.SAME_UNDERLYING_COOLDOWN_MINUTES)
         recent_exits = (
             db.query(OptionTrade)
@@ -1331,8 +1365,14 @@ class OptionsEngine:
         if recent_exits:
             latest_exit = recent_exits[0]
             secs_since_exit = (now_utc - latest_exit.exit_time).total_seconds()
-            if secs_since_exit < cls.POST_EXIT_COOLDOWN_SECONDS:
-                remaining = int(cls.POST_EXIT_COOLDOWN_SECONDS - secs_since_exit)
+            required_cooldown = (
+                cls.POST_SL_COOLDOWN_SECONDS
+                if "STOP_LOSS" in str(latest_exit.exit_reason or "")
+                else cls.POST_EXIT_COOLDOWN_SECONDS
+            )
+            if secs_since_exit < required_cooldown:
+                cls._refresh_prescan_bg(max_lot_cost=max_affordable)
+                remaining = int(required_cooldown - secs_since_exit)
                 return {
                     "status": "COOLDOWN",
                     "reason": f"Post-exit cooldown active after {latest_exit.symbol} ({latest_exit.exit_reason}); {remaining}s remaining",
@@ -1341,12 +1381,22 @@ class OptionsEngine:
 
         excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying}
 
-        # Scan for best affordable trade opportunity excluding recently exited underlyings
-        max_affordable = max(portfolio.cash_balance - 25.0, 0.0)
-        best = cls.scan_all_options_opportunities(
-            excluded_underlyings=excluded_underlyings,
-            max_lot_cost=max_affordable,
-        )
+        # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately
+        best = None
+        cached_pick = cls._prescan_cache
+        if (
+            cached_pick
+            and (_time.time() - cls._prescan_ts) < cls.PRE_SCAN_TTL_SECONDS
+            and str(cached_pick.get("underlying", "")).upper() not in excluded_underlyings
+        ):
+            best = cached_pick
+        if not best:
+            best = cls.scan_all_options_opportunities(
+                excluded_underlyings=excluded_underlyings,
+                max_lot_cost=max_affordable,
+            )
+            cls._prescan_cache = best
+            cls._prescan_ts = _time.time()
         if not best:
             return {"status": "NO_SETUP", "exits": exits}
 
