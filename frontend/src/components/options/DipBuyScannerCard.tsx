@@ -182,6 +182,23 @@ export const DipBuyScannerCard: React.FC<DipBuyScannerCardProps> = ({
                     >
                       {pick.option_type}
                     </span>
+                    {typeof pick.rise_chance_pct === 'number' && (
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                          pick.candle_verdict === 'STRONG_RISE_SETUP'
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                            : pick.candle_verdict === 'MODERATE_BOUNCE'
+                            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                            : 'bg-slate-800 text-slate-400 border-slate-700'
+                        }`}
+                      >
+                        {pick.candle_verdict === 'STRONG_RISE_SETUP'
+                          ? t(`📈 పెరిగే ఛాన్స్: ${pick.rise_chance_pct}%`, `📈 Rise Chance: ${pick.rise_chance_pct}%`)
+                          : pick.candle_verdict === 'MODERATE_BOUNCE'
+                          ? t(`↗ బౌన్స్ ఛాన్స్: ${pick.rise_chance_pct}%`, `↗ Bounce: ${pick.rise_chance_pct}%`)
+                          : t(`⚠ వెయిట్ (${pick.rise_chance_pct}%)`, `⚠ Weak (${pick.rise_chance_pct}%)`)}
+                      </span>
+                    )}
                     {pick.is_bouncing && pick.dip_zone !== 'PEAK_CAUTION' && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 flex items-center gap-0.5">
                         <TrendingUp className="w-3 h-3" /> Bounce ↑

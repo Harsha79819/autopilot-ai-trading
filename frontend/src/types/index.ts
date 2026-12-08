@@ -693,6 +693,8 @@ export interface DipOptionPick {
   dip_zone: 'LEAST_DIP_BUY' | 'VALUE_PULLBACK' | 'MID_MOMENTUM' | 'PEAK_CAUTION';
   is_bouncing: boolean;
   dip_score: number;
+  rise_chance_pct?: number;
+  candle_verdict?: 'STRONG_RISE_SETUP' | 'MODERATE_BOUNCE' | 'WAIT_WEAK';
   reason: string;
 }
 

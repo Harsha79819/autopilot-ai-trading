@@ -1182,6 +1182,12 @@ class OptionsEngine:
 
         recent = candles[-4:] if len(candles) >= 2 else candles
         is_bouncing = False
+        higher_low = False
+        green_candles = 0
+        momentum_up = False
+        for rc in recent:
+            if rc.get(f"{prefix}_close", 0) >= rc.get(f"{prefix}_open", 0):
+                green_candles += 1
         if len(recent) >= 2:
             last_c = recent[-1]
             prev_c = recent[-2]
@@ -1189,6 +1195,12 @@ class OptionsEngine:
                 f"{prefix}_low",
                 min(prev_c[f"{prefix}_open"], prev_c[f"{prefix}_close"]),
             )
+            last_low = last_c.get(
+                f"{prefix}_low",
+                min(last_c[f"{prefix}_open"], last_c[f"{prefix}_close"]),
+            )
+            higher_low = bool(last_low >= prev_low)
+            momentum_up = bool(last_c[f"{prefix}_close"] > prev_c[f"{prefix}_close"])
             is_bouncing = bool(
                 last_c[f"{prefix}_close"] >= last_c[f"{prefix}_open"]
                 and last_c[f"{prefix}_close"] >= prev_low
@@ -1220,6 +1232,35 @@ class OptionsEngine:
         if dip_zone == "PEAK_CAUTION":
             score -= 25.0
         dip_score = round(max(0.0, min(99.0, score)), 1)
+
+        # Candle-based next-move rise probability (0-95%)
+        counter_trend = (opt_type == "CE" and change_pct < -0.15) or (opt_type == "PE" and change_pct > 0.15)
+        rise_prob = 38.0
+        if range_pct <= 45.0:
+            rise_prob += 15.0
+        elif range_pct >= 75.0:
+            rise_prob -= 22.0
+        if is_bouncing:
+            rise_prob += 16.0
+        if higher_low:
+            rise_prob += 10.0
+        if momentum_up:
+            rise_prob += 8.0
+        if green_candles >= 2:
+            rise_prob += 8.0
+        if strong_trend:
+            rise_prob += 14.0
+        elif dir_aligned:
+            rise_prob += 9.0
+        elif counter_trend:
+            rise_prob -= 22.0
+        rise_chance_pct = round(max(10.0, min(95.0, rise_prob)), 0)
+        if rise_chance_pct >= 68.0 and dip_zone != "PEAK_CAUTION":
+            candle_verdict = "STRONG_RISE_SETUP"
+        elif rise_chance_pct >= 52.0:
+            candle_verdict = "MODERATE_BOUNCE"
+        else:
+            candle_verdict = "WAIT_WEAK"
 
         lot_size = int(cfg["lot_size"])
         lot_cost = round(current * lot_size, 2)
@@ -1266,6 +1307,8 @@ class OptionsEngine:
             "is_bouncing": is_bouncing,
             "is_synthetic": bool(chart.get("is_synthetic", False)),
             "dip_score": dip_score,
+            "rise_chance_pct": rise_chance_pct,
+            "candle_verdict": candle_verdict,
             "reason": reason,
         }
 
@@ -1304,7 +1347,7 @@ class OptionsEngine:
             for res in pool.map(_scan_one, syms):
                 picks.extend(res)
 
-        picks.sort(key=lambda x: (-x["dip_score"], x["range_pct"], -x["upside_to_high_pct"]))
+        picks.sort(key=lambda x: (-x.get("rise_chance_pct", 0.0), -x["dip_score"], x["range_pct"], -x["upside_to_high_pct"]))
         return picks
 
     @classmethod
