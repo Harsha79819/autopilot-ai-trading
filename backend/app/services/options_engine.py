@@ -1437,7 +1437,8 @@ class OptionsEngine:
                     ):
                         continue
                     if (
-                        dip_info["dip_zone"] == "LEAST_DIP_BUY"
+                        dip_info["dip_zone"] in ("LEAST_DIP_BUY", "VALUE_PULLBACK")
+                        and dip_info["range_pct"] <= 45.0
                         and dip_info["is_bouncing"]
                         and dip_info["swing_room_pct"] >= 18.0
                     ):
