@@ -306,41 +306,133 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
       </div>
 
       {showGuide && (
-        <div className="p-3 rounded-xl bg-slate-950/95 border border-cyan-500/35 text-[11px] text-slate-200 space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-cyan-300">
-              {t('క్యాండిల్ చార్ట్ & ఎంట్రీ అనాలిసిస్ (అందరికీ అర్థమయ్యేలా)', 'Candle Chart & Entry Analysis Guide')}
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowGuide(false)}
-              className="text-[10px] text-slate-400 hover:text-white cursor-pointer"
-            >
-              {t('మూసివేయి', 'Close')}
-            </button>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setShowGuide(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-slate-900 border border-cyan-500/40 shadow-2xl p-4 sm:p-5 space-y-4 text-slate-200 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-cyan-500 text-slate-950 font-black text-xs flex items-center justify-center">
+                  !
+                </span>
+                <h3 className="text-sm font-bold text-white">
+                  {t('క్యాండిల్ చార్ట్ & బై జోన్ విజువల్ గైడ్', 'Candle Chart & Buy Zone Visual Guide')}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGuide(false)}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer"
+              >
+                ✕ {t('మూసివేయి', 'Close')}
+              </button>
+            </div>
+
+            {/* 1. Visual Green vs Red Candle SVG */}
+            <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
+              <div className="text-xs font-bold text-cyan-300">
+                1. {t('క్యాండిల్ ఎలా చదవాలి? (Green vs Red Candle)', 'How to Read a Candle (Green vs Red)')}
+              </div>
+              <svg viewBox="0 0 420 135" className="w-full h-32">
+                {/* Green Bullish Candle */}
+                <g transform="translate(20, 10)">
+                  <line x1="55" y1="10" x2="55" y2="105" stroke="#10B981" strokeWidth="2.5" />
+                  <rect x="40" y="30" width="30" height="50" rx="3" fill="#10B981" />
+                  <text x="82" y="16" fill="#94a3b8" fontSize="9.5" fontFamily="sans-serif">High (గరిష్టం)</text>
+                  <text x="82" y="36" fill="#34d399" fontSize="9.5" fontWeight="bold" fontFamily="sans-serif">Close ↑ (లాభం)</text>
+                  <text x="82" y="80" fill="#cbd5e1" fontSize="9.5" fontFamily="sans-serif">Open</text>
+                  <text x="82" y="106" fill="#94a3b8" fontSize="9.5" fontFamily="sans-serif">Low (కనిష్టం)</text>
+                  <text x="55" y="122" textAnchor="middle" fill="#10B981" fontSize="10" fontWeight="bold">
+                    GREEN = ధర పెరిగింది
+                  </text>
+                </g>
+
+                {/* Divider */}
+                <line x1="210" y1="12" x2="210" y2="122" stroke="#1e293b" strokeWidth="1" strokeDasharray="3 3" />
+
+                {/* Red Bearish Candle */}
+                <g transform="translate(225, 10)">
+                  <line x1="55" y1="10" x2="55" y2="105" stroke="#F43F5E" strokeWidth="2.5" />
+                  <rect x="40" y="30" width="30" height="50" rx="3" fill="#F43F5E" />
+                  <text x="82" y="16" fill="#94a3b8" fontSize="9.5" fontFamily="sans-serif">High (గరిష్టం)</text>
+                  <text x="82" y="36" fill="#cbd5e1" fontSize="9.5" fontFamily="sans-serif">Open</text>
+                  <text x="82" y="80" fill="#fb7185" fontSize="9.5" fontWeight="bold" fontFamily="sans-serif">Close ↓ (తగ్గింది)</text>
+                  <text x="82" y="106" fill="#94a3b8" fontSize="9.5" fontFamily="sans-serif">Low (కనిష్టం)</text>
+                  <text x="55" y="122" textAnchor="middle" fill="#F43F5E" fontSize="10" fontWeight="bold">
+                    RED = ధర తగ్గింది
+                  </text>
+                </g>
+              </svg>
+            </div>
+
+            {/* 2. Visual Buy Zone vs Peak Caution Bar */}
+            <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
+              <div className="text-xs font-bold text-emerald-300">
+                2. {t('ఎక్కడ కొంటుంది? ఎక్కడ ఆగుతుంది? (Buy Zone Map)', 'Where AutoPilot Buys vs Waits')}
+              </div>
+              <svg viewBox="0 0 420 92" className="w-full h-24">
+                <defs>
+                  <linearGradient id="guideZoneGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#10B981" />
+                    <stop offset="45%" stopColor="#06B6D4" />
+                    <stop offset="70%" stopColor="#F59E0B" />
+                    <stop offset="100%" stopColor="#F43F5E" />
+                  </linearGradient>
+                </defs>
+                <text x="12" y="18" fill="#34d399" fontSize="10" fontWeight="bold">0% Day Low</text>
+                <text x="200" y="18" textAnchor="middle" fill="#22d3ee" fontSize="10">45% Pullback</text>
+                <text x="408" y="18" textAnchor="end" fill="#fb7185" fontSize="10" fontWeight="bold">100% Day High</text>
+                <rect x="12" y="25" width="396" height="14" rx="7" fill="url(#guideZoneGrad)" />
+                {/* Dip Buy Marker */}
+                <path d="M90,42 L84,52 L96,52 Z" fill="#10B981" />
+                <text x="90" y="66" textAnchor="middle" fill="#34d399" fontSize="10" fontWeight="bold">
+                  ✓ BUY DIP (0–45%)
+                </text>
+                <text x="90" y="80" textAnchor="middle" fill="#94a3b8" fontSize="8.5">
+                  తక్కువ ధర + గ్రీన్ బౌన్స్
+                </text>
+                {/* Peak Avoid Marker */}
+                <path d="M350,42 L344,52 L356,52 Z" fill="#F43F5E" />
+                <text x="350" y="66" textAnchor="middle" fill="#fb7185" fontSize="10" fontWeight="bold">
+                  ✕ AVOID PEAK (65%+)
+                </text>
+                <text x="350" y="80" textAnchor="middle" fill="#94a3b8" fontSize="8.5">
+                  హై ప్రైస్‌లో కొనదు (ఆగుతుంది)
+                </text>
+              </svg>
+            </div>
+
+            {/* 3. Visual CE vs PE Trend Alignment */}
+            <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
+              <div className="text-xs font-bold text-amber-300">
+                3. {t('CE vs PE దిశ (ట్రెండ్ రూల్)', 'CE vs PE Direction Rule')}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 text-[11px]">
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2">
+                  <span className="text-lg">📈</span>
+                  <div>
+                    <div className="font-bold text-emerald-300">Market UP (+) → BUY CE</div>
+                    <div className="text-[10px] text-slate-400">
+                      {t('గ్రీన్ మార్కెట్‌లో CE మాత్రమే', 'Only CE when market is rising')}
+                    </div>
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 flex items-center gap-2">
+                  <span className="text-lg">📉</span>
+                  <div>
+                    <div className="font-bold text-rose-300">Market DOWN (-) → BUY PE</div>
+                    <div className="text-[10px] text-slate-400">
+                      {t('రెడ్ మార్కెట్‌లో PE మాత్రమే', 'Only PE when market is falling')}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <ul className="space-y-1 text-slate-300 list-disc pl-4 leading-relaxed">
-            <li>
-              <strong className="text-emerald-400">{t('గ్రీన్ క్యాండిల్ (Green):', 'Green Candle:')}</strong>{' '}
-              {t('ఆ 5 నిమిషాల్లో ఆప్షన్ ప్రీమియం పెరిగింది (Close > Open).', 'Option premium moved UP in this candle (Close > Open).')}
-            </li>
-            <li>
-              <strong className="text-rose-400">{t('రెడ్ క్యాండిల్ (Red):', 'Red Candle:')}</strong>{' '}
-              {t('ఆ సమయంలో ఆప్షన్ ప్రీమియం తగ్గింది (Close < Open).', 'Option premium moved DOWN in this candle (Close < Open).')}
-            </li>
-            <li>
-              <strong className="text-emerald-300">{t('0–35% Range (Dip Zone):', '0–35% Range (Dip Zone):')}</strong>{' '}
-              {t('ఈ రోజు కనిష్ట ధర (Day Low) దగ్గర ఉంది — గ్రీన్ క్యాండిల్ బౌన్స్ వస్తే కొనేందుకు బెస్ట్ ధర.', 'Near Today Day Low — best entry zone when a green bounce candle forms.')}
-            </li>
-            <li>
-              <strong className="text-amber-300">{t('65–100% Range (Peak Caution):', '65–100% Range (Peak Caution):')}</strong>{' '}
-              {t('ధర చాలా పెరిగి Day High దగ్గర ఉంది — AutoPilot ఇక్కడ కొనకుండా డిప్ కోసం ఆగుతుంది.', 'Price is stretched near Day High — AutoPilot skips buying at peaks and waits for a dip.')}
-            </li>
-            <li>
-              <strong className="text-cyan-300">{t('CE vs PE రూల్:', 'CE vs PE Rule:')}</strong>{' '}
-              {t('మార్కెట్ (NIFTY/Stock) గ్రీన్‌లో పైకి వెళ్తున్నప్పుడు CE మాత్రమే చూస్తుంది; రెడ్‌లో పడుతున్నప్పుడు PE చూస్తుంది.', 'Buys CE in green/uptrend moves and PE in red/downtrend moves (no counter-trend buys).')}
-            </li>
-          </ul>
         </div>
       )}
 
