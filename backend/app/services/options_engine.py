@@ -30,6 +30,7 @@ TRAILING_GIVEBACK_PCT = 0.12  # Keep 88% of peak gains (12% trailing distance)
 INDEX_YAHOO_TICKERS: Dict[str, str] = {
     "NIFTY": "^NSEI",
     "BANKNIFTY": "^NSEBANK",
+    "FINNIFTY": "NIFTY_FIN_SERVICE.NS",
 }
 
 SUPPORTED_UNDERLYINGS: Dict[str, Dict[str, Any]] = {
@@ -96,6 +97,102 @@ SUPPORTED_UNDERLYINGS: Dict[str, Dict[str, Any]] = {
         "lot_size": 500,
         "strike_step": 10,
         "iv_base": 0.280
+    },
+    "FINNIFTY": {
+        "name": "FIN NIFTY",
+        "type": "INDEX",
+        "base_spot": 25800.0,
+        "lot_size": 25,
+        "strike_step": 50,
+        "iv_base": 0.145
+    },
+    "ICICIBANK": {
+        "name": "ICICI Bank Ltd",
+        "type": "STOCK",
+        "base_spot": 1250.0,
+        "lot_size": 700,
+        "strike_step": 20,
+        "iv_base": 0.220
+    },
+    "AXISBANK": {
+        "name": "Axis Bank Ltd",
+        "type": "STOCK",
+        "base_spot": 1180.0,
+        "lot_size": 625,
+        "strike_step": 20,
+        "iv_base": 0.240
+    },
+    "KOTAKBANK": {
+        "name": "Kotak Mahindra Bank",
+        "type": "STOCK",
+        "base_spot": 1750.0,
+        "lot_size": 400,
+        "strike_step": 20,
+        "iv_base": 0.210
+    },
+    "BHARTIARTL": {
+        "name": "Bharti Airtel Ltd",
+        "type": "STOCK",
+        "base_spot": 1650.0,
+        "lot_size": 475,
+        "strike_step": 20,
+        "iv_base": 0.230
+    },
+    "HCLTECH": {
+        "name": "HCL Technologies Ltd",
+        "type": "STOCK",
+        "base_spot": 1780.0,
+        "lot_size": 350,
+        "strike_step": 20,
+        "iv_base": 0.220
+    },
+    "WIPRO": {
+        "name": "Wipro Ltd",
+        "type": "STOCK",
+        "base_spot": 510.0,
+        "lot_size": 1500,
+        "strike_step": 10,
+        "iv_base": 0.240
+    },
+    "SUNPHARMA": {
+        "name": "Sun Pharma Industries",
+        "type": "STOCK",
+        "base_spot": 1820.0,
+        "lot_size": 350,
+        "strike_step": 20,
+        "iv_base": 0.210
+    },
+    "TATASTEEL": {
+        "name": "Tata Steel Ltd",
+        "type": "STOCK",
+        "base_spot": 150.0,
+        "lot_size": 5500,
+        "strike_step": 5,
+        "iv_base": 0.290
+    },
+    "NTPC": {
+        "name": "NTPC Ltd",
+        "type": "STOCK",
+        "base_spot": 380.0,
+        "lot_size": 1500,
+        "strike_step": 5,
+        "iv_base": 0.250
+    },
+    "POWERGRID": {
+        "name": "Power Grid Corp",
+        "type": "STOCK",
+        "base_spot": 320.0,
+        "lot_size": 1800,
+        "strike_step": 5,
+        "iv_base": 0.240
+    },
+    "MARUTI": {
+        "name": "Maruti Suzuki India",
+        "type": "STOCK",
+        "base_spot": 11800.0,
+        "lot_size": 50,
+        "strike_step": 100,
+        "iv_base": 0.200
     }
 }
 
