@@ -56,8 +56,11 @@ async def trigger_deploy_all(current_user: User = Depends(get_current_user)):
 @router.get("/learning-state")
 def get_learning_state(
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    """Retrieve active AGI learning penalties, boosts, and self-correction rules for current_user."""
+    """Retrieve active AGI learning penalties, boosts, and Options AI profit recommendations for current_user."""
+    from backend.app.services.options_engine import OptionsEngine
+
     user_id = current_user.id
     penalties = {
         sym: score
@@ -69,11 +72,18 @@ def get_learning_state(
         for (uid, sym), score in getattr(autopilot_runner, "_agi_win_boosts", {}).items()
         if uid == user_id
     }
+    options_learning = OptionsEngine.get_options_ai_insights(db, user_id)
+    for sym, pts in (options_learning.get("active_penalties") or {}).items():
+        penalties[f"{sym} (OPT)"] = abs(pts)
+    for sym, pts in (options_learning.get("active_boosts") or {}).items():
+        boosts[f"{sym} (OPT)"] = pts
+
     return {
         "user_id": user_id,
         "active_penalties": penalties,
         "active_boosts": boosts,
-        "learning_algorithm": "Reinforcement Learning via Trading Journal Post-Mortem",
+        "options_learning": options_learning,
+        "learning_algorithm": "Reinforcement Learning via Trading Journal & Options Trade Post-Mortem",
         "parameters": {
             "penalty_per_loss": -6.0,
             "max_penalty_cap": -18.0,

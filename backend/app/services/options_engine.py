@@ -1188,10 +1188,145 @@ class OptionsEngine:
         return picks
 
     @classmethod
+    def get_options_ai_insights(cls, db: Session, user_id: int) -> Dict[str, Any]:
+        """
+        Analyze historical OptionTrade outcomes for this user to:
+        1. Compute per-underlying win rate, net P&L, and score adjustments (boost winners, penalize/avoid losers).
+        2. Generate concrete, plain-language profit recommendations explaining what AI learned and changed.
+        """
+        portfolio = cls.get_or_create_portfolio(db, user_id)
+        trades = (
+            db.query(OptionTrade)
+            .filter(OptionTrade.portfolio_id == portfolio.id)
+            .order_by(OptionTrade.exit_time.desc())
+            .all()
+        )
+        if not trades:
+            return {
+                "total_trades": 0,
+                "wins": 0,
+                "losses": 0,
+                "win_rate_pct": 0.0,
+                "net_pnl": 0.0,
+                "total_fees": 0.0,
+                "learning_adjustments": {},
+                "active_penalties": {},
+                "active_boosts": {},
+                "top_winners": [],
+                "top_losers": [],
+                "recommendations": [
+                    "No closed options trades yet. AI will track win rate per underlying once trades complete."
+                ],
+            }
+
+        stats: Dict[str, Dict[str, Any]] = {}
+        sl_losses = 0.0
+        sl_count = 0
+        wins = 0
+        losses = 0
+        net_pnl = 0.0
+        total_fees = 0.0
+
+        for t in trades:
+            pnl = float(t.realized_pnl or 0.0)
+            fee = float(t.fees or 0.0)
+            net_pnl += pnl
+            total_fees += fee
+            if pnl > 0:
+                wins += 1
+            elif pnl < 0:
+                losses += 1
+            if "STOP_LOSS" in str(t.exit_reason or ""):
+                sl_count += 1
+                sl_losses += pnl
+
+            u = (t.underlying or "UNKNOWN").upper()
+            row = stats.setdefault(u, {"underlying": u, "trades": 0, "wins": 0, "losses": 0, "net_pnl": 0.0})
+            row["trades"] += 1
+            if pnl > 0:
+                row["wins"] += 1
+            elif pnl < 0:
+                row["losses"] += 1
+            row["net_pnl"] = round(row["net_pnl"] + pnl, 2)
+
+        learning_adjustments: Dict[str, float] = {}
+        active_penalties: Dict[str, float] = {}
+        active_boosts: Dict[str, float] = {}
+        top_winners: List[Dict[str, Any]] = []
+        top_losers: List[Dict[str, Any]] = []
+
+        for u, row in stats.items():
+            cnt = row["trades"]
+            wr = round((row["wins"] / cnt) * 100.0, 1) if cnt > 0 else 0.0
+            row["win_rate_pct"] = wr
+            if row["net_pnl"] > 0:
+                top_winners.append(row)
+            elif row["net_pnl"] < 0:
+                top_losers.append(row)
+
+            # Reinforcement learning adjustments for scan_all_options_opportunities
+            if cnt >= 3 and wr == 0.0 and row["net_pnl"] < 0:
+                learning_adjustments[u] = -18.0
+                active_penalties[u] = -18.0
+            elif cnt >= 3 and (wr < 35.0 or row["net_pnl"] < -1000.0):
+                learning_adjustments[u] = -12.0
+                active_penalties[u] = -12.0
+            elif cnt >= 3 and wr >= 65.0 and row["net_pnl"] > 0:
+                learning_adjustments[u] = 12.0
+                active_boosts[u] = 12.0
+            elif cnt >= 2 and wr >= 50.0 and row["net_pnl"] > 0:
+                learning_adjustments[u] = 6.0
+                active_boosts[u] = 6.0
+
+        top_winners.sort(key=lambda x: -x["net_pnl"])
+        top_losers.sort(key=lambda x: x["net_pnl"])
+
+        total = len(trades)
+        win_rate_pct = round((wins / total) * 100.0, 1) if total > 0 else 0.0
+        recommendations: List[str] = []
+
+        if top_winners:
+            best_str = ", ".join(
+                f"{w['underlying']} ({w['win_rate_pct']:.0f}% win, +₹{w['net_pnl']:,.0f})"
+                for w in top_winners[:3]
+            )
+            recommendations.append(
+                f"Focus & Boost: {best_str} are your strongest profit drivers — AI now boosts their entry score (+6 to +12 pts)."
+            )
+        if top_losers:
+            bad_str = ", ".join(
+                f"{l['underlying']} ({l['win_rate_pct']:.0f}% win, -₹{abs(l['net_pnl']):,.0f})"
+                for l in top_losers[:3]
+            )
+            recommendations.append(
+                f"Penalize / Avoid: {bad_str} are losing consistently — AI now auto-penalizes (-12 to -18 pts) and blocks 0%-win symbols."
+            )
+        if sl_count > 0:
+            recommendations.append(
+                f"Stop-Loss Leakage: {sl_count} SL exits cost ₹{abs(sl_losses):,.0f}. Keep 90–180s SL bounce wait + anti-countertrend filter active so PE is not bought in rising markets."
+            )
+
+        return {
+            "total_trades": total,
+            "wins": wins,
+            "losses": losses,
+            "win_rate_pct": win_rate_pct,
+            "net_pnl": round(net_pnl, 2),
+            "total_fees": round(total_fees, 2),
+            "learning_adjustments": learning_adjustments,
+            "active_penalties": active_penalties,
+            "active_boosts": active_boosts,
+            "top_winners": top_winners[:5],
+            "top_losers": top_losers[:5],
+            "recommendations": recommendations,
+        }
+
+    @classmethod
     def scan_all_options_opportunities(
         cls,
         excluded_underlyings: Optional[set] = None,
         max_lot_cost: Optional[float] = None,
+        learning_adjustments: Optional[Dict[str, float]] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Scan all supported underlyings and return the best affordable option setup combining:
@@ -1219,6 +1354,10 @@ class OptionsEngine:
 
         for sym in SUPPORTED_UNDERLYINGS.keys():
             if sym.upper() in blocked:
+                continue
+            adj_pts = float((learning_adjustments or {}).get(sym.upper(), 0.0))
+            if adj_pts <= -18.0:
+                logger.info(f"Skipping {sym} due to AI self-learning penalty ({adj_pts} pts, 0% win history).")
                 continue
 
             signal = cls.evaluate_ai_signal(sym)
@@ -1268,7 +1407,7 @@ class OptionsEngine:
                         )
                     else:
                         dip_bonus = (100.0 - range_pct) * 0.25 if range_pct <= 45.0 else 0.0
-                        entry_score = float(signal["confidence_pct"]) + dip_bonus
+                        entry_score = float(signal["confidence_pct"]) + dip_bonus + adj_pts
                         if entry_score > highest_score:
                             highest_score = entry_score
                             best_candidate = {
@@ -1302,7 +1441,7 @@ class OptionsEngine:
                         and dip_info["is_bouncing"]
                         and dip_info["swing_room_pct"] >= 18.0
                     ):
-                        dip_entry_score = dip_info["dip_score"] + 12.0
+                        dip_entry_score = dip_info["dip_score"] + 12.0 + adj_pts
                         if dip_entry_score > highest_score:
                             highest_score = dip_entry_score
                             best_candidate = {
@@ -1389,19 +1528,23 @@ class OptionsEngine:
 
         excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying}
 
-        # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately
+        # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately with AI learning adjustments
+        insights = cls.get_options_ai_insights(db, user_id)
+        learning_adj = insights.get("learning_adjustments") or {}
         best = None
         cached_pick = cls._prescan_cache
         if (
             cached_pick
             and (_time.time() - cls._prescan_ts) < cls.PRE_SCAN_TTL_SECONDS
             and str(cached_pick.get("underlying", "")).upper() not in excluded_underlyings
+            and float(learning_adj.get(str(cached_pick.get("underlying", "")).upper(), 0.0)) > -18.0
         ):
             best = cached_pick
         if not best:
             best = cls.scan_all_options_opportunities(
                 excluded_underlyings=excluded_underlyings,
                 max_lot_cost=max_affordable,
+                learning_adjustments=learning_adj,
             )
             cls._prescan_cache = best
             cls._prescan_ts = _time.time()

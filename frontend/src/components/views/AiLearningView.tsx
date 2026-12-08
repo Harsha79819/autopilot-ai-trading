@@ -224,6 +224,64 @@ export const AiLearningView: React.FC = () => {
         </GlassCard>
       </div>
 
+      {/* Options AI Learning & Profit Recommendations */}
+      {learningState?.options_learning && (
+        <GlassCard className="p-6 rounded-2xl border border-emerald-500/20 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              {t('ఆప్షన్స్ AI నేర్చుకున్న విషయాలు & లాభాల సూచనలు', 'Options AI Learned Insights & Profit Recommendations')}
+            </h2>
+            <div className="flex items-center gap-3 text-xs font-mono">
+              <span className="text-slate-300">
+                {t('ట్రేడ్లు:', 'Trades:')} <strong>{learningState.options_learning.total_trades}</strong>
+              </span>
+              <span className="text-cyan-300">
+                {t('విన్ రేట్:', 'Win Rate:')} <strong>{learningState.options_learning.win_rate_pct}%</strong>
+              </span>
+              <span className={learningState.options_learning.net_pnl >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                Net: {learningState.options_learning.net_pnl >= 0 ? '+' : ''}₹{Number(learningState.options_learning.net_pnl || 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+
+          {Array.isArray(learningState.options_learning.recommendations) && (
+            <div className="space-y-2">
+              {learningState.options_learning.recommendations.map((rec: string, idx: number) => (
+                <div key={idx} className="p-3 rounded-xl bg-slate-900/70 border border-white/10 text-xs text-slate-200 leading-relaxed">
+                  {rec}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
+                {t('లాభాలు ఇస్తున్నవి (Boosted)', 'Top Profitable Underlyings (Boosted)')}
+              </div>
+              {(learningState.options_learning.top_winners || []).map((w: any) => (
+                <div key={w.underlying} className="flex items-center justify-between p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs font-mono">
+                  <span className="font-bold text-white">{w.underlying} ({w.wins}/{w.trades} • {w.win_rate_pct}%)</span>
+                  <span className="text-emerald-400 font-bold">+₹{Number(w.net_pnl).toLocaleString('en-IN')}</span>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold text-rose-400 uppercase tracking-wider">
+                {t('నష్టాలు ఇస్తున్నవి (Penalized / Blocked)', 'Losing Underlyings (Auto-Penalized)')}
+              </div>
+              {(learningState.options_learning.top_losers || []).map((l: any) => (
+                <div key={l.underlying} className="flex items-center justify-between p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs font-mono">
+                  <span className="font-bold text-white">{l.underlying} ({l.wins}/{l.trades} • {l.win_rate_pct}%)</span>
+                  <span className="text-rose-400 font-bold">-₹{Math.abs(Number(l.net_pnl)).toLocaleString('en-IN')}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </GlassCard>
+      )}
+
       {/* Embedded Live Learning Card with Audit Logs */}
       <div>
         <AiDailyLearningCard />
