@@ -571,9 +571,17 @@ export const api = {
     return res.json();
   },
 
-  async getOptionsChart(underlying: string = 'NIFTY', timeframe: '1m' | '5m' | '15m' = '5m'): Promise<OptionsChartResponse> {
+  async getOptionsChart(
+    underlying: string = 'NIFTY',
+    timeframe: '1m' | '5m' | '15m' = '5m',
+    strikePrice?: number
+  ): Promise<OptionsChartResponse> {
+    const params = new URLSearchParams({ underlying, timeframe });
+    if (strikePrice && strikePrice > 0) {
+      params.set('strike_price', String(Math.round(strikePrice)));
+    }
     const res = await fetch(
-      `${BASE_URL}/options/chart?underlying=${encodeURIComponent(underlying)}&timeframe=${timeframe}`,
+      `${BASE_URL}/options/chart?${params.toString()}`,
       { headers: getAuthHeaders() }
     );
     if (!res.ok) throw new Error('Failed to fetch options chart');

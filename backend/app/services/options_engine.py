@@ -1038,9 +1038,14 @@ class OptionsEngine:
         if len(recent) >= 2:
             last_c = recent[-1]
             prev_c = recent[-2]
+            prev_low = prev_c.get(
+                f"{prefix}_low",
+                min(prev_c[f"{prefix}_open"], prev_c[f"{prefix}_close"]),
+            )
             is_bouncing = bool(
                 last_c[f"{prefix}_close"] >= last_c[f"{prefix}_open"]
-                or last_c[f"{prefix}_close"] > prev_c[f"{prefix}_close"]
+                and last_c[f"{prefix}_close"] >= prev_low
+                and last_c[f"{prefix}_close"] >= prev_c[f"{prefix}_close"] * 0.995
             )
 
         if range_pct <= 35.0:
@@ -1112,6 +1117,7 @@ class OptionsEngine:
             "upside_to_high_pct": upside_to_high_pct,
             "dip_zone": dip_zone,
             "is_bouncing": is_bouncing,
+            "is_synthetic": bool(chart.get("is_synthetic", False)),
             "dip_score": dip_score,
             "reason": reason,
         }
@@ -1190,6 +1196,16 @@ class OptionsEngine:
                 chart = None
 
             # Candidate A: High-conviction directional trend setup (never chase Day High peak!)
+            candles_list = chart.get("candles") or [] if chart else []
+            recent_spot_bullish = False
+            recent_spot_bearish = False
+            if len(candles_list) >= 3:
+                c_now = float(candles_list[-1]["close"])
+                c_prev = float(candles_list[-3]["close"])
+                if c_prev > 0:
+                    recent_spot_bullish = (c_now - c_prev) / c_prev > 0.001
+                    recent_spot_bearish = (c_now - c_prev) / c_prev < -0.001
+
             if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 72.0:
                 if _is_eligible_contract(
                     signal["spot_price"],
@@ -1201,9 +1217,17 @@ class OptionsEngine:
                 ):
                     dip_info = cls._analyze_contract_dip(chart, signal["recommended_type"], float(signal["change_pct"])) if chart else None
                     range_pct = dip_info["range_pct"] if dip_info else 50.0
-                    if range_pct > 75.0:
+                    counter_momentum = (
+                        (signal["recommended_type"] == "PE" and recent_spot_bullish)
+                        or (signal["recommended_type"] == "CE" and recent_spot_bearish)
+                    )
+                    if range_pct > 65.0:
                         logger.info(
                             f"Skipping {signal.get('recommended_symbol')} (near Day High at {range_pct:.1f}% of intraday range — waiting for dip)"
+                        )
+                    elif counter_momentum:
+                        logger.info(
+                            f"Skipping {signal.get('recommended_symbol')} (recent 5m spot momentum is moving against {signal['recommended_type']})"
                         )
                     else:
                         dip_bonus = (100.0 - range_pct) * 0.25 if range_pct <= 45.0 else 0.0
@@ -1217,8 +1241,8 @@ class OptionsEngine:
                                 "entry_strategy": "TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM",
                             }
 
-            # Candidate B: Least-Price Dip Bounce setup (buy near Day Low when candle stabilizes/bounces)
-            if chart:
+            # Candidate B: Least-Price Dip Bounce setup (ONLY on real intraday candles, never synthetic fallback!)
+            if chart and not chart.get("is_synthetic", False):
                 spot_chg = float(chart.get("spot_change_pct", 0.0))
                 for opt_type in ("CE", "PE"):
                     dip_info = cls._analyze_contract_dip(chart, opt_type, spot_chg)
@@ -1231,8 +1255,10 @@ class OptionsEngine:
                         dip_info["symbol"],
                     ):
                         continue
-                    # Do not buy CE into a -1.2% waterfall or PE into a +1.2% vertical rally
-                    if (opt_type == "CE" and spot_chg <= -1.20) or (opt_type == "PE" and spot_chg >= 1.20):
+                    # Never buy counter-trend PE into a green market or CE into a red market
+                    if (opt_type == "CE" and (spot_chg < -0.15 or recent_spot_bearish)) or (
+                        opt_type == "PE" and (spot_chg > 0.15 or recent_spot_bullish)
+                    ):
                         continue
                     if (
                         dip_info["dip_zone"] == "LEAST_DIP_BUY"
@@ -2527,108 +2553,145 @@ class OptionsEngine:
         underlying: str = "NIFTY",
         timeframe: str = "5m",
         limit: int = 50,
+        strike_price: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
-        Fetch intraday OHLC candles for spot underlying plus mapped ATM CE/PE option premium candles,
-        together with Today's Day Low / Day High / Buy Zone analytics before buying.
+        Fetch intraday OHLC candles for spot underlying plus mapped CE/PE option premium candles
+        (for either the requested strike_price or live ATM strike), together with Day Low / High analytics.
         """
         sym = underlying.upper()
         tf = timeframe if timeframe in ("1m", "5m", "15m") else "5m"
-        cache_key = f"{sym}:{tf}"
+        cfg = SUPPORTED_UNDERLYINGS.get(sym, SUPPORTED_UNDERLYINGS["NIFTY"])
+        spot, change_pct = cls.get_underlying_spot(sym)
+        strike_step = cfg["strike_step"]
+        atm_strike = int(round(spot / strike_step) * strike_step)
+        chart_strike = int(strike_price) if (strike_price and int(strike_price) > 0) else atm_strike
+
+        cache_key = f"{sym}:{tf}:{chart_strike}"
         now_ts = _time.time()
         cached = cls._chart_cache.get(cache_key)
         if cached and (now_ts - cached[0] < 20.0):
             return cached[1]
 
-        cfg = SUPPORTED_UNDERLYINGS.get(sym, SUPPORTED_UNDERLYINGS["NIFTY"])
-        spot, change_pct = cls.get_underlying_spot(sym)
-        strike_step = cfg["strike_step"]
-        atm_strike = int(round(spot / strike_step) * strike_step)
         iv_base = cfg["iv_base"]
         _, t_years = cls.get_upcoming_expiry()
 
         yt = INDEX_YAHOO_TICKERS.get(sym) or NSE_STOCKS.get(sym, {}).get("yahoo_ticker") or f"{sym}.NS"
         period_map = {"1m": "1d", "5m": "2d", "15m": "5d"}
         raw_candles: List[Dict[str, Any]] = []
+        is_synthetic = False
+        today_ist = to_ist_datetime(datetime.utcnow()).date()
 
+        # 1. Primary source: Live Angel One SmartAPI / market_provider historical candles
         try:
-            import yfinance as yf
-            df = yf.Ticker(yt).history(period=period_map[tf], interval=tf)
-            if df is not None and not df.empty:
-                df_tail = df.tail(max(limit * 2, 90))
-                parsed: List[Dict[str, Any]] = []
-                today_ist = to_ist_datetime(datetime.utcnow()).date()
-                today_only: List[Dict[str, Any]] = []
-                for idx, row in df_tail.iterrows():
-                    try:
-                        c_o = float(row["Open"])
-                        c_h = float(row["High"])
-                        c_l = float(row["Low"])
-                        c_c = float(row["Close"])
-                        c_v = int(row["Volume"]) if not math.isnan(float(row["Volume"])) else 0
-                        if any(math.isnan(v) or v <= 0 for v in (c_o, c_h, c_l, c_c)):
-                            continue
-                        py_dt = idx.to_pydatetime() if hasattr(idx, "to_pydatetime") else None
-                        ts_iso = py_dt.isoformat() if py_dt else str(idx)
-                        c_item = {
-                            "timestamp": ts_iso,
-                            "open": round(c_o, 2),
-                            "high": round(c_h, 2),
-                            "low": round(c_l, 2),
-                            "close": round(c_c, 2),
-                            "volume": c_v,
-                        }
-                        parsed.append(c_item)
-                        if py_dt is not None:
-                            ist_dt = (
-                                to_ist_datetime(py_dt.astimezone(timezone.utc).replace(tzinfo=None))
-                                if py_dt.tzinfo is not None
-                                else py_dt
-                            )
-                            if ist_dt.date() == today_ist:
-                                today_only.append(c_item)
-                    except Exception:
+            mp_candles = market_provider.get_historical_candles(sym, timeframe=tf, limit=max(limit * 2, 90))
+            if mp_candles and not any(getattr(c, "is_demo", False) for c in mp_candles):
+                parsed_mp: List[Dict[str, Any]] = []
+                today_mp: List[Dict[str, Any]] = []
+                for c in mp_candles:
+                    if c.open <= 0 or c.high <= 0 or c.low <= 0 or c.close <= 0:
                         continue
-                # Prefer strict today IST session candles once at least 3 candles exist so Day Low/High reflects today only
-                raw_candles = (today_only if len(today_only) >= 3 else parsed)[-limit:]
+                    c_item = {
+                        "timestamp": c.timestamp.isoformat() if hasattr(c.timestamp, "isoformat") else str(c.timestamp),
+                        "open": round(float(c.open), 2),
+                        "high": round(float(c.high), 2),
+                        "low": round(float(c.low), 2),
+                        "close": round(float(c.close), 2),
+                        "volume": int(getattr(c, "volume", 0) or 0),
+                    }
+                    parsed_mp.append(c_item)
+                    ts_dt = c.timestamp
+                    if hasattr(ts_dt, "tzinfo") and ts_dt.tzinfo is not None:
+                        ist_dt = to_ist_datetime(ts_dt.astimezone(timezone.utc).replace(tzinfo=None))
+                    else:
+                        ist_dt = ts_dt
+                    if hasattr(ist_dt, "date") and ist_dt.date() == today_ist:
+                        today_mp.append(c_item)
+                if len(today_mp) >= 3 or len(parsed_mp) >= 8:
+                    raw_candles = (today_mp if len(today_mp) >= 3 else parsed_mp)[-limit:]
         except Exception as e:
-            logger.debug(f"Options chart history fetch failed for {sym} ({yt}): {e}")
+            logger.debug(f"Primary market_provider candles failed for {sym}: {e}")
 
-        # Realistic fallback candles if exchange history unavailable
-        if len(raw_candles) < 8:
+        # 2. Secondary source: yfinance intraday history
+        if len(raw_candles) < 3:
+            try:
+                import yfinance as yf
+                df = yf.Ticker(yt).history(period=period_map[tf], interval=tf)
+                if df is not None and not df.empty:
+                    df_tail = df.tail(max(limit * 2, 90))
+                    parsed: List[Dict[str, Any]] = []
+                    today_only: List[Dict[str, Any]] = []
+                    for idx, row in df_tail.iterrows():
+                        try:
+                            c_o = float(row["Open"])
+                            c_h = float(row["High"])
+                            c_l = float(row["Low"])
+                            c_c = float(row["Close"])
+                            c_v = int(row["Volume"]) if not math.isnan(float(row["Volume"])) else 0
+                            if any(math.isnan(v) or v <= 0 for v in (c_o, c_h, c_l, c_c)):
+                                continue
+                            py_dt = idx.to_pydatetime() if hasattr(idx, "to_pydatetime") else None
+                            ts_iso = py_dt.isoformat() if py_dt else str(idx)
+                            c_item = {
+                                "timestamp": ts_iso,
+                                "open": round(c_o, 2),
+                                "high": round(c_h, 2),
+                                "low": round(c_l, 2),
+                                "close": round(c_c, 2),
+                                "volume": c_v,
+                            }
+                            parsed.append(c_item)
+                            if py_dt is not None:
+                                ist_dt = (
+                                    to_ist_datetime(py_dt.astimezone(timezone.utc).replace(tzinfo=None))
+                                    if py_dt.tzinfo is not None
+                                    else py_dt
+                                )
+                                if ist_dt.date() == today_ist:
+                                    today_only.append(c_item)
+                        except Exception:
+                            continue
+                    # Prefer strict today IST session candles once at least 3 candles exist so Day Low/High reflects today only
+                    raw_candles = (today_only if len(today_only) >= 3 else parsed)[-limit:]
+            except Exception as e:
+                logger.debug(f"Options chart history fetch failed for {sym} ({yt}): {e}")
+
+        # 3. Last-resort fallback: mark is_synthetic=True and keep tight around spot (never invent fake ±0.8% swings!)
+        if len(raw_candles) < 3:
+            is_synthetic = True
             raw_candles = []
-            cur = round(spot * 0.992, 2)
+            cur = round(spot, 2)
             step_mins = 1 if tf == "1m" else (15 if tf == "15m" else 5)
             now_utc = datetime.utcnow()
-            for i in range(limit, 0, -1):
+            for i in range(min(limit, 24), 0, -1):
                 ts = (now_utc - timedelta(minutes=i * step_mins)).isoformat()
-                wave = math.sin(i * 0.45) * 0.0022 * spot
-                nxt = round(max(spot * 0.97, cur + wave + (spot - cur) * 0.08), 2)
-                hi = round(max(cur, nxt) * 1.0012, 2)
-                lo = round(min(cur, nxt) * 0.9988, 2)
+                wave = math.sin(i * 0.4) * 0.0004 * spot
+                nxt = round(cur + wave + (spot - cur) * 0.25, 2)
+                hi = round(max(cur, nxt) * 1.0003, 2)
+                lo = round(min(cur, nxt) * 0.9997, 2)
                 raw_candles.append({
                     "timestamp": ts,
                     "open": cur,
                     "high": hi,
                     "low": lo,
                     "close": nxt,
-                    "volume": 25000,
+                    "volume": 0,
                 })
                 cur = nxt
 
-        # Map spot OHLC candles into ATM CE & ATM PE premium OHLC candles
+        # Map spot OHLC candles into CE & PE premium OHLC candles for chart_strike
         candles_out: List[Dict[str, Any]] = []
         for c in raw_candles:
-            ce_o = black_scholes_price(c["open"], atm_strike, t_years, 0.07, iv_base, "CE")
-            ce_c = black_scholes_price(c["close"], atm_strike, t_years, 0.07, iv_base, "CE")
-            ce_h = black_scholes_price(c["high"], atm_strike, t_years, 0.07, iv_base, "CE")
-            ce_l = black_scholes_price(c["low"], atm_strike, t_years, 0.07, iv_base, "CE")
+            ce_o = black_scholes_price(c["open"], chart_strike, t_years, 0.07, iv_base, "CE")
+            ce_c = black_scholes_price(c["close"], chart_strike, t_years, 0.07, iv_base, "CE")
+            ce_h = black_scholes_price(c["high"], chart_strike, t_years, 0.07, iv_base, "CE")
+            ce_l = black_scholes_price(c["low"], chart_strike, t_years, 0.07, iv_base, "CE")
 
-            pe_o = black_scholes_price(c["open"], atm_strike, t_years, 0.07, iv_base, "PE")
-            pe_c = black_scholes_price(c["close"], atm_strike, t_years, 0.07, iv_base, "PE")
+            pe_o = black_scholes_price(c["open"], chart_strike, t_years, 0.07, iv_base, "PE")
+            pe_c = black_scholes_price(c["close"], chart_strike, t_years, 0.07, iv_base, "PE")
             # For Put options, lower spot = higher PE premium, higher spot = lower PE premium
-            pe_h = black_scholes_price(c["low"], atm_strike, t_years, 0.07, iv_base, "PE")
-            pe_l = black_scholes_price(c["high"], atm_strike, t_years, 0.07, iv_base, "PE")
+            pe_h = black_scholes_price(c["low"], chart_strike, t_years, 0.07, iv_base, "PE")
+            pe_l = black_scholes_price(c["high"], chart_strike, t_years, 0.07, iv_base, "PE")
 
             candles_out.append({
                 "timestamp": c["timestamp"],
@@ -2656,12 +2719,12 @@ class OptionsEngine:
         spot_span = max(spot_day_high - spot_day_low, 0.01)
         spot_range_pct = round(max(0.0, min(100.0, ((spot_cur - spot_day_low) / spot_span) * 100.0)), 1)
 
-        ce_cur = black_scholes_price(spot, atm_strike, t_years, 0.07, iv_base, "CE")
+        ce_cur = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "CE")
         ce_day_open = round(candles_out[0]["ce_open"], 2) if candles_out else ce_cur
         ce_day_low = round(min([c["ce_low"] for c in candles_out] + [ce_cur]), 2)
         ce_day_high = round(max([c["ce_high"] for c in candles_out] + [ce_cur]), 2)
 
-        pe_cur = black_scholes_price(spot, atm_strike, t_years, 0.07, iv_base, "PE")
+        pe_cur = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "PE")
         pe_day_open = round(candles_out[0]["pe_open"], 2) if candles_out else pe_cur
         pe_day_low = round(min([c["pe_low"] for c in candles_out] + [pe_cur]), 2)
         pe_day_high = round(max([c["pe_high"] for c in candles_out] + [pe_cur]), 2)
@@ -2678,6 +2741,8 @@ class OptionsEngine:
             "underlying_name": cfg["name"],
             "timeframe": tf,
             "atm_strike": atm_strike,
+            "chart_strike": chart_strike,
+            "is_synthetic": is_synthetic,
             "spot_current": spot_cur,
             "spot_change_pct": change_pct,
             "spot_day_open": spot_day_open,
@@ -2686,7 +2751,7 @@ class OptionsEngine:
             "spot_range_pct": spot_range_pct,
             "buy_zone": buy_zone,
             "ce_summary": {
-                "symbol": f"{sym}{atm_strike}CE",
+                "symbol": f"{sym}{chart_strike}CE",
                 "day_open": ce_day_open,
                 "day_low": ce_day_low,
                 "current": ce_cur,
@@ -2695,7 +2760,7 @@ class OptionsEngine:
                 "stop_loss": round(ce_cur * 0.80, 2),
             },
             "pe_summary": {
-                "symbol": f"{sym}{atm_strike}PE",
+                "symbol": f"{sym}{chart_strike}PE",
                 "day_open": pe_day_open,
                 "day_low": pe_day_low,
                 "current": pe_cur,

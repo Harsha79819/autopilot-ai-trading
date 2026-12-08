@@ -759,6 +759,9 @@ export const OptionsDeskView: React.FC = () => {
           expiryDate={chain?.expiry_date}
           cashBalance={portfolio?.cash_balance}
           hasOpenPosition={Boolean(activePosition)}
+          activeStrike={activePosition?.underlying === selectedUnderlying ? activePosition.strike_price : undefined}
+          activeOptionType={activePosition?.underlying === selectedUnderlying ? activePosition.option_type : undefined}
+          activeSymbol={activePosition?.underlying === selectedUnderlying ? activePosition.symbol : undefined}
           actionLoading={actionLoading}
           onQuickBuy={executeManualOptionBuy}
         />

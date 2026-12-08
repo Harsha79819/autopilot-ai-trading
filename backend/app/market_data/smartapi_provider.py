@@ -31,6 +31,14 @@ class AngelOneSmartApiProvider(MarketDataProvider):
     """
 
     BASE_URL = "https://apiconnect.angelone.in"
+    INDEX_TOKENS: Dict[str, tuple] = {
+        "NIFTY": ("NSE", "99926000"),
+        "BANKNIFTY": ("NSE", "99926009"),
+        "FINNIFTY": ("NSE", "99926037"),
+        "MIDCPNIFTY": ("NSE", "99926074"),
+        "NIFTYNXT50": ("NSE", "99926013"),
+        "SENSEX": ("BSE", "99919000"),
+    }
 
     def __init__(self):
         self.provider_name = "Angel One SmartAPI"
@@ -394,6 +402,79 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         return result
 
     def get_historical_candles(self, symbol: str, timeframe: str = "1m", limit: int = 100) -> List[Candle]:
+        sym_clean = symbol.upper().replace(".NS", "")
+        if self._is_active and self._jwt_token and time.time() < self._token_expiry_time:
+            exchange, token = self.INDEX_TOKENS.get(sym_clean, ("", ""))
+            if not token and sym_clean in NSE_STOCKS:
+                token = str(NSE_STOCKS[sym_clean].get("smartapi_token") or "")
+                exchange = "NSE"
+            if token:
+                cache_key = f"{sym_clean}:{timeframe}"
+                if not hasattr(self, "_smartapi_candle_cache"):
+                    self._smartapi_candle_cache: Dict[str, tuple] = {}
+                cached = self._smartapi_candle_cache.get(cache_key)
+                if cached and (time.time() - cached[0] < 20.0):
+                    return cached[1][-limit:]
+
+                interval_map = {"1m": "ONE_MINUTE", "5m": "FIVE_MINUTE", "15m": "FIFTEEN_MINUTE"}
+                interval = interval_map.get(timeframe, "FIVE_MINUTE")
+                try:
+                    from datetime import timedelta
+                    from backend.app.market_data.market_calendar import to_ist_datetime
+                    now_ist = to_ist_datetime(datetime.utcnow())
+                    from_ist = (now_ist - timedelta(days=2 if timeframe != "1m" else 1)).replace(hour=9, minute=15, second=0, microsecond=0)
+                    headers = {
+                        "Authorization": f"Bearer {self._jwt_token}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "X-UserType": "USER",
+                        "X-SourceID": "WEB",
+                        "X-ClientLocalIP": "127.0.0.1",
+                        "X-ClientPublicIP": "127.0.0.1",
+                        "X-MACAddress": "fe80::1",
+                        "X-PrivateKey": self._api_key,
+                    }
+                    payload = {
+                        "exchange": exchange,
+                        "symboltoken": token,
+                        "interval": interval,
+                        "fromdate": from_ist.strftime("%Y-%m-%d %H:%M"),
+                        "todate": now_ist.strftime("%Y-%m-%d %H:%M"),
+                    }
+                    resp = httpx.post(
+                        f"{self.BASE_URL}/rest/secure/angelbroking/historical/v1/getCandleData",
+                        json=payload,
+                        headers=headers,
+                        timeout=4.0,
+                    )
+                    if resp.status_code == 200:
+                        body = resp.json()
+                        rows = body.get("data") if isinstance(body, dict) and body.get("status") else None
+                        if isinstance(rows, list) and rows:
+                            candles: List[Candle] = []
+                            for r in rows[-limit:]:
+                                try:
+                                    ts_raw = str(r[0])
+                                    dt = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+                                    candles.append(Candle(
+                                        symbol=sym_clean,
+                                        timeframe=timeframe,
+                                        timestamp=dt,
+                                        open=round(float(r[1]), 2),
+                                        high=round(float(r[2]), 2),
+                                        low=round(float(r[3]), 2),
+                                        close=round(float(r[4]), 2),
+                                        volume=int(float(r[5])) if len(r) > 5 else 0,
+                                        is_demo=False,
+                                    ))
+                                except Exception:
+                                    continue
+                            if candles:
+                                self._smartapi_candle_cache[cache_key] = (time.time(), candles)
+                                return candles[-limit:]
+                except Exception as exc:
+                    logger.debug(f"SmartAPI getCandleData failed for {sym_clean}: {exc}")
+
         return self._fallback_provider.get_historical_candles(symbol, timeframe, limit)
 
     def generate_next_tick(self, symbol: str) -> Tick:

@@ -19,6 +19,9 @@ interface OptionsLiveChartCardProps {
   expiryDate?: string;
   cashBalance?: number;
   hasOpenPosition?: boolean;
+  activeStrike?: number;
+  activeOptionType?: 'CE' | 'PE';
+  activeSymbol?: string;
   actionLoading?: boolean;
   onQuickBuy?: (order: ManualOptionOrderInput) => void;
 }
@@ -36,20 +39,33 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
   expiryDate,
   cashBalance,
   hasOpenPosition = false,
+  activeStrike,
+  activeOptionType,
+  activeSymbol,
   actionLoading = false,
   onQuickBuy,
 }) => {
   const { t } = useLanguage();
   const [timeframe, setTimeframe] = useState<'1m' | '5m' | '15m'>('5m');
-  const [seriesMode, setSeriesMode] = useState<SeriesMode>('CE');
+  const [seriesMode, setSeriesMode] = useState<SeriesMode>(activeOptionType || 'CE');
   const [chartType, setChartType] = useState<ChartType>('candles');
+  const [lockToPosition, setLockToPosition] = useState<boolean>(true);
   const [data, setData] = useState<OptionsChartResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const loadChart = async (sym: string, tf: '1m' | '5m' | '15m') => {
+  const effectiveStrike = lockToPosition && activeStrike ? activeStrike : undefined;
+
+  useEffect(() => {
+    if (activeStrike && activeOptionType) {
+      setLockToPosition(true);
+      setSeriesMode(activeOptionType);
+    }
+  }, [activeStrike, activeOptionType, underlying]);
+
+  const loadChart = async (sym: string, tf: '1m' | '5m' | '15m', strike?: number) => {
     try {
-      const res = await api.getOptionsChart(sym, tf);
+      const res = await api.getOptionsChart(sym, tf, strike);
       setData(res);
     } catch (err) {
       console.error('Options chart fetch failed:', err);
@@ -61,13 +77,13 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
   useEffect(() => {
     setLoading((prev) => (data?.underlying === underlying ? prev : true));
     setHoveredIdx(null);
-    loadChart(underlying, timeframe);
+    loadChart(underlying, timeframe, effectiveStrike);
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      loadChart(underlying, timeframe);
+      loadChart(underlying, timeframe, effectiveStrike);
     }, 20000);
     return () => clearInterval(id);
-  }, [underlying, timeframe]);
+  }, [underlying, timeframe, effectiveStrike]);
 
   const seriesCandles = useMemo(() => {
     if (!data?.candles) return [];
@@ -184,34 +200,59 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
     <div className="space-y-3">
       {/* Controls Row: Spot vs Call (CE) vs Put (PE), Candles vs Area, Timeframe */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold">
-          <button
-            type="button"
-            onClick={() => setSeriesMode('CE')}
-            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-              seriesMode === 'CE' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {data?.atm_strike || ''} CE
-          </button>
-          <button
-            type="button"
-            onClick={() => setSeriesMode('PE')}
-            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-              seriesMode === 'PE' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {data?.atm_strike || ''} PE
-          </button>
-          <button
-            type="button"
-            onClick={() => setSeriesMode('SPOT')}
-            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-              seriesMode === 'SPOT' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {data?.underlying || underlying} Spot
-          </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setSeriesMode('CE')}
+              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                seriesMode === 'CE' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {data?.chart_strike ?? data?.atm_strike ?? ''} CE
+            </button>
+            <button
+              type="button"
+              onClick={() => setSeriesMode('PE')}
+              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                seriesMode === 'PE' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {data?.chart_strike ?? data?.atm_strike ?? ''} PE
+            </button>
+            <button
+              type="button"
+              onClick={() => setSeriesMode('SPOT')}
+              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                seriesMode === 'SPOT' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {data?.underlying || underlying} Spot
+            </button>
+          </div>
+
+          {activeStrike && (
+            <button
+              type="button"
+              onClick={() => setLockToPosition((prev) => !prev)}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                lockToPosition
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
+              }`}
+              title={t('మీ ఓపెన్ పొజిషన్ స్ట్రైక్ మరియు లైవ్ ATM మధ్య మారండి', 'Toggle between your Open Position strike and current live ATM strike')}
+            >
+              {lockToPosition
+                ? `🔒 ${activeSymbol || `${underlying}${activeStrike}${activeOptionType || ''}`}`
+                : `ATM ${data?.atm_strike || ''}`}
+            </button>
+          )}
+
+          {data?.is_synthetic && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              {t('సిమ్యులేటెడ్ క్యాండిల్స్', 'Simulated Fallback')}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -337,7 +378,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
                   onQuickBuy({
                     symbol: activeRange.label,
                     underlying: data.underlying,
-                    strike_price: data.atm_strike,
+                    strike_price: data.chart_strike ?? data.atm_strike,
                     option_type: seriesMode,
                     expiry_date: expiryDate,
                     lot_size: lotSize,

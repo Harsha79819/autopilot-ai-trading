@@ -53,9 +53,15 @@ def get_options_chart(
     underlying: str = Query("NIFTY", description="Underlying symbol"),
     timeframe: str = Query("5m", pattern="^(1m|5m|15m)$"),
     limit: int = Query(48, ge=12, le=120),
+    strike_price: Optional[int] = Query(None, ge=50, description="Optional exact strike price (e.g. open position strike)"),
 ):
-    """Get intraday spot + ATM CE/PE option premium candlestick data and day high/low range metrics."""
-    return OptionsEngine.get_options_chart_data(underlying=underlying, timeframe=timeframe, limit=limit)
+    """Get intraday spot + CE/PE option premium candlestick data and day high/low range metrics."""
+    return OptionsEngine.get_options_chart_data(
+        underlying=underlying,
+        timeframe=timeframe,
+        limit=limit,
+        strike_price=strike_price,
+    )
 
 
 @router.get("/dip-picks")

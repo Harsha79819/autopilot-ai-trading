@@ -652,6 +652,8 @@ export interface OptionsChartResponse {
   underlying_name: string;
   timeframe: string;
   atm_strike: number;
+  chart_strike?: number;
+  is_synthetic?: boolean;
   spot_current: number;
   spot_change_pct: number;
   spot_day_low: number;
