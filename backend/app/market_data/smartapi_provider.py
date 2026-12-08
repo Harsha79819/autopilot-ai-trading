@@ -338,7 +338,10 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         if not self.is_configured():
             return self._fallback_provider.get_quote(symbol)
 
+        exchange = "NSE"
         token = NSE_STOCKS.get(clean_sym, {}).get("smartapi_token")
+        if not token and clean_sym in self.INDEX_TOKENS:
+            exchange, token = self.INDEX_TOKENS[clean_sym]
         if not token:
             return self._fallback_provider.get_quote(symbol)
 
@@ -356,9 +359,9 @@ class AngelOneSmartApiProvider(MarketDataProvider):
                 "Authorization": f"Bearer {self._jwt_token}"
             }
             payload = {
-                "mode": "LTP",
+                "mode": "OHLC",
                 "exchangeTokens": {
-                    "NSE": [token]
+                    exchange: [token]
                 }
             }
             resp = httpx.post(

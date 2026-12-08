@@ -248,9 +248,26 @@ class OptionsEngine:
 
         def _worker():
             try:
-                import yfinance as yf
                 for sym, yt in INDEX_YAHOO_TICKERS.items():
+                    fetched = False
+                    # 1. Primary: Angel One SmartAPI live index quote (only when SmartAPI is active & price > 1000)
                     try:
+                        if getattr(market_provider, "_is_active", False):
+                            q = market_provider.get_quote(sym)
+                            if q and getattr(q, "current_price", 0) > 1000 and not getattr(q, "is_demo", False):
+                                cls._spot_cache[sym] = (round(float(q.current_price), 2), round(float(q.change_pct), 2))
+                                cls._spot_cache_ts[sym] = _time.time()
+                                cls._spot_is_live[sym] = True
+                                fetched = True
+                    except Exception as sm_err:
+                        logger.debug(f"SmartAPI index quote failed for {sym}: {sm_err}")
+
+                    if fetched:
+                        continue
+
+                    # 2. Secondary: yfinance fast_info
+                    try:
+                        import yfinance as yf
                         fi = yf.Ticker(yt).fast_info
                         last_p = getattr(fi, "last_price", None) or fi.get("lastPrice")
                         prev_c = getattr(fi, "previous_close", None) or fi.get("previousClose") or last_p
