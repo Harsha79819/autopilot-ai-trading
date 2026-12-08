@@ -53,6 +53,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
   const [data, setData] = useState<OptionsChartResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [showGuide, setShowGuide] = useState<boolean>(false);
 
   const effectiveStrike = lockToPosition && activeStrike ? activeStrike : undefined;
 
@@ -287,8 +288,61 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowGuide((prev) => !prev)}
+            aria-label="Candle chart analysis guide"
+            title={t('క్యాండిల్ చార్ట్ & బై జోన్ అనాలిసిస్ వివరణ', 'Candle Chart & Buy Zone Analysis Guide')}
+            className={`w-6 h-6 rounded-full border text-xs font-black flex items-center justify-center transition cursor-pointer ${
+              showGuide
+                ? 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-md shadow-cyan-500/30'
+                : 'bg-cyan-500/15 text-cyan-300 border-cyan-400/50 hover:bg-cyan-500/30'
+            }`}
+          >
+            !
+          </button>
         </div>
       </div>
+
+      {showGuide && (
+        <div className="p-3 rounded-xl bg-slate-950/95 border border-cyan-500/35 text-[11px] text-slate-200 space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-cyan-300">
+              {t('క్యాండిల్ చార్ట్ & ఎంట్రీ అనాలిసిస్ (అందరికీ అర్థమయ్యేలా)', 'Candle Chart & Entry Analysis Guide')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowGuide(false)}
+              className="text-[10px] text-slate-400 hover:text-white cursor-pointer"
+            >
+              {t('మూసివేయి', 'Close')}
+            </button>
+          </div>
+          <ul className="space-y-1 text-slate-300 list-disc pl-4 leading-relaxed">
+            <li>
+              <strong className="text-emerald-400">{t('గ్రీన్ క్యాండిల్ (Green):', 'Green Candle:')}</strong>{' '}
+              {t('ఆ 5 నిమిషాల్లో ఆప్షన్ ప్రీమియం పెరిగింది (Close > Open).', 'Option premium moved UP in this candle (Close > Open).')}
+            </li>
+            <li>
+              <strong className="text-rose-400">{t('రెడ్ క్యాండిల్ (Red):', 'Red Candle:')}</strong>{' '}
+              {t('ఆ సమయంలో ఆప్షన్ ప్రీమియం తగ్గింది (Close < Open).', 'Option premium moved DOWN in this candle (Close < Open).')}
+            </li>
+            <li>
+              <strong className="text-emerald-300">{t('0–35% Range (Dip Zone):', '0–35% Range (Dip Zone):')}</strong>{' '}
+              {t('ఈ రోజు కనిష్ట ధర (Day Low) దగ్గర ఉంది — గ్రీన్ క్యాండిల్ బౌన్స్ వస్తే కొనేందుకు బెస్ట్ ధర.', 'Near Today Day Low — best entry zone when a green bounce candle forms.')}
+            </li>
+            <li>
+              <strong className="text-amber-300">{t('65–100% Range (Peak Caution):', '65–100% Range (Peak Caution):')}</strong>{' '}
+              {t('ధర చాలా పెరిగి Day High దగ్గర ఉంది — AutoPilot ఇక్కడ కొనకుండా డిప్ కోసం ఆగుతుంది.', 'Price is stretched near Day High — AutoPilot skips buying at peaks and waits for a dip.')}
+            </li>
+            <li>
+              <strong className="text-cyan-300">{t('CE vs PE రూల్:', 'CE vs PE Rule:')}</strong>{' '}
+              {t('మార్కెట్ (NIFTY/Stock) గ్రీన్‌లో పైకి వెళ్తున్నప్పుడు CE మాత్రమే చూస్తుంది; రెడ్‌లో పడుతున్నప్పుడు PE చూస్తుంది.', 'Buys CE in green/uptrend moves and PE in red/downtrend moves (no counter-trend buys).')}
+            </li>
+          </ul>
+        </div>
+      )}
 
       {/* Before-You-Buy Day Low / Current Buy Price / Day High & Projected Max Strip */}
       {activeRange && (
