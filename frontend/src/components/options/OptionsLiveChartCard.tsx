@@ -64,13 +64,18 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
     }
   }, [activeStrike, activeOptionType, underlying]);
 
+  const inFlightRef = React.useRef<boolean>(false);
+
   const loadChart = async (sym: string, tf: '1m' | '5m' | '15m', strike?: number) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const res = await api.getOptionsChart(sym, tf, strike);
       setData(res);
     } catch (err) {
       console.error('Options chart fetch failed:', err);
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   };
@@ -82,7 +87,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       loadChart(underlying, timeframe, effectiveStrike);
-    }, 20000);
+    }, 3000);
     return () => clearInterval(id);
   }, [underlying, timeframe, effectiveStrike]);
 

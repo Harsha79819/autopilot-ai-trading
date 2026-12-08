@@ -296,7 +296,7 @@ class OptionsEngine:
     _spot_cache: Dict[str, Tuple[float, float]] = {}
     _spot_cache_ts: Dict[str, float] = {}
     _spot_is_live: Dict[str, bool] = {}
-    _spot_ttl_seconds: float = 20.0
+    _spot_ttl_seconds: float = 3.0
     _spot_refresh_lock = threading.Lock()
     _spot_refreshing: bool = False
     _prescan_lock = threading.Lock()
@@ -1280,23 +1280,29 @@ class OptionsEngine:
         Scan all supported underlyings' ATM CE & PE contracts against today's intraday range,
         ranking best Least-Price Dip opportunities at the top for manual buy & AutoPilot.
         """
+        from concurrent.futures import ThreadPoolExecutor
+
         floor_prem = cls.MIN_AUTOPILOT_PREMIUM if min_premium is None else float(min_premium)
         blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
         picks: List[Dict[str, Any]] = []
+        syms = [s for s in SUPPORTED_UNDERLYINGS.keys() if s.upper() not in blocked]
 
-        for sym in SUPPORTED_UNDERLYINGS.keys():
-            if sym.upper() in blocked:
-                continue
+        def _scan_one(sym: str) -> List[Dict[str, Any]]:
+            out: List[Dict[str, Any]] = []
             try:
                 chart = cls.get_options_chart_data(sym, timeframe=timeframe, limit=50)
                 change_pct = float(chart.get("spot_change_pct", 0.0))
                 for opt_type in ("CE", "PE"):
                     entry = cls._analyze_contract_dip(chart, opt_type, change_pct)
-                    if entry["current_premium"] < floor_prem:
-                        continue
-                    picks.append(entry)
+                    if entry["current_premium"] >= floor_prem:
+                        out.append(entry)
             except Exception as err:
                 logger.debug(f"Dip scanner skipped {sym}: {err}")
+            return out
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for res in pool.map(_scan_one, syms):
+                picks.extend(res)
 
         picks.sort(key=lambda x: (-x["dip_score"], x["range_pct"], -x["upside_to_high_pct"]))
         return picks
@@ -2887,12 +2893,50 @@ class OptionsEngine:
 
         cache_key = f"{sym}:{tf}:{chart_strike}"
         now_ts = _time.time()
-        cached = cls._chart_cache.get(cache_key)
-        if cached and (now_ts - cached[0] < 20.0):
-            return cached[1]
-
         iv_base = cfg["iv_base"]
         _, t_years = cls.get_upcoming_expiry()
+        cached = cls._chart_cache.get(cache_key)
+        if cached and (now_ts - cached[0] < 25.0):
+            # Keep heavy candle history cached for 25s, but patch the live forming candle & LTP every second
+            base_payload = dict(cached[1])
+            cached_candles = list(base_payload.get("candles") or [])
+            if cached_candles:
+                last_c = dict(cached_candles[-1])
+                last_c["close"] = round(spot, 2)
+                last_c["high"] = round(max(float(last_c["high"]), spot), 2)
+                last_c["low"] = round(min(float(last_c["low"]), spot), 2)
+                ce_c = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "CE")
+                pe_c = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "PE")
+                last_c["ce_close"] = ce_c
+                last_c["ce_high"] = max(float(last_c["ce_high"]), ce_c)
+                last_c["ce_low"] = min(float(last_c["ce_low"]), ce_c)
+                last_c["pe_close"] = pe_c
+                last_c["pe_high"] = max(float(last_c["pe_high"]), pe_c)
+                last_c["pe_low"] = min(float(last_c["pe_low"]), pe_c)
+                cached_candles[-1] = last_c
+                base_payload["candles"] = cached_candles
+
+                ce_sum = dict(base_payload["ce_summary"])
+                ce_sum["current"] = ce_c
+                ce_sum["day_high"] = round(max(float(ce_sum["day_high"]), ce_c), 2)
+                ce_sum["day_low"] = round(min(float(ce_sum["day_low"]), ce_c), 2)
+                ce_sum["projected_max"] = round(max(ce_sum["day_high"], ce_c * 1.40), 2)
+                ce_sum["stop_loss"] = round(ce_c * 0.80, 2)
+                base_payload["ce_summary"] = ce_sum
+
+                pe_sum = dict(base_payload["pe_summary"])
+                pe_sum["current"] = pe_c
+                pe_sum["day_high"] = round(max(float(pe_sum["day_high"]), pe_c), 2)
+                pe_sum["day_low"] = round(min(float(pe_sum["day_low"]), pe_c), 2)
+                pe_sum["projected_max"] = round(max(pe_sum["day_high"], pe_c * 1.40), 2)
+                pe_sum["stop_loss"] = round(pe_c * 0.80, 2)
+                base_payload["pe_summary"] = pe_sum
+
+                base_payload["spot_current"] = round(spot, 2)
+                base_payload["spot_change_pct"] = change_pct
+                base_payload["spot_day_high"] = round(max(float(base_payload["spot_day_high"]), spot), 2)
+                base_payload["spot_day_low"] = round(min(float(base_payload["spot_day_low"]), spot), 2)
+            return base_payload
 
         yt = INDEX_YAHOO_TICKERS.get(sym) or NSE_STOCKS.get(sym, {}).get("yahoo_ticker") or f"{sym}.NS"
         period_map = {"1m": "1d", "5m": "2d", "15m": "5d"}
