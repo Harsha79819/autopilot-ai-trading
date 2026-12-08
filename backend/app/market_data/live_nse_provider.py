@@ -318,7 +318,8 @@ class LiveNseMarketDataProvider(MarketDataProvider):
             return self._candle_cache[sym_clean][-limit:]
 
         candles: List[Candle] = []
-        yt = NSE_STOCKS.get(sym_clean, {}).get("yahoo_ticker", f"{sym_clean}.NS")
+        index_yt = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "FINNIFTY": "NIFTY_FIN_SERVICE.NS", "SENSEX": "^BSESN"}
+        yt = index_yt.get(sym_clean) or NSE_STOCKS.get(sym_clean, {}).get("yahoo_ticker", f"{sym_clean}.NS")
 
         try:
             if timeframe == "1m":

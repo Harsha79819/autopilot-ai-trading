@@ -198,6 +198,7 @@ class OptionsEngine:
     _chart_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
     _spot_cache: Dict[str, Tuple[float, float]] = {}
     _spot_cache_ts: Dict[str, float] = {}
+    _spot_is_live: Dict[str, bool] = {}
     _spot_ttl_seconds: float = 20.0
     _spot_refresh_lock = threading.Lock()
     _spot_refreshing: bool = False
@@ -259,6 +260,7 @@ class OptionsEngine:
                             chg_pct = ((last_f - prev_f) / prev_f) * 100.0 if prev_f > 0 else 0.0
                             cls._spot_cache[sym] = (round(last_f, 2), round(chg_pct, 2))
                             cls._spot_cache_ts[sym] = _time.time()
+                            cls._spot_is_live[sym] = True
                     except Exception as err:
                         logger.debug(f"Background index spot fetch failed for {sym} ({yt}): {err}")
             finally:
@@ -298,6 +300,7 @@ class OptionsEngine:
                 if quote and quote.current_price > 0:
                     cls._spot_cache[sym] = (round(quote.current_price, 2), round(quote.change_pct, 2))
                     cls._spot_cache_ts[sym] = now_ts
+                    cls._spot_is_live[sym] = True
                     return cls._spot_cache[sym]
             except Exception as e:
                 logger.debug(f"Failed to fetch live quote for {sym}: {e}")
@@ -314,8 +317,9 @@ class OptionsEngine:
             avg_change = (sum(q.change_pct for q in quotes.values()) / len(quotes)) if quotes else 0.0
             spot = round(cfg["base_spot"] * (1.0 + avg_change / 100.0), 2)
             cls._spot_cache[sym] = (spot, round(avg_change, 2))
-            # Mark ts=0 so background fetch overwrites estimate as soon as ^NSEI/^NSEBANK arrives
+            # Mark ts=0 and _spot_is_live=False so AutoPilot NEVER trades on stale base_spot before real spot arrives
             cls._spot_cache_ts[sym] = 0.0
+            cls._spot_is_live[sym] = False
             return cls._spot_cache[sym]
 
         cls._spot_cache[sym] = (round(cfg["base_spot"], 2), 0.0)
@@ -1219,6 +1223,10 @@ class OptionsEngine:
 
             signal = cls.evaluate_ai_signal(sym)
             cfg = SUPPORTED_UNDERLYINGS[sym]
+            # Never trade an index on stale startup base_spot before real live spot is fetched
+            if cfg["type"] == "INDEX" and cls._spot_is_live.get(sym) is False:
+                logger.info(f"Skipping {sym} until live index spot is fetched (avoiding stale base_spot strike).")
+                continue
             try:
                 chart = cls.get_options_chart_data(sym, timeframe="5m", limit=50)
             except Exception:
