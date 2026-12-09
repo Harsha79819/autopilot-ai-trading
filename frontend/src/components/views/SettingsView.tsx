@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Settings,
   Globe,
@@ -13,16 +13,59 @@ import {
   EyeOff,
   Sparkles,
   Check,
-  Activity
+  Activity,
+  Receipt,
+  Download,
+  MessageCircle
 } from 'lucide-react';
 import { useTrading } from '../../context/TradingContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatINR } from '../../utils/currency';
 import { api } from '../../services/api';
+import { OptionsPortfolio } from '../../types';
+import { BrokerBridgeModal } from '../options/BrokerBridgeModal';
+import { WhatsAppSettingsModal } from '../options/WhatsAppSettingsModal';
+import { TaxAndChargesModal } from '../options/TaxAndChargesModal';
+import { CapitalVaultManager } from '../options/CapitalVaultManager';
+import { exportTradeLogPdf } from '../../utils/pdfReport';
 
 export const SettingsView: React.FC = () => {
   const { portfolio, resetCapital } = useTrading();
+  const { user } = useAuth();
   const [language, setLanguage] = useState<'EN' | 'TE'>('EN');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [optPortfolio, setOptPortfolio] = useState<OptionsPortfolio | null>(null);
+  const [optLoading, setOptLoading] = useState(false);
+  const [showBrokerModal, setShowBrokerModal] = useState(false);
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+  const [showTaxModal, setShowTaxModal] = useState(false);
+  const [showVaultPanel, setShowVaultPanel] = useState(false);
+
+  const loadOptionsPortfolio = async () => {
+    try {
+      const p = await api.getOptionsPortfolio();
+      setOptPortfolio(p);
+    } catch {
+      // ignore if unauthenticated
+    }
+  };
+
+  useEffect(() => {
+    loadOptionsPortfolio();
+  }, []);
+
+  const handleToggleOptAutopilot = async () => {
+    if (!optPortfolio) return;
+    setOptLoading(true);
+    try {
+      const res = await api.toggleOptionsAutopilot();
+      setOptPortfolio((prev) => (prev ? { ...prev, is_autopilot_enabled: res.is_autopilot_enabled } : prev));
+    } catch (e) {
+      console.error('Failed to toggle Options AutoPilot:', e);
+    } finally {
+      setOptLoading(false);
+    }
+  };
 
   // Gemini API Key state
   const [geminiKey, setGeminiKey] = useState<string>(() => localStorage.getItem('gemini_api_key') || '');
@@ -76,6 +119,99 @@ export const SettingsView: React.FC = () => {
       </div>
 
       <div className="space-y-4">
+        {/* F&O Virtual Desk & Account Controls (Moved here from cluttered Trading Desk) */}
+        <div className="p-5 rounded-2xl bg-slate-900/85 border border-cyan-500/25 space-y-4 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                F&amp;O VIRTUAL DESK
+              </span>
+              <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-white/[0.04] text-slate-200 border border-white/10">
+                ₹5,000 Virtual Capital
+              </span>
+              <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.04] text-slate-300 border border-white/10">
+                1-LOT (-20% SL)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleToggleOptAutopilot}
+              disabled={optLoading || !optPortfolio}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 border cursor-pointer transition ${
+                optPortfolio?.is_autopilot_enabled
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+                  : 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${optPortfolio?.is_autopilot_enabled ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
+              <span>AutoPilot: {optPortfolio?.is_autopilot_enabled ? 'ON' : 'OFF'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setShowBrokerModal(true)}
+              className="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/10 flex items-center justify-center gap-1.5 font-semibold text-slate-200 cursor-pointer"
+            >
+              <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{optPortfolio?.broker_name || 'PAPER'} ({optPortfolio?.is_live_broker_routing ? 'LIVE' : 'SANDBOX'})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowWhatsAppModal(true)}
+              className="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/10 flex items-center justify-center gap-1.5 font-semibold text-emerald-300 cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>WhatsApp Alerts</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowVaultPanel((prev) => !prev)}
+              className="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-amber-500/30 flex items-center justify-center gap-1.5 font-semibold text-amber-300 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Safety Vault &amp; PIN</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTaxModal(true)}
+              className="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/10 flex items-center justify-center gap-1.5 font-semibold text-slate-200 cursor-pointer"
+            >
+              <Receipt className="w-3.5 h-3.5 text-amber-400" />
+              <span>Taxes &amp; Charges</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                exportTradeLogPdf({
+                  accountEmail: user?.email || 'trader',
+                  cashBalance: optPortfolio?.cash_balance ?? 0,
+                  realizedPnl: optPortfolio?.realized_pnl ?? 0,
+                  winRatePct: optPortfolio?.win_rate_pct ?? 0,
+                  totalFees: optPortfolio?.total_fees ?? 0,
+                  trades: optPortfolio?.recent_trades ?? [],
+                })
+              }
+              className="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-white/10 flex items-center justify-center gap-1.5 font-semibold text-indigo-300 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>📄 Log PDF</span>
+            </button>
+          </div>
+
+          {showVaultPanel && (
+            <div className="pt-2 border-t border-white/10">
+              <CapitalVaultManager onTransferComplete={loadOptionsPortfolio} />
+            </div>
+          )}
+        </div>
+
         {/* Gemini AI API Key Integration */}
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-4">
           <div className="flex items-start justify-between gap-4">
@@ -236,6 +372,14 @@ export const SettingsView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <BrokerBridgeModal
+        isOpen={showBrokerModal}
+        onClose={() => setShowBrokerModal(false)}
+        onConfigSaved={loadOptionsPortfolio}
+      />
+      <WhatsAppSettingsModal isOpen={showWhatsAppModal} onClose={() => setShowWhatsAppModal(false)} />
+      <TaxAndChargesModal isOpen={showTaxModal} onClose={() => setShowTaxModal(false)} />
     </div>
   );
 };
