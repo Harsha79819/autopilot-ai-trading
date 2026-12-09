@@ -158,20 +158,22 @@ export const OptionsDeskView: React.FC = () => {
         return chainData;
       });
 
+      const portfolioPromise = api.getOptionsPortfolio().then((portData) => {
+        setPortfolio(portData);
+        writeCachedJson(OPT_PORTFOLIO_CACHE_KEY, portData);
+        return portData;
+      });
+
       const results = await Promise.allSettled([
         chainPromise,
         api.getOptionsSignal(sym),
-        api.getOptionsPortfolio(),
+        portfolioPromise,
         api.getOptionsComparison(),
         api.getPCRMaxPain(sym)
       ]);
 
       if (activeUnderlyingRef.current !== sym) return;
       if (results[1].status === 'fulfilled') setSignal(results[1].value);
-      if (results[2].status === 'fulfilled') {
-        setPortfolio(results[2].value);
-        writeCachedJson(OPT_PORTFOLIO_CACHE_KEY, results[2].value);
-      }
       if (results[3].status === 'fulfilled') {
         setComparison(results[3].value);
         writeCachedJson(OPT_COMPARISON_CACHE_KEY, results[3].value);
@@ -194,7 +196,31 @@ export const OptionsDeskView: React.FC = () => {
 
   const hasOpenPosition = Boolean(portfolio?.open_positions && portfolio.open_positions.length > 0);
   const syncedPositionIdRef = useRef<number | null>(null);
+  const portfolioInFlightRef = useRef<boolean>(false);
   const [livePrediction, setLivePrediction] = useState<{ direction: 'UP' | 'DOWN' | 'SIDEWAYS'; confidence: number } | null>(null);
+
+  // Fast independent 3s Live Guardian Monitor poll (never blocked by slow PCR/Comparison calls)
+  useEffect(() => {
+    const pollFast = async () => {
+      if (portfolioInFlightRef.current) return;
+      portfolioInFlightRef.current = true;
+      try {
+        const portData = await api.getOptionsPortfolio();
+        setPortfolio(portData);
+        writeCachedJson(OPT_PORTFOLIO_CACHE_KEY, portData);
+      } catch {
+        // ignore transient errors
+      } finally {
+        portfolioInFlightRef.current = false;
+      }
+    };
+    const fastMs = hasOpenPosition ? 3000 : 10000;
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      pollFast();
+    }, fastMs);
+    return () => clearInterval(id);
+  }, [hasOpenPosition]);
 
   useEffect(() => {
     const openPos = portfolio?.open_positions && portfolio.open_positions.length > 0
