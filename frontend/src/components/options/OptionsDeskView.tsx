@@ -84,6 +84,9 @@ export const OptionsDeskView: React.FC = () => {
   const isOwnerDemo = user?.email === 'demo@autopilot.ai';
   const { language, t } = useLanguage();
   const [selectedUnderlying, setSelectedUnderlying] = useState<string>('NIFTY');
+  const [activeDeskTab, setActiveDeskTab] = useState<
+    'chart' | 'scanner' | 'chain' | 'trades' | 'vault' | 'pcr' | 'spreads' | 'challenge' | 'telemetry'
+  >('chart');
   const [underlyings, setUnderlyings] = useState<UnderlyingInfo[]>([]);
   const [chain, setChain] = useState<OptionChainResponse | null>(() => readCachedJson<OptionChainResponse>(OPT_CHAIN_CACHE_KEY));
   const [signal, setSignal] = useState<OptionAISignal | null>(null);
@@ -894,79 +897,95 @@ export const OptionsDeskView: React.FC = () => {
         </div>
       </div>
 
-      {/* 3b. Live Candlestick Chart & Intraday Low/High (Placed RIGHT ABOVE Capital Safety Vault) */}
-      <CollapsibleSection
-        storageKey="options_live_chart"
-        title={t(`${selectedUnderlying} ఆప్షన్ క్యాండిల్ చార్ట్ & Day Low/High`, `${selectedUnderlying} Options Candlestick Chart & Day Low/High`)}
-        subtitle={t('కొనే ముందు రోజు కనిష్టం, ప్రస్తుత ధర & అంచనా గరిష్టం చూడండి', 'Check Intraday Low, Current Buy Price & Projected Max before buying')}
-        icon={<BarChart2 className="w-4 h-4 text-cyan-400" />}
-        badge={
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-            LIVE CANDLES
-          </span>
-        }
-        defaultOpen={true}
-        accentClassName="border-cyan-500/30 bg-slate-900/90"
-      >
-        <OptionsLiveChartCard
-          underlying={selectedUnderlying}
-          lotSize={chain?.underlying === selectedUnderlying ? chain.lot_size : underlyings.find((u) => u.symbol === selectedUnderlying)?.lot_size}
-          expiryDate={chain?.expiry_date}
-          cashBalance={portfolio?.cash_balance}
-          hasOpenPosition={Boolean(activePosition)}
-          activeStrike={activePosition?.underlying === selectedUnderlying ? activePosition.strike_price : undefined}
-          activeOptionType={activePosition?.underlying === selectedUnderlying ? activePosition.option_type : undefined}
-          activeSymbol={activePosition?.underlying === selectedUnderlying ? activePosition.symbol : undefined}
-          actionLoading={actionLoading}
-          onQuickBuy={executeManualOptionBuy}
-        />
-      </CollapsibleSection>
+      {/* Horizontal 1-Row Section Tabs (Tap any tab to open cleanly without vertical dropdown clutter) */}
+      <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {[
+          { id: 'chart' as const, label: t('📊 క్యాండిల్ చార్ట్', '📊 Candle Chart'), badge: 'LIVE' },
+          { id: 'scanner' as const, label: t('✨ డిప్ స్కానర్', '✨ Dip Scanner') },
+          { id: 'chain' as const, label: t('📈 ఆప్షన్ చైన్', '📈 Option Chain') },
+          {
+            id: 'trades' as const,
+            label: t('🕒 ట్రేడ్ హిస్టరీ', '🕒 Trades'),
+            badge: portfolio?.recent_trades?.length ? String(portfolio.recent_trades.length) : undefined,
+          },
+          { id: 'vault' as const, label: t('🔐 సేఫ్టీ వాల్ట్', '🔐 Vault') },
+          { id: 'pcr' as const, label: t('⚓ PCR / Max Pain', '⚓ PCR') },
+          { id: 'spreads' as const, label: t('🛡️ స్ప్రెడ్స్', '🛡️ Spreads') },
+          { id: 'challenge' as const, label: t('🏆 30D ఛాలెంజ్', '🏆 Challenge') },
+          { id: 'telemetry' as const, label: t('⚖️ టెలిమెట్రీ', '⚖️ Telemetry') },
+        ].map((tab) => {
+          const isActive = activeDeskTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveDeskTab(tab.id)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition cursor-pointer ${
+                isActive
+                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/70 border border-transparent'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.badge && (
+                <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
+                  isActive ? 'bg-cyan-500/30 text-cyan-100' : 'bg-slate-800 text-slate-300'
+                }`}>
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 3b. Live Candlestick Chart & Intraday Low/High */}
+      {activeDeskTab === 'chart' && (
+        <div className="bg-slate-900/90 border border-cyan-500/30 rounded-2xl p-3 sm:p-4 shadow-lg">
+          <OptionsLiveChartCard
+            underlying={selectedUnderlying}
+            lotSize={chain?.underlying === selectedUnderlying ? chain.lot_size : underlyings.find((u) => u.symbol === selectedUnderlying)?.lot_size}
+            expiryDate={chain?.expiry_date}
+            cashBalance={portfolio?.cash_balance}
+            hasOpenPosition={Boolean(activePosition)}
+            activeStrike={activePosition?.underlying === selectedUnderlying ? activePosition.strike_price : undefined}
+            activeOptionType={activePosition?.underlying === selectedUnderlying ? activePosition.option_type : undefined}
+            activeSymbol={activePosition?.underlying === selectedUnderlying ? activePosition.symbol : undefined}
+            actionLoading={actionLoading}
+            onQuickBuy={executeManualOptionBuy}
+          />
+        </div>
+      )}
 
       {/* 3b-2. Least-Price Dip Buys & 1-Click Manual Buy Scanner */}
-      <CollapsibleSection
-        storageKey="options_dip_scanner"
-        title={t('తక్కువ ధర (Least Price) డిప్ బై స్కానర్ & మాన్యువల్ BUY', 'Least-Price Dip Scanner & 1-Click Manual Buy')}
-        subtitle={t('ఈ రోజు కనిష్ట ధర దగ్గర ఉన్న బెస్ట్ ఆప్షన్స్ (1-క్లిక్ మాన్యువల్ BUY)', 'Ranked ATM options closest to Today Day Low for smarter manual & AutoPilot entries')}
-        icon={<Sparkles className="w-4 h-4 text-emerald-400" />}
-        badge={
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-            DIP BUY SCANNER
-          </span>
-        }
-        defaultOpen={true}
-        accentClassName="border-emerald-500/30 bg-slate-900/90"
-      >
-        <DipBuyScannerCard
-          cashBalance={portfolio?.cash_balance ?? 0}
-          hasOpenPosition={Boolean(activePosition)}
-          actionLoading={actionLoading}
-          onQuickBuy={executeManualOptionBuy}
-          onInspectChart={(sym) => handleSelectUnderlying(sym)}
-        />
-      </CollapsibleSection>
+      {activeDeskTab === 'scanner' && (
+        <div className="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-3 sm:p-4 shadow-lg">
+          <DipBuyScannerCard
+            cashBalance={portfolio?.cash_balance ?? 0}
+            hasOpenPosition={Boolean(activePosition)}
+            actionLoading={actionLoading}
+            onQuickBuy={executeManualOptionBuy}
+            onInspectChart={(sym) => {
+              handleSelectUnderlying(sym);
+              setActiveDeskTab('chart');
+            }}
+          />
+        </div>
+      )}
 
-      {/* 3c. Capital Safety Vault & PIN-Protected Desk Manager (Dropdown) */}
-      <CollapsibleSection
-        storageKey="options_safety_vault"
-        title={t('🔐 క్యాపిటల్ సేఫ్టీ వాల్ట్ & PIN-రక్షిత డెస్క్ మేనేజర్', '🔐 Capital Safety Vault & PIN-Protected Desk Manager')}
-        subtitle={t('లాభాల భద్రత మరియు టూ-వే ఫండ్స్ ట్రాన్స్‌ఫర్', 'Profit locking, PIN lock & 2-way desk transfers')}
-        icon={<Lock className="w-4 h-4 text-amber-400" />}
-        defaultOpen={false}
-        accentClassName="border-amber-500/25 bg-slate-900/90"
-      >
-        <CapitalVaultManager onTransferComplete={() => fetchData(selectedUnderlying)} />
-      </CollapsibleSection>
+      {/* 3c. Capital Safety Vault & PIN-Protected Desk Manager */}
+      {activeDeskTab === 'vault' && (
+        <div className="bg-slate-900/90 border border-amber-500/25 rounded-2xl p-3 sm:p-4 shadow-lg">
+          <CapitalVaultManager onTransferComplete={() => fetchData(selectedUnderlying)} />
+        </div>
+      )}
 
-      {/* 4. Institutional PCR & Max Pain Gauge (Dropdown) */}
-      <CollapsibleSection
-        storageKey="options_pcr_gauge"
-        title={t('ఇన్స్టిట్యూషనల్ PCR & మ్యాక్స్ పెయిన్ గేజ్', 'Institutional PCR & Max Pain Gauge')}
-        subtitle={pcrData ? `${pcrData.underlying} PCR: ${pcrData.pcr.toFixed(2)} • Max Pain: ₹${pcrData.max_pain_strike.toLocaleString('en-IN')}` : t('స్మార్ట్ మనీ సెంటిమెంట్', 'Smart money sentiment & strike magnet')}
-        icon={<Anchor className="w-4 h-4 text-indigo-400" />}
-        defaultOpen={false}
-      >
-        <PCRMaxPainBar data={pcrData} loading={loading} />
-      </CollapsibleSection>
+      {/* 4. Institutional PCR & Max Pain Gauge */}
+      {activeDeskTab === 'pcr' && (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg">
+          <PCRMaxPainBar data={pcrData} loading={loading} />
+        </div>
+      )}
 
       {/* 4. Educational Guide: Why Options Rules Differ from Equity (Collapsible) */}
       <div className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow">
@@ -1052,16 +1071,12 @@ export const OptionsDeskView: React.FC = () => {
 
 
 
-      {/* 5b. 30-Day ₹5,000 Capital Compounding Challenge (Dropdown) */}
-      <CollapsibleSection
-        storageKey="options_compounding_challenge"
-        title={t('30-రోజుల ₹5,000 క్యాపిటల్ కాంపౌండింగ్ ఛాలెంజ్', '30-Day ₹5,000 Capital Compounding Challenge')}
-        subtitle={t('రోజువారీ లాభాల పురోగతి మరియు మైలురాళ్లు', 'Daily milestone tracking & growth curve')}
-        icon={<Trophy className="w-4 h-4 text-amber-400" />}
-        defaultOpen={false}
-      >
-        <CompoundingChallengeWidget />
-      </CollapsibleSection>
+      {/* 5b. 30-Day ₹5,000 Capital Compounding Challenge */}
+      {activeDeskTab === 'challenge' && (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg">
+          <CompoundingChallengeWidget />
+        </div>
+      )}
 
       {/* 6. AI Recommendation Box */}
       {signal && signal.bias !== 'NEUTRAL' && !activePosition && (
@@ -1103,33 +1118,24 @@ export const OptionsDeskView: React.FC = () => {
         </div>
       )}
 
-      {/* 6b. 1-Click Hedged Spreads (Dropdown) */}
-      <CollapsibleSection
-        storageKey="options_hedged_spreads"
-        title={t('1-క్లిక్ హెడ్జ్డ్ స్ప్రెడ్స్ (50% తక్కువ మార్జిన్)', '1-Click Hedged Spreads (50% Margin Saver)')}
-        subtitle={t('బుల్ కాల్ స్ప్రెడ్ & బేర్ పుట్ స్ప్రెడ్', 'Bull Call Spread & Bear Put Spread')}
-        icon={<ShieldCheck className="w-4 h-4 text-emerald-400" />}
-        defaultOpen={false}
-      >
-        <HedgedSpreadCard
-          underlying={chain?.underlying || selectedUnderlying}
-          spotPrice={chain?.spot_price || 24150}
-          strikeStep={chain?.strike_step || 50}
-          lotSize={chain?.lot_size || 25}
-          onSpreadExecuted={fetchData}
-          disabled={activePosition !== null}
-        />
-      </CollapsibleSection>
+      {/* 6b. 1-Click Hedged Spreads */}
+      {activeDeskTab === 'spreads' && (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg">
+          <HedgedSpreadCard
+            underlying={chain?.underlying || selectedUnderlying}
+            spotPrice={chain?.spot_price || 24150}
+            strikeStep={chain?.strike_step || 50}
+            lotSize={chain?.lot_size || 25}
+            onSpreadExecuted={fetchData}
+            disabled={activePosition !== null}
+          />
+        </div>
+      )}
 
-      {/* 7. Option Chain Table (Dropdown) */}
-      <CollapsibleSection
-        storageKey="options_chain_table"
-        title={`${chain?.underlying_name || chain?.underlying || selectedUnderlying} ${t('ఆప్షన్ చైన్ (1-క్లిక్ Buy CE/PE)', 'Option Chain (Live Strikes & Greeks)')}`}
-        subtitle={t(`లాట్ సైజ్: ${chain?.lot_size || 25} షేర్లు • ATM: ${chain?.atm_strike || ''}`, `Lot Size: ${chain?.lot_size || 25} shares • ATM: ${chain?.atm_strike || ''}`)}
-        icon={<TrendingUp className="w-4 h-4 text-amber-400" />}
-        defaultOpen={true}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+      {/* 7. Option Chain Table */}
+      {activeDeskTab === 'chain' && (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
           <div className="flex items-center gap-3 text-xs text-slate-400">
             <span className="flex items-center gap-1">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" /> ATM Strike
@@ -1265,17 +1271,12 @@ export const OptionsDeskView: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </CollapsibleSection>
+        </div>
+      )}
 
-      {/* 8. Side-by-Side Comparison Matrix (Equity vs Options) (Dropdown) */}
-      {comparison && (
-        <CollapsibleSection
-          storageKey="options_telemetry_comparison"
-          title={t('⚖️ ఈక్విటీ vs ఆప్షన్స్ టెలిమెట్రీ (లైవ్ కంపారిజన్)', '⚖️ Equity vs Options Telemetry (Side-by-Side Audit)')}
-          subtitle={`Options ROI: ${comparison.options.roi_pct >= 0 ? '+' : ''}${comparison.options.roi_pct.toFixed(1)}% • Equity ROI: ${comparison.equity.roi_pct >= 0 ? '+' : ''}${comparison.equity.roi_pct.toFixed(1)}%`}
-          icon={<Scale className="w-4 h-4 text-indigo-400" />}
-          defaultOpen={false}
-        >
+      {/* 8. Side-by-Side Comparison Matrix (Equity vs Options) */}
+      {activeDeskTab === 'telemetry' && comparison && (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Equity Card */}
             <div className="bg-slate-950/70 border border-cyan-500/30 rounded-xl p-4 space-y-3">
@@ -1390,23 +1391,12 @@ export const OptionsDeskView: React.FC = () => {
               "• **Options:** High leverage efficiency enables quick upside on low capital (₹5k), but avoiding the 93% retail loss statistic strictly requires non-negotiable -20% stop-losses and zero overnight carryover."
             )}
           </div>
-        </CollapsibleSection>
+        </div>
       )}
 
-      {/* 9. Recent Options Closed Trades (Dropdown) */}
-      {portfolio?.recent_trades && portfolio.recent_trades.length > 0 && (
-        <CollapsibleSection
-          storageKey="options_recent_trades"
-          title={t('ఇటీవలి ఆప్షన్స్ ట్రేడ్ల చరిత్ర (Audit Log)', 'Recent Options Closed Trades (Audit Log)')}
-          subtitle={`${portfolio.total_trades} trades • ${portfolio.win_rate_pct}% Win Rate`}
-          icon={<Clock className="w-4 h-4 text-slate-400" />}
-          badge={
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono">
-              {portfolio.recent_trades.length}
-            </span>
-          }
-          defaultOpen={true}
-        >
+      {/* 9. Recent Options Closed Trades */}
+      {activeDeskTab === 'trades' && portfolio?.recent_trades && portfolio.recent_trades.length > 0 && (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg">
           <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
               <button
                 type="button"
@@ -1586,7 +1576,7 @@ export const OptionsDeskView: React.FC = () => {
               </tbody>
             </table>
           </div>
-        </CollapsibleSection>
+        </div>
       )}
 
       {/* Advanced Modals */}
