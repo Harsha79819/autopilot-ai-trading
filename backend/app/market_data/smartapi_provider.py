@@ -266,28 +266,30 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         if not symbol:
             return
 
-        # Parse LTP (SmartAPI prices are often in paise, e.g. 120250 = Rs 1202.50)
+        # Parse LTP (SmartWebSocketV2 sends NSE prices in paise, e.g. 86565 = Rs 865.65)
+        base_ref = float(NSE_STOCKS.get(symbol, {}).get("base_price", 100.0) or 100.0)
         ltp = float(data.get("last_traded_price", 0.0))
-        if ltp > 100000 and symbol in NSE_STOCKS and NSE_STOCKS[symbol].get("base_price", 50.0) < 5000:
+        is_paise = ltp > max(base_ref * 15.0, 1000.0)
+        if is_paise:
             ltp = ltp / 100.0
 
         if ltp <= 0:
             return
 
         open_p = float(data.get("open_price", ltp))
-        if open_p > 100000 and ltp < 5000:
+        if is_paise or open_p > max(base_ref * 15.0, 1000.0):
             open_p = open_p / 100.0
 
         high_p = float(data.get("high_price", ltp))
-        if high_p > 100000 and ltp < 5000:
+        if is_paise or high_p > max(base_ref * 15.0, 1000.0):
             high_p = high_p / 100.0
 
         low_p = float(data.get("low_price", ltp))
-        if low_p > 100000 and ltp < 5000:
+        if is_paise or low_p > max(base_ref * 15.0, 1000.0):
             low_p = low_p / 100.0
 
         prev_close = float(data.get("close_price", open_p))
-        if prev_close > 100000 and ltp < 5000:
+        if is_paise or prev_close > max(base_ref * 15.0, 1000.0):
             prev_close = prev_close / 100.0
 
         volume = int(data.get("volume_trade_for_the_day", 100000))
@@ -409,6 +411,11 @@ class AngelOneSmartApiProvider(MarketDataProvider):
                     return q
         except Exception as e:
             logger.debug(f"SmartAPI REST quote failed for {symbol}: {e}")
+
+        # Never overwrite an existing live quote with stale base_price fallback if REST momentarily fails
+        with self._stream_quotes_lock:
+            if clean_sym in self._stream_quotes:
+                return self._stream_quotes[clean_sym]
 
         return self._fallback_provider.get_quote(symbol)
 

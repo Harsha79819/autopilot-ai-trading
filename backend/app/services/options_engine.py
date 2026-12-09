@@ -1085,6 +1085,13 @@ class OptionsEngine:
 
             pos.current_premium = cur_price
 
+            # Hard Anomaly Guard: never book/trigger exit on a single-tick > +150% jump unless spot genuinely moved >= 5%
+            if pos.entry_premium > 0 and cur_price > pos.entry_premium * 2.5 and abs(change_pct) < 5.0:
+                logger.warning(
+                    f"Blocked anomalous option price spike on {pos.symbol}: ₹{cur_price:.2f} vs entry ₹{pos.entry_premium:.2f} (spot_chg={change_pct}%)"
+                )
+                continue
+
             # Check Multibagger Target (+100%)
             if cur_price >= pos.entry_premium * (1.0 + TP2_PERCENTAGE):
                 cls._consecutive_spike_counts.pop(pos.id, None)
