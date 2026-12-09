@@ -412,9 +412,11 @@ class OptionsEngine:
             try:
                 quote = market_provider.get_quote(sym)
                 if quote and quote.current_price > 0:
+                    src = str(getattr(quote, "data_source", "") or "").upper()
+                    is_live_quote = not ("FALLBACK" in src or "BASE" in src or getattr(quote, "is_demo", False))
                     cls._spot_cache[sym] = (round(quote.current_price, 2), round(quote.change_pct, 2))
                     cls._spot_cache_ts[sym] = now_ts
-                    cls._spot_is_live[sym] = True
+                    cls._spot_is_live[sym] = is_live_quote
                     return cls._spot_cache[sym]
             except Exception as e:
                 logger.debug(f"Failed to fetch live quote for {sym}: {e}")
@@ -620,6 +622,8 @@ class OptionsEngine:
                     f"కానీ అందుబాటులో ఉన్నది ₹{portfolio.cash_balance:.2f} మాత్రమే."
                 )
             affordable_lots = int(available_cash // total_lot_cost)
+            max_margin_lots = max(1, int(MAX_POSITION_MARGIN // total_lot_cost))
+            affordable_lots = min(affordable_lots, max_margin_lots, 10)
             if affordable_lots <= 0:
                 raise ValueError(
                     f"నగదు సరిపోదు (Insufficient margin). కనీసం 1 లాట్ కొనుగోలుకు ₹{total_lot_cost:.2f} అవసరం."
@@ -1525,9 +1529,9 @@ class OptionsEngine:
 
             signal = cls.evaluate_ai_signal(sym)
             cfg = SUPPORTED_UNDERLYINGS[sym]
-            # Never trade an index on stale startup base_spot before real live spot is fetched
-            if cfg["type"] == "INDEX" and cls._spot_is_live.get(sym) is False:
-                logger.info(f"Skipping {sym} until live index spot is fetched (avoiding stale base_spot strike).")
+            # Never trade an index or stock on stale startup base_spot before real live spot is fetched
+            if cls._spot_is_live.get(sym) is False:
+                logger.info(f"Skipping {sym} until live spot is fetched (avoiding stale base_spot distortion).")
                 continue
             try:
                 chart = cls.get_options_chart_data(sym, timeframe="5m", limit=50)
