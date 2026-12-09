@@ -304,6 +304,9 @@ class AngelOneSmartApiProvider(MarketDataProvider):
 
         with self._stream_quotes_lock:
             self._stream_quotes[symbol] = quote
+            if not hasattr(self, "_ws_last_tick_ts"):
+                self._ws_last_tick_ts: Dict[str, float] = {}
+            self._ws_last_tick_ts[symbol] = time.time()
 
     def get_provider_name(self) -> str:
         if self.is_configured():
@@ -333,12 +336,23 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         is_index = clean_sym in self.INDEX_TOKENS
         if not hasattr(self, "_index_quote_ts"):
             self._index_quote_ts: Dict[str, float] = {}
+        if not hasattr(self, "_ws_last_tick_ts"):
+            self._ws_last_tick_ts: Dict[str, float] = {}
 
-        # Read from in-memory stream dictionary first (refresh indices every 3s since WS only streams stocks)
+        # Read from in-memory stream dictionary if fresh (indices every 3s; stocks if WS ticked within 10s or REST within 5s)
+        now_t = time.time()
         with self._stream_quotes_lock:
             if clean_sym in self._stream_quotes:
-                if not is_index or (time.time() - self._index_quote_ts.get(clean_sym, 0.0) < 3.0):
-                    return self._stream_quotes[clean_sym]
+                if is_index:
+                    if (now_t - self._index_quote_ts.get(clean_sym, 0.0)) < 3.0:
+                        return self._stream_quotes[clean_sym]
+                else:
+                    last_fresh = max(
+                        self._ws_last_tick_ts.get(clean_sym, 0.0),
+                        self._index_quote_ts.get(clean_sym, 0.0),
+                    )
+                    if (now_t - last_fresh) < 5.0:
+                        return self._stream_quotes[clean_sym]
 
         if not self.is_configured():
             return self._fallback_provider.get_quote(symbol)
@@ -391,8 +405,7 @@ class AngelOneSmartApiProvider(MarketDataProvider):
                     )
                     with self._stream_quotes_lock:
                         self._stream_quotes[clean_sym] = q
-                        if is_index:
-                            self._index_quote_ts[clean_sym] = time.time()
+                        self._index_quote_ts[clean_sym] = time.time()
                     return q
         except Exception as e:
             logger.debug(f"SmartAPI REST quote failed for {symbol}: {e}")

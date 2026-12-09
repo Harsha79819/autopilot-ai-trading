@@ -14,7 +14,7 @@ from backend.app.models.portfolio import Portfolio
 from backend.app.models.trade import Trade
 from backend.app.market_data import market_provider
 from backend.app.market_data.market_calendar import to_ist_datetime, is_trading_day
-from backend.app.scanner.universe import UNIVERSE_SYMBOLS
+from backend.app.scanner.universe import UNIVERSE_SYMBOLS, NSE_STOCKS
 from backend.app.services.whatsapp_service import WhatsAppAlertService
 
 logger = logging.getLogger("autopilot.options_engine")
@@ -24,8 +24,8 @@ FLAT_BROKERAGE_PER_ORDER = 20.0  # ₹20 flat brokerage per F&O order
 SL_PERCENTAGE = 0.20  # -20% Hard Stop Loss
 TP1_PERCENTAGE = 0.40  # +40% Target 1
 TP2_PERCENTAGE = 0.60  # +60% Realistic Exchange Upper Circuit Target Cap
-TRAILING_ACTIVATION_PCT = 0.25  # Activate trailing SL at +25% profit
-TRAILING_GIVEBACK_PCT = 0.12  # Keep 88% of peak gains (12% trailing distance)
+TRAILING_ACTIVATION_PCT = 0.10  # Activate trailing SL at +10% profit (lock in gains early)
+TRAILING_GIVEBACK_PCT = 0.04  # Keep 96% of peak gains (4% trailing distance, locks +6% at +10%)
 
 INDEX_YAHOO_TICKERS: Dict[str, str] = {
     "NIFTY": "^NSEI",
@@ -1604,6 +1604,7 @@ class OptionsEngine:
                         and dip_info["range_pct"] <= 45.0
                         and dip_info["is_bouncing"]
                         and dip_info["swing_room_pct"] >= 18.0
+                        and dip_info.get("rise_chance_pct", 0.0) >= 62.0
                     ):
                         dip_entry_score = dip_info["dip_score"] + 12.0 + adj_pts
                         if dip_entry_score > highest_score:

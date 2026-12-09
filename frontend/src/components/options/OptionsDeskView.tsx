@@ -194,6 +194,62 @@ export const OptionsDeskView: React.FC = () => {
 
   const hasOpenPosition = Boolean(portfolio?.open_positions && portfolio.open_positions.length > 0);
   const syncedPositionIdRef = useRef<number | null>(null);
+  const [livePrediction, setLivePrediction] = useState<{ direction: 'UP' | 'DOWN' | 'SIDEWAYS'; confidence: number } | null>(null);
+
+  useEffect(() => {
+    const openPos = portfolio?.open_positions && portfolio.open_positions.length > 0
+      ? portfolio.open_positions[0]
+      : null;
+    if (!openPos) {
+      setLivePrediction(null);
+      return;
+    }
+    let cancelled = false;
+    const computePred = async () => {
+      try {
+        const ch = await api.getOptionsChart(openPos.underlying, '5m', openPos.strike_price);
+        if (cancelled || !ch?.candles || ch.candles.length < 2) return;
+        const recent = ch.candles.slice(-4);
+        const isCE = openPos.option_type === 'CE';
+        let green = 0;
+        for (const c of recent) {
+          const o = isCE ? c.ce_open : c.pe_open;
+          const cl = isCE ? c.ce_close : c.pe_close;
+          if (cl >= o) green += 1;
+        }
+        const last = recent[recent.length - 1];
+        const prev = recent[recent.length - 2];
+        const lastCl = isCE ? last.ce_close : last.pe_close;
+        const prevCl = isCE ? prev.ce_close : prev.pe_close;
+        const lastLo = isCE ? last.ce_low : last.pe_low;
+        const prevLo = isCE ? prev.ce_low : prev.pe_low;
+        const trendAligned = isCE ? ch.spot_change_pct >= 0 : ch.spot_change_pct <= 0;
+
+        let score = 40;
+        if (lastCl >= (isCE ? last.ce_open : last.pe_open)) score += 16;
+        if (lastCl > prevCl) score += 14;
+        if (lastLo >= prevLo) score += 10;
+        if (green >= 2) score += 8;
+        if (trendAligned) score += 8;
+        else score -= 12;
+
+        const conf = Math.max(15, Math.min(92, score));
+        const direction: 'UP' | 'DOWN' | 'SIDEWAYS' = conf >= 58 ? 'UP' : conf <= 42 ? 'DOWN' : 'SIDEWAYS';
+        setLivePrediction({ direction, confidence: conf });
+      } catch {
+        // ignore transient errors
+      }
+    };
+    computePred();
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      computePred();
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [portfolio?.open_positions?.[0]?.id, portfolio?.open_positions?.[0]?.underlying, portfolio?.open_positions?.[0]?.strike_price]);
 
   useEffect(() => {
     const openPos = portfolio?.open_positions && portfolio.open_positions.length > 0
@@ -667,6 +723,23 @@ export const OptionsDeskView: React.FC = () => {
               <h2 className="text-xl font-black text-white font-mono mt-1">
                 {activePosition.symbol} ({activePosition.option_type === 'CE' ? 'CALL OPTION' : 'PUT OPTION'})
               </h2>
+              {livePrediction && (
+                <div className={`inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                  livePrediction.direction === 'UP'
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                    : livePrediction.direction === 'DOWN'
+                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                }`}>
+                  <span>
+                    {livePrediction.direction === 'UP'
+                      ? t(`📈 క్యాండిల్ అంచనా: పైకి వెళ్ళే ఛాన్స్ (${livePrediction.confidence}%)`, `📈 Candle Prediction: Likely UP (${livePrediction.confidence}%)`)
+                      : livePrediction.direction === 'DOWN'
+                      ? t(`📉 క్యాండిల్ అంచనా: తగ్గే అవకాశం (${livePrediction.confidence}%)`, `📉 Candle Prediction: Likely DOWN (${livePrediction.confidence}%)`)
+                      : t(`⚖️ క్యాండిల్ అంచనా: సైడ్‌వేస్ (${livePrediction.confidence}%)`, `⚖️ Candle Prediction: Sideways (${livePrediction.confidence}%)`)}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-4">
