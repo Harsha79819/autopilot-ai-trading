@@ -368,7 +368,7 @@ def test_options_post_exit_cooldown_and_underlying_block(db, test_user):
     portfolio = OptionsEngine.get_or_create_portfolio(db, test_user.id)
     now_utc = datetime.utcnow()
 
-    # Record a fresh MANUAL_EXIT 30 seconds ago on TCS2500PE
+    # Record a fresh MANUAL_EXIT 5 seconds ago on TCS2500PE
     trade = OptionTrade(
         portfolio_id=portfolio.id,
         symbol="TCS2500PE",
@@ -384,7 +384,7 @@ def test_options_post_exit_cooldown_and_underlying_block(db, test_user):
         return_pct=13.2,
         fees=57.5,
         entry_time=now_utc - timedelta(minutes=5),
-        exit_time=now_utc - timedelta(seconds=30),
+        exit_time=now_utc - timedelta(seconds=5),
         exit_reason="MANUAL_EXIT",
         trade_notes="Test manual exit",
     )

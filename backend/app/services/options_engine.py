@@ -303,15 +303,15 @@ class OptionsEngine:
     _prescan_running: bool = False
     _prescan_cache: Optional[Dict[str, Any]] = None
     _prescan_ts: float = 0.0
-    PRE_SCAN_TTL_SECONDS: float = 180.0
-    POST_EXIT_COOLDOWN_SECONDS: int = 45
-    POST_SL_COOLDOWN_SECONDS: int = 180
+    PRE_SCAN_TTL_SECONDS: float = 60.0
+    POST_EXIT_COOLDOWN_SECONDS: int = 15
+    POST_SL_COOLDOWN_SECONDS: int = 90
     SAME_UNDERLYING_COOLDOWN_MINUTES: int = 5
     MIN_AUTOPILOT_PREMIUM: float = 3.00
 
     @classmethod
     def _refresh_prescan_bg(cls, max_lot_cost: Optional[float] = None) -> None:
-        """Pre-scan the next best option setup every 3 minutes in the background so post-exit entry is instant."""
+        """Pre-scan the next best option setup every 60 seconds in the background so post-exit entry is instant."""
         now_ts = _time.time()
         if (now_ts - cls._prescan_ts) < cls.PRE_SCAN_TTL_SECONDS:
             return
@@ -3012,8 +3012,8 @@ class OptionsEngine:
                         ist_dt = ts_dt
                     if hasattr(ist_dt, "date") and ist_dt.date() == today_ist:
                         today_mp.append(c_item)
-                if len(today_mp) >= 3 or len(parsed_mp) >= 8:
-                    raw_candles = (today_mp if len(today_mp) >= 3 else parsed_mp)[-limit:]
+                if len(today_mp) >= 8 or len(parsed_mp) >= 8:
+                    raw_candles = (today_mp if len(today_mp) >= 8 else parsed_mp)[-limit:]
         except Exception as e:
             logger.debug(f"Primary market_provider candles failed for {sym}: {e}")
 
@@ -3056,8 +3056,8 @@ class OptionsEngine:
                                     today_only.append(c_item)
                         except Exception:
                             continue
-                    # Prefer strict today IST session candles once at least 3 candles exist so Day Low/High reflects today only
-                    raw_candles = (today_only if len(today_only) >= 3 else parsed)[-limit:]
+                    # Prefer strict today IST session candles once at least 8 candles exist so Day Low/High & chart have full context
+                    raw_candles = (today_only if len(today_only) >= 8 else parsed)[-limit:]
             except Exception as e:
                 logger.debug(f"Options chart history fetch failed for {sym} ({yt}): {e}")
 

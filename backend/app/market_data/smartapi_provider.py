@@ -330,10 +330,15 @@ class AngelOneSmartApiProvider(MarketDataProvider):
 
     def get_quote(self, symbol: str) -> Quote:
         clean_sym = symbol.upper().replace(".NS", "")
-        # Read from in-memory stream dictionary first (zero network call)
+        is_index = clean_sym in self.INDEX_TOKENS
+        if not hasattr(self, "_index_quote_ts"):
+            self._index_quote_ts: Dict[str, float] = {}
+
+        # Read from in-memory stream dictionary first (refresh indices every 3s since WS only streams stocks)
         with self._stream_quotes_lock:
             if clean_sym in self._stream_quotes:
-                return self._stream_quotes[clean_sym]
+                if not is_index or (time.time() - self._index_quote_ts.get(clean_sym, 0.0) < 3.0):
+                    return self._stream_quotes[clean_sym]
 
         if not self.is_configured():
             return self._fallback_provider.get_quote(symbol)
@@ -386,6 +391,8 @@ class AngelOneSmartApiProvider(MarketDataProvider):
                     )
                     with self._stream_quotes_lock:
                         self._stream_quotes[clean_sym] = q
+                        if is_index:
+                            self._index_quote_ts[clean_sym] = time.time()
                     return q
         except Exception as e:
             logger.debug(f"SmartAPI REST quote failed for {symbol}: {e}")
