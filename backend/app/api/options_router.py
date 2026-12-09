@@ -161,7 +161,7 @@ def get_options_portfolio(
 
     recent_trades = db.query(OptionTrade).filter(
         OptionTrade.portfolio_id == portfolio.id
-    ).order_by(OptionTrade.exit_time.desc()).limit(20).all()
+    ).order_by(OptionTrade.exit_time.desc()).limit(200).all()
 
     trade_schemas = [
         OptionTradeSchema(

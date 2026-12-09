@@ -87,6 +87,9 @@ export const OptionsDeskView: React.FC = () => {
   const [activeDeskTab, setActiveDeskTab] = useState<
     'chart' | 'scanner' | 'chain' | 'trades' | 'vault' | 'pcr' | 'spreads' | 'challenge' | 'telemetry'
   >('chart');
+  const [tradeSearch, setTradeSearch] = useState<string>('');
+  const [tradeOutcomeFilter, setTradeOutcomeFilter] = useState<'ALL' | 'PROFIT' | 'LOSS'>('ALL');
+  const [tradeDateFilter, setTradeDateFilter] = useState<string>('');
   const [underlyings, setUnderlyings] = useState<UnderlyingInfo[]>([]);
   const [chain, setChain] = useState<OptionChainResponse | null>(() => readCachedJson<OptionChainResponse>(OPT_CHAIN_CACHE_KEY));
   const [signal, setSignal] = useState<OptionAISignal | null>(null);
@@ -1395,32 +1398,140 @@ export const OptionsDeskView: React.FC = () => {
       )}
 
       {/* 9. Recent Options Closed Trades */}
-      {activeDeskTab === 'trades' && portfolio?.recent_trades && portfolio.recent_trades.length > 0 && (
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg">
-          <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
+      {activeDeskTab === 'trades' && portfolio?.recent_trades && portfolio.recent_trades.length > 0 && (() => {
+        const toIstDateObj = (iso?: string | null) => {
+          if (!iso) return null;
+          const norm = /(Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : `${iso}Z`;
+          const d = new Date(norm);
+          return Number.isNaN(d.getTime()) ? null : d;
+        };
+        const getIstYmd = (iso?: string | null) => {
+          const d = toIstDateObj(iso);
+          if (!d) return '';
+          return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        };
+        const fmtIstDateTime = (entryIso?: string | null, exitIso?: string | null) => {
+          const ex = toIstDateObj(exitIso);
+          if (!ex) return '—';
+          const en = toIstDateObj(entryIso);
+          const dateStr = ex.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' });
+          const exTime = ex.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' });
+          const enTime = en ? en.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }) : '';
+          return enTime ? `${dateStr} • ${enTime}→${exTime}` : `${dateStr} • ${exTime}`;
+        };
+        const q = tradeSearch.trim().toUpperCase();
+        const filteredTrades = portfolio.recent_trades.filter((tItem) => {
+          if (q && !tItem.symbol.toUpperCase().includes(q) && !(tItem.exit_reason || '').toUpperCase().includes(q)) return false;
+          if (tradeOutcomeFilter === 'PROFIT' && tItem.realized_pnl < 0) return false;
+          if (tradeOutcomeFilter === 'LOSS' && tItem.realized_pnl >= 0) return false;
+          if (tradeDateFilter && getIstYmd(tItem.exit_time) !== tradeDateFilter) return false;
+          return true;
+        });
+        const filteredNet = filteredTrades.reduce((acc, item) => acc + (item.realized_pnl || 0), 0);
+        const todayYmd = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+        return (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg space-y-3">
+          {/* Search & Filter Toolbar (Symbol, Date, Profit / Loss) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+            <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
+              <input
+                type="text"
+                value={tradeSearch}
+                onChange={(e) => setTradeSearch(e.target.value)}
+                placeholder={t('సెర్చ్ (NIFTY, TCS...)', 'Search symbol...')}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 w-36 sm:w-44 focus:outline-none focus:border-cyan-500"
+              />
+              <div className="flex items-center gap-1 bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[11px] font-bold">
+                {(['ALL', 'PROFIT', 'LOSS'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setTradeOutcomeFilter(f)}
+                    className={`px-2 py-1 rounded-md cursor-pointer transition ${
+                      tradeOutcomeFilter === f
+                        ? f === 'PROFIT'
+                          ? 'bg-emerald-500/25 text-emerald-300'
+                          : f === 'LOSS'
+                          ? 'bg-rose-500/25 text-rose-300'
+                          : 'bg-cyan-500/25 text-cyan-200'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {f === 'ALL' ? t('అన్నీ', 'All') : f === 'PROFIT' ? t('లాభం', 'Profit') : t('నష్టం', 'Loss')}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="date"
+                value={tradeDateFilter}
+                onChange={(e) => setTradeDateFilter(e.target.value)}
+                className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[11px] text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
+              />
+              <button
+                type="button"
+                onClick={() => setTradeDateFilter(tradeDateFilter === todayYmd ? '' : todayYmd)}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                  tradeDateFilter === todayYmd
+                    ? 'bg-amber-500/25 text-amber-300 border-amber-500/40'
+                    : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-white'
+                }`}
+              >
+                {t('ఈరోజు', 'Today')}
+              </button>
+              {(tradeSearch || tradeOutcomeFilter !== 'ALL' || tradeDateFilter) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTradeSearch('');
+                    setTradeOutcomeFilter('ALL');
+                    setTradeDateFilter('');
+                  }}
+                  className="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] cursor-pointer"
+                >
+                  {t('క్లియర్', 'Reset')}
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono text-slate-300">
+                {filteredTrades.length} {t('ట్రేడ్లు', 'trades')} •{' '}
+                <strong className={filteredNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                  {filteredNet >= 0 ? '+' : ''}₹{filteredNet.toFixed(2)}
+                </strong>
+              </span>
               <button
                 type="button"
                 onClick={handleDownloadFullCsv}
                 disabled={isDownloading}
-                className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-medium text-xs inline-flex items-center gap-1.5 transition-all border border-emerald-500/30 cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-medium text-xs inline-flex items-center gap-1.5 transition-all border border-emerald-500/30 cursor-pointer disabled:opacity-50"
                 title={t('పూర్తి ఆడిట్ లాగ్‌ను ఎక్సెల్ CSV గా డౌన్‌లోడ్ చేసుకోండి', 'Download complete audit log as CSV for Excel')}
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{isDownloading ? t('డౌన్‌లోడ్ అవుతోంది...', 'Exporting...') : t('ఎక్సెల్ CSV ఎక్స్‌పోర్ట్', 'Export CSV')}</span>
+                <span>{isDownloading ? t('డౌన్‌లోడ్...', 'Exporting...') : 'CSV'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleOpenWeeklyArchives}
-                className="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-medium text-xs inline-flex items-center gap-1.5 transition-all border border-indigo-500/30 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-medium text-xs inline-flex items-center gap-1.5 transition-all border border-indigo-500/30 cursor-pointer"
                 title={t('వారం వారీ కంప్రెస్డ్ (.csv.gz) ఆర్కైవ్‌లను చూడండి', 'View weekly compressed (.csv.gz) archives')}
               >
                 <FileArchive className="w-3.5 h-3.5 text-indigo-400" />
-                <span>{t('వారం వారీ ఆర్కైవ్స్ (.csv.gz)', 'Weekly Archives (.csv.gz)')}</span>
+                <span>.csv.gz</span>
               </button>
+            </div>
           </div>
+
+          {filteredTrades.length === 0 && (
+            <div className="p-6 text-center text-xs text-slate-400">
+              {t('మీ ఫిల్టర్‌కు సరిపోయే ట్రేడ్లు లేవు.', 'No trades match the selected date / profit-loss filter.')}
+            </div>
+          )}
+
           {/* Mobile Card View for Recent Closed Trades */}
           <div className="md:hidden space-y-2">
-            {portfolio.recent_trades.map((tItem) => (
+            {filteredTrades.map((tItem) => (
               <div key={tItem.id} className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -1434,6 +1545,9 @@ export const OptionsDeskView: React.FC = () => {
                   <span className={`font-mono font-bold text-xs ${tItem.realized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {tItem.realized_pnl >= 0 ? '+' : ''}₹{tItem.realized_pnl.toFixed(2)} ({tItem.return_pct >= 0 ? '+' : ''}{tItem.return_pct.toFixed(1)}%)
                   </span>
+                </div>
+                <div className="text-[10px] font-mono text-cyan-300/90">
+                  🕒 {fmtIstDateTime(tItem.entry_time, tItem.exit_time)} IST • {tItem.exit_reason}
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
                   <span>In: ₹{tItem.entry_premium.toFixed(2)} → Out: ₹{tItem.exit_premium.toFixed(2)}</span>
@@ -1484,6 +1598,7 @@ export const OptionsDeskView: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
+                  <th className="py-2 px-3">DATE & TIME (IST)</th>
                   <th className="py-2 px-3">SYMBOL</th>
                   <th className="py-2 px-3">TYPE</th>
                   <th className="py-2 px-3 text-right">ENTRY</th>
@@ -1495,8 +1610,11 @@ export const OptionsDeskView: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/40 font-mono">
-                {portfolio.recent_trades.map((tItem) => (
+                {filteredTrades.map((tItem) => (
                   <tr key={tItem.id} className="hover:bg-slate-800/30">
+                    <td className="py-2 px-3 text-[11px] text-cyan-300/90 whitespace-nowrap">
+                      {fmtIstDateTime(tItem.entry_time, tItem.exit_time)}
+                    </td>
                     <td className="py-2 px-3 font-bold text-white">{tItem.symbol}</td>
                     <td className="py-2 px-3">
                       <span className={`px-1.5 py-0.5 rounded text-[10px] ${
@@ -1577,7 +1695,8 @@ export const OptionsDeskView: React.FC = () => {
             </table>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Advanced Modals */}
       <BrokerBridgeModal
