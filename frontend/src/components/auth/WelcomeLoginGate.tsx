@@ -430,6 +430,47 @@ export const WelcomeLoginGate: React.FC = () => {
             </button>
           </div>
         </section>
+
+        {/* SECTION 5: About AutoPilot AI, Downloadable Handbook & Partnerships */}
+        <section className="reflect-card rounded-3xl p-6 sm:p-8 border border-white/[0.08] space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-medium">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{t('ప్లాట్‌ఫామ్ గురించి & పార్ట్‌నర్‌షిప్స్', 'About AutoPilot AI & Partnerships')}</span>
+              </div>
+              <h3 className="text-lg sm:text-xl font-medium text-[#f4f0ff]">
+                {t(
+                  'జీరో నాలెడ్జ్ నుండి రియల్ ట్రేడింగ్ వరకు — అందరి కోసం స్మార్ట్ ప్లాట్‌ఫామ్',
+                  'Built for Disciplined Paper-to-Live NSE & F&O Trading'
+                )}
+              </h3>
+              <p className="text-xs text-[#efedfdb3] leading-relaxed">
+                {t(
+                  'AutoPilot AI Trading అనేది కొత్తవారు ₹5,000 పేపర్ ట్రేడింగ్‌తో లైవ్ మార్కెట్ ధరలపై ప్రాక్టీస్ చేసి, అనుభవం వచ్చాక Angel One లింక్ చేసుకునేలా రూపొందించిన AI ట్రేడింగ్ టెర్మినల్. పార్ట్‌నర్‌షిప్స్ లేదా ప్లాట్‌ఫామ్ చర్చల కోసం మమ్మల్ని సంప్రదించండి.',
+                  'AutoPilot AI Trading lets anyone start with ₹5,000 Paper Trading on live NSE prices, learn risk discipline (-20% Hard SL, Trailing SL, 15:10 IST EOD), and transition to Angel One when ready. We are open to partnerships and platform discussions.'
+                )}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+              <a
+                href="/AutoPilot_AI_Trading_Guide.pdf"
+                download="AutoPilot_AI_Trading_Guide.pdf"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-emerald-200 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <FileText className="w-4 h-4" />
+                <span>{t('పూర్తి PPT గైడ్ డౌన్‌లోడ్ (PDF)', 'Download 14-Page PPT Guide (PDF)')}</span>
+              </a>
+              <a
+                href="mailto:autopilot.ai.trading@gmail.com?subject=AutoPilot%20AI%20Partnership%20%26%20Discussion"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-indigo-200 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <span>✉️ autopilot.ai.trading@gmail.com (Partnerships Open)</span>
+              </a>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );
