@@ -170,7 +170,7 @@ export const WelcomeLoginGate: React.FC = () => {
             className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full reflect-btn text-xs font-medium text-[#f4f0ff] transition cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5 text-[#ba9cff]" />
-            <span>{t('లైవ్ డెమో చూడండి', 'Live Demo')}</span>
+            <span>{t('₹5,000 పేపర్ ట్రేడింగ్', '₹5,000 Paper Trading')}</span>
           </button>
 
           <button
@@ -391,12 +391,12 @@ export const WelcomeLoginGate: React.FC = () => {
               <span>{t('జర్నల్ & నోట్స్ • PDF రిపోర్ట్స్', 'Journal & Notes • Audit Logs & PDF Reports')}</span>
             </div>
             <h3 className="text-lg sm:text-xl font-medium text-[#f4f0ff]">
-              {t('డెమో ట్రేడ్ లాగ్స్, జర్నల్ నోట్స్ & PDF రిపోర్ట్ చూడండి', 'Inspect Live Demo Logs, Journal Notes & Export PDF Reports')}
+              {t('పేపర్ ట్రేడ్ లాగ్స్, జర్నల్ నోట్స్ & PDF రిపోర్ట్ చూడండి', 'Inspect Live Paper Trading Logs, Journal Notes & Export PDF Reports')}
             </h3>
             <p className="text-xs text-[#efedfdb3] leading-relaxed">
               {t(
-                'డెమో అకౌంట్ లేదా మీ స్వంత ఖాతాలో జరిగిన ప్రతి ట్రేడ్ నోట్స్, #tags, డైలీ రిఫ్లెక్షన్లు, STT చార్జీలు మరియు విన్-రేట్‌ను 1-క్లిక్ PDF రిపోర్ట్ రూపంలో సేవ్ చేసుకోవచ్చు.',
-                'Inside the Options Desk and Journal & Notes workspace, capture per-trade #tags and [[backlinks]] and export your complete trade log, notes, and statutory charges as a formatted PDF.'
+                'మీ స్వంత ₹5,000 పేపర్ ట్రేడింగ్ ఖాతాలో రియల్ మార్కెట్ ధరలతో జరిగిన ప్రతి ట్రేడ్ నోట్స్, #tags, డైలీ రిఫ్లెక్షన్లు, STT చార్జీలు మరియు విన్-రేట్‌ను 1-క్లిక్ PDF రిపోర్ట్ రూపంలో సేవ్ చేసుకోవచ్చు.',
+                'Inside your ₹5,000 Paper Trading account with live NSE market prices, capture per-trade #tags and [[backlinks]] and export your complete trade log, notes, and statutory charges as a formatted PDF.'
               )}
             </p>
           </div>
@@ -407,7 +407,7 @@ export const WelcomeLoginGate: React.FC = () => {
             onClick={handleEnterPresentDemo}
             className="reflect-btn px-5 py-3 rounded-xl text-xs font-bold text-white flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
           >
-            <span>{t('డెమో & PDF లాగ్స్ చూడండి', 'Open Live Demo & PDF Logs')}</span>
+            <span>{t('ఖాతా తెరవండి & PDF లాగ్స్ చూడండి', 'Start ₹5,000 Paper Trading')}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </section>
