@@ -363,6 +363,59 @@ class AutoPilotRunner:
 
         return min(max(round(score, 1), 0.0), 100.0)
 
+    @staticmethod
+    def _is_valid_quote(quote: Optional[Quote]) -> bool:
+        """Reject missing, stale, non-positive, or >25% corrupted intraday quotes."""
+        if not quote or quote.current_price <= 0:
+            return False
+        if getattr(quote, "is_stale", False):
+            return False
+        if abs(getattr(quote, "change_pct", 0.0)) > 25.0:
+            return False
+        return True
+
+    @staticmethod
+    def _collect_latest_quotes() -> Dict[str, Quote]:
+        """Collect latest quotes & feed candle aggregator without blocking the asyncio loop."""
+        latest_quotes: Dict[str, Quote] = {}
+        is_live_smartapi = bool(getattr(market_provider, "is_configured", lambda: False)())
+        if is_live_smartapi and hasattr(market_provider, "get_quotes"):
+            from backend.app.schemas.market import Tick
+            quotes = market_provider.get_quotes(UNIVERSE_SYMBOLS)
+            for sym, q in quotes.items():
+                if not q or q.current_price <= 0:
+                    continue
+                latest_quotes[sym] = q
+                candle_aggregator.process_tick(
+                    Tick(
+                        symbol=q.symbol,
+                        price=q.current_price,
+                        bid=q.bid,
+                        ask=q.ask,
+                        volume=q.volume,
+                        timestamp=q.timestamp,
+                        is_demo=False,
+                    )
+                )
+            return latest_quotes
+
+        for symbol in UNIVERSE_SYMBOLS:
+            tick = market_provider.generate_next_tick(symbol)
+            candle_aggregator.process_tick(tick)
+            latest_quotes[symbol] = market_provider.get_quote(symbol)
+        return latest_quotes
+
+    @staticmethod
+    def _run_options_cycle_sync(user_id: int, parent_db: Session) -> None:
+        """Run OptionsEngine autonomous cycle in a worker thread with its own DB session."""
+        from backend.app.services.options_engine import OptionsEngine
+        opt_db = SessionLocal()
+        try:
+            OptionsEngine.autonomous_options_cycle(opt_db, user_id)
+        finally:
+            if opt_db is not parent_db:
+                opt_db.close()
+
     async def run_single_cycle(self):
         """Execute one complete cycle of tick advancement, AI scoring, and trade execution."""
         now = datetime.utcnow()
@@ -398,12 +451,8 @@ class AutoPilotRunner:
             await self.broadcast_ai_status_if_changed(new_status)
             return 10.0
 
-        # 2. Advance ticks for all active universe symbols
-        latest_quotes: Dict[str, Quote] = {}
-        for symbol in UNIVERSE_SYMBOLS:
-            tick = market_provider.generate_next_tick(symbol)
-            candle_aggregator.process_tick(tick)
-            latest_quotes[symbol] = market_provider.get_quote(symbol)
+        # 2. Advance ticks for all active universe symbols (offloaded so REST fallback never blocks event loop)
+        latest_quotes: Dict[str, Quote] = await asyncio.to_thread(self._collect_latest_quotes)
 
         # Broadcast tick feed to WebSocket subscribers ONLY if at least one client is registered
         if self._listeners:
@@ -436,10 +485,16 @@ class AutoPilotRunner:
                 # Synchronize AGI self-learning from user's historical trades
                 self._sync_agi_learning(db, user.id)
 
-                # Autonomous Options Desk cycle (Options BUY, SELL, Trailing SL, Square-off)
+                # Autonomous Options Desk cycle (offloaded to thread so SmartAPI REST never blocks event loop)
                 try:
-                    from backend.app.services.options_engine import OptionsEngine
-                    OptionsEngine.autonomous_options_cycle(db, user.id)
+                    test_probe_db = SessionLocal()
+                    is_shared_session = test_probe_db is db
+                    if not is_shared_session:
+                        test_probe_db.close()
+                        await asyncio.to_thread(self._run_options_cycle_sync, user.id, db)
+                    else:
+                        from backend.app.services.options_engine import OptionsEngine
+                        OptionsEngine.autonomous_options_cycle(db, user.id)
                 except Exception as opt_err:
                     logger.error(f"Error in Options AutoPilot cycle: {opt_err}")
 
@@ -453,7 +508,7 @@ class AutoPilotRunner:
 
                 for pos in positions:
                     quote = latest_quotes.get(pos.symbol)
-                    if not quote:
+                    if not self._is_valid_quote(quote):
                         continue
 
                     entry_info = self._position_targets.get((user.id, pos.symbol), {
@@ -927,7 +982,7 @@ class AutoPilotRunner:
                 for sym, q in latest_quotes.items():
                     if sym in held_symbols:
                         continue
-                    if q.current_price < min_price_cutoff:
+                    if not self._is_valid_quote(q) or q.current_price < min_price_cutoff:
                         continue
                     fund_ok, _, _ = fundamental_gate.evaluate(sym, q.current_price)
                     if not fund_ok:
@@ -1189,7 +1244,7 @@ class AutoPilotRunner:
             # Score candidates
             scored: List[Tuple[str, Quote, float]] = []
             for sym, q in latest_quotes.items():
-                if sym in held_symbols or q.current_price < min_price_cutoff:
+                if sym in held_symbols or not self._is_valid_quote(q) or q.current_price < min_price_cutoff:
                     continue
                 fund_ok, _, _ = fundamental_gate.evaluate(sym, q.current_price)
                 if not fund_ok:
@@ -1316,11 +1371,13 @@ class AutoPilotRunner:
         while self._is_running:
             delay = settings.AUTOPILOT_INTERVAL_SECONDS
             try:
-                cycle_delay = await self.run_single_cycle()
+                cycle_delay = await asyncio.wait_for(self.run_single_cycle(), timeout=45.0)
                 if cycle_delay and isinstance(cycle_delay, (int, float)):
                     delay = cycle_delay
             except asyncio.CancelledError:
                 break
+            except asyncio.TimeoutError:
+                logger.warning("AutoPilot cycle timed out after 45s; recovering on next cycle.")
             except Exception as e:
                 logger.error(f"Error in AutoPilot runner loop: {e}", exc_info=True)
 
