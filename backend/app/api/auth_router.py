@@ -255,7 +255,16 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 def login(login_in: UserLogin, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == login_in.email.lower()).first()
+    clean_email = (login_in.email or "").strip().lower()
+    try:
+        user = db.query(User).filter(User.email == clean_email).first()
+    except Exception as db_err:
+        logger.error(f"Login DB query failed: {db_err}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Database connection error ({type(db_err).__name__}). Please try again in a moment.",
+        )
+
     if not user or not verify_password(login_in.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
