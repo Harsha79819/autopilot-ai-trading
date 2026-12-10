@@ -103,63 +103,70 @@ async def lifespan(app: FastAPI):
                 )
                 db.add(options_portfolio)
                 db.commit()
-            # Enforce startup catch-up: if server starts past 15:10 or on holiday, close lingering positions
-            try:
-                from backend.app.services.options_engine import OptionsEngine
-                OptionsEngine.startup_catchup(db)
-            except Exception as catchup_err:
-                logger.error(f"Error during options startup catch-up: {catchup_err}")
+            # Run heavy catch-up, corrupted Main Desk cleanup, and spot cache warm-up in background
+            # so FastAPI reaches `yield` and binds $PORT immediately without Render cold-start timeouts.
+            import asyncio
+            def _bg_startup_maintenance():
+                bg_db = SessionLocal()
+                try:
+                    try:
+                        from backend.app.services.options_engine import OptionsEngine
+                        OptionsEngine.startup_catchup(bg_db)
+                    except Exception as catchup_err:
+                        logger.error(f"Error during options startup catch-up: {catchup_err}")
 
-            # One-time auto-cleanup for Main Desk portfolios corrupted by the historical 999,900% quote bug
-            try:
-                from backend.app.models.position import Position
-                from backend.app.models.trade import Trade
-                from backend.app.models.order import Order
-                from backend.app.models.position_risk_state import PositionRiskState
-                from backend.app.models.trading_journal import TradingJournal
+                    try:
+                        from backend.app.models.position import Position
+                        from backend.app.models.trade import Trade
+                        from backend.app.models.order import Order
+                        from backend.app.models.position_risk_state import PositionRiskState
+                        from backend.app.models.trading_journal import TradingJournal
 
-                corrupted = db.query(Portfolio).all()
-                cleaned_any = False
-                for p in corrupted:
-                    base_cap = max(float(p.initial_cash or 0.0), float(settings.INITIAL_VIRTUAL_CAPITAL_INR))
-                    if float(p.realized_pnl or 0.0) > base_cap * 500.0 or float(p.cash_balance or 0.0) > base_cap * 500.0:
-                        target_cap = float(settings.INITIAL_VIRTUAL_CAPITAL_INR)
-                        db.query(PositionRiskState).filter(PositionRiskState.user_id == p.user_id).delete()
-                        db.query(TradingJournal).filter(TradingJournal.portfolio_id == p.id).delete()
-                        db.query(Position).filter(Position.portfolio_id == p.id).delete()
-                        db.query(Trade).filter(Trade.portfolio_id == p.id).delete()
-                        db.query(Order).filter(Order.portfolio_id == p.id).delete()
-                        p.initial_cash = target_cap
-                        p.cash_balance = target_cap
-                        p.realized_pnl = 0.0
-                        p.total_fees_paid = 0.0
-                        p.peak_portfolio_value = target_cap
-                        p.is_kill_switched = False
-                        db.add(AuditLog(
-                            user_id=p.user_id,
-                            event_type="SYSTEM",
-                            symbol=None,
-                            decision="EXECUTED",
-                            reason=f"Auto-reset corrupted Main Desk balance back to INR {target_cap:.2f}",
-                            timestamp=datetime.utcnow()
-                        ))
-                        cleaned_any = True
-                        logger.warning(f"Auto-reset corrupted Main Desk portfolio id={p.id} (user_id={p.user_id}) to INR {target_cap:.2f}")
-                if cleaned_any:
-                    autopilot_runner.reset_state()
-                    db.commit()
-            except Exception as clean_err:
-                logger.error(f"Error during corrupted Main Desk cleanup: {clean_err}")
-                db.rollback()
+                        corrupted = bg_db.query(Portfolio).all()
+                        cleaned_any = False
+                        for p in corrupted:
+                            base_cap = max(float(p.initial_cash or 0.0), float(settings.INITIAL_VIRTUAL_CAPITAL_INR))
+                            if float(p.realized_pnl or 0.0) > base_cap * 500.0 or float(p.cash_balance or 0.0) > base_cap * 500.0:
+                                target_cap = float(settings.INITIAL_VIRTUAL_CAPITAL_INR)
+                                bg_db.query(PositionRiskState).filter(PositionRiskState.user_id == p.user_id).delete()
+                                bg_db.query(TradingJournal).filter(TradingJournal.portfolio_id == p.id).delete()
+                                bg_db.query(Position).filter(Position.portfolio_id == p.id).delete()
+                                bg_db.query(Trade).filter(Trade.portfolio_id == p.id).delete()
+                                bg_db.query(Order).filter(Order.portfolio_id == p.id).delete()
+                                p.initial_cash = target_cap
+                                p.cash_balance = target_cap
+                                p.realized_pnl = 0.0
+                                p.total_fees_paid = 0.0
+                                p.peak_portfolio_value = target_cap
+                                p.is_kill_switched = False
+                                bg_db.add(AuditLog(
+                                    user_id=p.user_id,
+                                    event_type="SYSTEM",
+                                    symbol=None,
+                                    decision="EXECUTED",
+                                    reason=f"Auto-reset corrupted Main Desk balance back to INR {target_cap:.2f}",
+                                    timestamp=datetime.utcnow()
+                                ))
+                                cleaned_any = True
+                                logger.warning(f"Auto-reset corrupted Main Desk portfolio id={p.id} (user_id={p.user_id}) to INR {target_cap:.2f}")
+                        if cleaned_any:
+                            autopilot_runner.reset_state()
+                            bg_db.commit()
+                    except Exception as clean_err:
+                        logger.error(f"Error during corrupted Main Desk cleanup: {clean_err}")
+                        bg_db.rollback()
+
+                    try:
+                        from backend.app.services.options_engine import OptionsEngine
+                        OptionsEngine._refresh_index_spots_bg()
+                    except Exception:
+                        pass
+                finally:
+                    bg_db.close()
+
+            asyncio.create_task(asyncio.to_thread(_bg_startup_maintenance))
         finally:
             db.close()
-
-    # Warm live index spot cache (^NSEI, ^NSEBANK) in background so Options Desk loads instantly
-    try:
-        from backend.app.services.options_engine import OptionsEngine
-        OptionsEngine._refresh_index_spots_bg()
-    except Exception:
-        pass
 
     # Start continuous background auto-pilot runner & daily WhatsApp scheduler
     if settings.AUTOPILOT_RUNNER_ENABLED:
