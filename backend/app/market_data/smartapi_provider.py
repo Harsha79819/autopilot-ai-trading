@@ -80,8 +80,10 @@ class AngelOneSmartApiProvider(MarketDataProvider):
             if not val
         ]
         if not missing:
-            if self._try_login():
-                self._start_streaming_worker()
+            def _bg_connect():
+                if self._try_login():
+                    self._start_streaming_worker()
+            threading.Thread(target=_bg_connect, daemon=True, name="SmartAPI-Init").start()
         else:
             self._last_error = f"missing_env_vars: {', '.join(missing)}"
             logger.info("Angel One SmartAPI credentials not provided in .env. Using fallback live NSE feed.")
