@@ -266,31 +266,39 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         if not symbol:
             return
 
-        # Parse LTP (SmartWebSocketV2 sends NSE prices in paise, e.g. 86565 = Rs 865.65)
+        # Parse LTP & OHLC (check each field independently so rupee fields are never divided by 100)
         base_ref = float(NSE_STOCKS.get(symbol, {}).get("base_price", 100.0) or 100.0)
+        paise_threshold = max(base_ref * 15.0, 1000.0)
         ltp = float(data.get("last_traded_price", 0.0))
-        is_paise = ltp > max(base_ref * 15.0, 1000.0)
-        if is_paise:
+        if ltp > paise_threshold:
             ltp = ltp / 100.0
 
         if ltp <= 0:
             return
 
         open_p = float(data.get("open_price", ltp))
-        if is_paise or open_p > max(base_ref * 15.0, 1000.0):
+        if open_p > paise_threshold:
             open_p = open_p / 100.0
+        if open_p <= 0 or open_p < ltp * 0.5 or open_p > ltp * 2.0:
+            open_p = ltp
 
         high_p = float(data.get("high_price", ltp))
-        if is_paise or high_p > max(base_ref * 15.0, 1000.0):
+        if high_p > paise_threshold:
             high_p = high_p / 100.0
+        if high_p < ltp * 0.5 or high_p > ltp * 2.0:
+            high_p = ltp
 
         low_p = float(data.get("low_price", ltp))
-        if is_paise or low_p > max(base_ref * 15.0, 1000.0):
+        if low_p > paise_threshold:
             low_p = low_p / 100.0
+        if low_p <= 0 or low_p < ltp * 0.5 or low_p > ltp * 2.0:
+            low_p = ltp
 
         prev_close = float(data.get("close_price", open_p))
-        if is_paise or prev_close > max(base_ref * 15.0, 1000.0):
+        if prev_close > paise_threshold:
             prev_close = prev_close / 100.0
+        if prev_close <= 0 or prev_close < ltp * 0.5 or prev_close > ltp * 2.0:
+            prev_close = open_p
 
         volume = int(data.get("volume_trade_for_the_day", 100000))
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   User,
@@ -12,13 +12,17 @@ import {
   Sliders,
   RotateCcw,
   PlusCircle,
-  Key
+  Key,
+  IndianRupee,
+  Zap
 } from 'lucide-react';
 import { GmailAuthPanel } from './GmailAuthPanel';
 import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatINR } from '../../utils/currency';
+import { api } from '../../services/api';
+import type { OptionsPortfolio } from '../../types';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -37,8 +41,48 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'PROFILE' | 'ACCOUNTS'>(initialTab);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [optionsPortfolio, setOptionsPortfolio] = useState<OptionsPortfolio | null>(null);
+  const [vaultLocked, setVaultLocked] = useState<number>(0);
+  const [togglingAutopilot, setTogglingAutopilot] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isOpen || !user) return;
+    let cancelled = false;
+    Promise.allSettled([api.getOptionsPortfolio(), api.getVaultStatus()]).then(([optRes, vaultRes]) => {
+      if (cancelled) return;
+      if (optRes.status === 'fulfilled') {
+        setOptionsPortfolio(optRes.value);
+      }
+      if (vaultRes.status === 'fulfilled') {
+        setVaultLocked(vaultRes.value.profit_vault_locked ?? 0);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, user]);
 
   if (!isOpen) return null;
+
+  const handleToggleAutopilot = async () => {
+    setTogglingAutopilot(true);
+    setFeedback(null);
+    try {
+      const res = await api.toggleOptionsAutopilot();
+      setOptionsPortfolio((prev) => (prev ? { ...prev, is_autopilot_enabled: res.is_autopilot_enabled } : prev));
+      setFeedback({
+        type: 'success',
+        message: res.message || `AutoPilot ${res.is_autopilot_enabled ? 'ON' : 'OFF'}`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: err?.message || 'Failed to toggle AutoPilot',
+      });
+    } finally {
+      setTogglingAutopilot(false);
+    }
+  };
 
   // Switch to Email/Password Login form (credentials required)
   const handleSelectPrimaryProfile = () => {
@@ -186,6 +230,60 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     <span className={`text-sm font-mono font-bold ${(portfolio?.metrics?.net_pnl ?? portfolio?.realized_pnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {(portfolio?.metrics?.net_pnl ?? portfolio?.realized_pnl ?? 0) >= 0 ? '+' : ''}
                       {formatINR(portfolio?.metrics?.net_pnl ?? portfolio?.realized_pnl ?? 0)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* F&O Virtual Desk & Money Summary */}
+              <div className="bg-gradient-to-br from-indigo-950/60 via-slate-900/90 to-slate-950 p-3.5 rounded-xl border border-indigo-500/25 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                      <IndianRupee className="w-4 h-4 text-amber-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold tracking-wide text-white flex items-center gap-1.5">
+                        <span>F&O VIRTUAL DESK</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        ₹5,000 Virtual Capital · 1-LOT (-20% SL)
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleAutopilot}
+                    disabled={togglingAutopilot}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition-colors ${
+                      optionsPortfolio?.is_autopilot_enabled
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                        : 'bg-slate-800 text-slate-300 border-white/10 hover:bg-slate-700'
+                    }`}
+                  >
+                    <Zap className="w-3 h-3" />
+                    AutoPilot: {optionsPortfolio?.is_autopilot_enabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="bg-slate-950/70 p-2 rounded-lg border border-white/5">
+                    <span className="text-slate-500 text-[10px] block">F&O Cash (₹)</span>
+                    <span className="text-xs font-mono font-bold text-white">
+                      {formatINR(optionsPortfolio?.cash_balance ?? 0)}
+                    </span>
+                  </div>
+                  <div className="bg-slate-950/70 p-2 rounded-lg border border-white/5">
+                    <span className="text-slate-500 text-[10px] block">Safety Vault (₹)</span>
+                    <span className="text-xs font-mono font-bold text-amber-400">
+                      {formatINR(vaultLocked)}
+                    </span>
+                  </div>
+                  <div className="bg-slate-950/70 p-2 rounded-lg border border-white/5">
+                    <span className="text-slate-500 text-[10px] block">F&O P&L</span>
+                    <span className={`text-xs font-mono font-bold ${(optionsPortfolio?.realized_pnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {(optionsPortfolio?.realized_pnl ?? 0) >= 0 ? '+' : ''}
+                      {formatINR(optionsPortfolio?.realized_pnl ?? 0)}
                     </span>
                   </div>
                 </div>
