@@ -163,6 +163,15 @@ export const WelcomeLoginGate: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <a
+            href="/AutoPilot_AI_Trading_Guide.pdf"
+            download="AutoPilot_AI_Trading_Guide.pdf"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-medium text-emerald-300 transition cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>{t('గైడ్ PDF', 'Guide PDF')}</span>
+          </a>
+
           <button
             type="button"
             disabled={isLoading}
@@ -401,15 +410,25 @@ export const WelcomeLoginGate: React.FC = () => {
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={handleEnterPresentDemo}
-            className="reflect-btn px-5 py-3 rounded-xl text-xs font-bold text-white flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            <span>{t('ఖాతా తెరవండి & PDF లాగ్స్ చూడండి', 'Start ₹5,000 Paper Trading')}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+              href="/AutoPilot_AI_Trading_Guide.pdf"
+              download="AutoPilot_AI_Trading_Guide.pdf"
+              className="px-4 py-3 rounded-xl text-xs font-bold text-emerald-200 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 flex items-center gap-2 cursor-pointer transition"
+            >
+              <FileText className="w-4 h-4" />
+              <span>{t('PPT గైడ్ PDF డౌన్‌లోడ్', 'Download Guide (PDF)')}</span>
+            </a>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handleEnterPresentDemo}
+              className="reflect-btn px-5 py-3 rounded-xl text-xs font-bold text-white flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <span>{t('ఖాతా తెరవండి & PDF లాగ్స్ చూడండి', 'Start ₹5,000 Paper Trading')}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </section>
       </main>
     </div>

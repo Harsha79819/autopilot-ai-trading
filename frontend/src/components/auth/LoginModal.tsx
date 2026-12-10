@@ -534,6 +534,15 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 </div>
               </div>
 
+              {/* Platform PPT Guide PDF Download */}
+              <a
+                href="/AutoPilot_AI_Trading_Guide.pdf"
+                download="AutoPilot_AI_Trading_Guide.pdf"
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <span>📘 Download Complete Platform Guide (PPT PDF)</span>
+              </a>
+
               {/* Sign out */}
               <div className="pt-1 flex justify-between items-center">
                 <span className="text-[11px] text-slate-500 font-mono">Logged in as {user?.email}</span>
