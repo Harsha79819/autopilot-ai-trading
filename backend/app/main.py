@@ -115,7 +115,8 @@ async def lifespan(app: FastAPI):
                 from backend.app.models.position import Position
                 from backend.app.models.trade import Trade
                 from backend.app.models.order import Order
-                from backend.app.models.risk_state import PositionRiskState
+                from backend.app.models.position_risk_state import PositionRiskState
+                from backend.app.models.trading_journal import TradingJournal
 
                 corrupted = db.query(Portfolio).all()
                 cleaned_any = False
@@ -124,6 +125,7 @@ async def lifespan(app: FastAPI):
                     if float(p.realized_pnl or 0.0) > base_cap * 500.0 or float(p.cash_balance or 0.0) > base_cap * 500.0:
                         target_cap = float(settings.INITIAL_VIRTUAL_CAPITAL_INR)
                         db.query(PositionRiskState).filter(PositionRiskState.user_id == p.user_id).delete()
+                        db.query(TradingJournal).filter(TradingJournal.portfolio_id == p.id).delete()
                         db.query(Position).filter(Position.portfolio_id == p.id).delete()
                         db.query(Trade).filter(Trade.portfolio_id == p.id).delete()
                         db.query(Order).filter(Order.portfolio_id == p.id).delete()
