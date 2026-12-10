@@ -109,6 +109,46 @@ async def lifespan(app: FastAPI):
                 OptionsEngine.startup_catchup(db)
             except Exception as catchup_err:
                 logger.error(f"Error during options startup catch-up: {catchup_err}")
+
+            # One-time auto-cleanup for Main Desk portfolios corrupted by the historical 999,900% quote bug
+            try:
+                from backend.app.models.position import Position
+                from backend.app.models.trade import Trade
+                from backend.app.models.order import Order
+                from backend.app.models.risk_state import PositionRiskState
+
+                corrupted = db.query(Portfolio).all()
+                cleaned_any = False
+                for p in corrupted:
+                    base_cap = max(float(p.initial_cash or 0.0), float(settings.INITIAL_VIRTUAL_CAPITAL_INR))
+                    if float(p.realized_pnl or 0.0) > base_cap * 500.0 or float(p.cash_balance or 0.0) > base_cap * 500.0:
+                        target_cap = float(settings.INITIAL_VIRTUAL_CAPITAL_INR)
+                        db.query(PositionRiskState).filter(PositionRiskState.user_id == p.user_id).delete()
+                        db.query(Position).filter(Position.portfolio_id == p.id).delete()
+                        db.query(Trade).filter(Trade.portfolio_id == p.id).delete()
+                        db.query(Order).filter(Order.portfolio_id == p.id).delete()
+                        p.initial_cash = target_cap
+                        p.cash_balance = target_cap
+                        p.realized_pnl = 0.0
+                        p.total_fees_paid = 0.0
+                        p.peak_portfolio_value = target_cap
+                        p.is_kill_switched = False
+                        db.add(AuditLog(
+                            user_id=p.user_id,
+                            event_type="SYSTEM",
+                            symbol=None,
+                            decision="EXECUTED",
+                            reason=f"Auto-reset corrupted Main Desk balance back to INR {target_cap:.2f}",
+                            timestamp=datetime.utcnow()
+                        ))
+                        cleaned_any = True
+                        logger.warning(f"Auto-reset corrupted Main Desk portfolio id={p.id} (user_id={p.user_id}) to INR {target_cap:.2f}")
+                if cleaned_any:
+                    autopilot_runner.reset_state()
+                    db.commit()
+            except Exception as clean_err:
+                logger.error(f"Error during corrupted Main Desk cleanup: {clean_err}")
+                db.rollback()
         finally:
             db.close()
 

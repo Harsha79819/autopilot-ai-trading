@@ -379,6 +379,24 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   >
                     +₹10,000 Cash
                   </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setFeedback(null);
+                      try {
+                        await resetCapital(5000);
+                        await refreshPortfolio();
+                        setFeedback({ type: 'success', message: 'Main Desk reset to clean ₹5,000!' });
+                      } catch (err: any) {
+                        setFeedback({ type: 'error', message: err?.message || 'Reset failed' });
+                      }
+                    }}
+                    className="py-1.5 px-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-bold border border-rose-500/30 transition cursor-pointer flex items-center gap-1"
+                    title="Reset Main Desk to ₹5,000"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset ₹5k
+                  </button>
                 </div>
               </div>
 
