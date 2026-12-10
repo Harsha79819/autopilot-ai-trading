@@ -21,8 +21,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatINR } from '../../utils/currency';
-import { api } from '../../services/api';
+import { api, authFetch } from '../../services/api';
 import type { OptionsPortfolio } from '../../types';
+import { BrokerBridgeModal } from '../options/BrokerBridgeModal';
+import { WhatsAppSettingsModal } from '../options/WhatsAppSettingsModal';
+import { CapitalVaultManager } from '../options/CapitalVaultManager';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -44,6 +47,25 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [optionsPortfolio, setOptionsPortfolio] = useState<OptionsPortfolio | null>(null);
   const [vaultLocked, setVaultLocked] = useState<number>(0);
   const [togglingAutopilot, setTogglingAutopilot] = useState<boolean>(false);
+  const [sensitiveUnlocked, setSensitiveUnlocked] = useState<boolean>(false);
+  const [pinInput, setPinInput] = useState<string>('');
+  const [verifyingPin, setVerifyingPin] = useState<boolean>(false);
+  const [showBrokerModal, setShowBrokerModal] = useState<boolean>(false);
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState<boolean>(false);
+  const [showVaultPanel, setShowVaultPanel] = useState<boolean>(false);
+
+  const isGuestAccount = Boolean(user?.email && user.email.startsWith('trader_'));
+
+  const refreshProfileOptionsData = () => {
+    Promise.allSettled([api.getOptionsPortfolio(), api.getVaultStatus()]).then(([optRes, vaultRes]) => {
+      if (optRes.status === 'fulfilled') {
+        setOptionsPortfolio(optRes.value);
+      }
+      if (vaultRes.status === 'fulfilled') {
+        setVaultLocked(vaultRes.value.profit_vault_locked ?? 0);
+      }
+    });
+  };
 
   useEffect(() => {
     if (!isOpen || !user) return;
@@ -63,6 +85,31 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   }, [isOpen, user]);
 
   if (!isOpen) return null;
+
+  const handleVerifyOwnerPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinInput.trim()) return;
+    setVerifyingPin(true);
+    setFeedback(null);
+    try {
+      const res = await authFetch('/api/options/vault/verify-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pinInput.trim() }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Invalid Security PIN');
+      }
+      setSensitiveUnlocked(true);
+      setPinInput('');
+      setFeedback({ type: 'success', message: 'Owner sensitive settings unlocked!' });
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.message || 'PIN verification failed' });
+    } finally {
+      setVerifyingPin(false);
+    }
+  };
 
   const handleToggleAutopilot = async () => {
     setTogglingAutopilot(true);
@@ -276,7 +323,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   <div className="bg-slate-950/70 p-2 rounded-lg border border-white/5">
                     <span className="text-slate-500 text-[10px] block">Safety Vault (₹)</span>
                     <span className="text-xs font-mono font-bold text-amber-400">
-                      {formatINR(vaultLocked)}
+                      {sensitiveUnlocked && !isGuestAccount ? formatINR(vaultLocked) : '••••••'}
                     </span>
                   </div>
                   <div className="bg-slate-950/70 p-2 rounded-lg border border-white/5">
@@ -288,6 +335,93 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Owner Sensitive Controls Shield */}
+              {!isGuestAccount && (
+                <div className="p-3 rounded-2xl bg-slate-950/90 border border-amber-500/30 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold text-white">
+                          {sensitiveUnlocked ? 'Owner Sensitive Settings (Unlocked)' : 'Sensitive Data Protected'}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {sensitiveUnlocked
+                            ? 'Angel One Broker, WhatsApp Alerts & Safety Vault active'
+                            : 'Hidden from Demo & Email logins — Enter PIN to unlock'}
+                        </div>
+                      </div>
+                    </div>
+                    {sensitiveUnlocked && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSensitiveUnlocked(false);
+                          setShowVaultPanel(false);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold border border-slate-700"
+                      >
+                        Lock
+                      </button>
+                    )}
+                  </div>
+
+                  {!sensitiveUnlocked ? (
+                    <form onSubmit={handleVerifyOwnerPin} className="flex gap-2">
+                      <input
+                        type="password"
+                        value={pinInput}
+                        onChange={(e) => setPinInput(e.target.value)}
+                        placeholder="Enter Owner PIN"
+                        maxLength={10}
+                        className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white font-mono outline-none focus:border-amber-400"
+                      />
+                      <button
+                        type="submit"
+                        disabled={verifyingPin || !pinInput.trim()}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold transition cursor-pointer"
+                      >
+                        {verifyingPin ? '...' : 'Unlock'}
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowBrokerModal(true)}
+                          className="p-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold flex flex-col items-center gap-1 cursor-pointer"
+                        >
+                          <Cpu className="w-4 h-4" />
+                          <span>Broker Link</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowWhatsAppModal(true)}
+                          className="p-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex flex-col items-center gap-1 cursor-pointer"
+                        >
+                          <Bell className="w-4 h-4" />
+                          <span>WhatsApp</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowVaultPanel((v) => !v)}
+                          className="p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex flex-col items-center gap-1 cursor-pointer"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                          <span>Safety Vault</span>
+                        </button>
+                      </div>
+                      {showVaultPanel && (
+                        <div className="pt-2 border-t border-slate-800">
+                          <CapitalVaultManager onTransferComplete={refreshProfileOptionsData} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Core System Settings */}
               <div className="space-y-2">
@@ -495,6 +629,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         </div>
 
       </div>
+
+      <BrokerBridgeModal
+        isOpen={showBrokerModal}
+        onClose={() => setShowBrokerModal(false)}
+        onConfigSaved={refreshProfileOptionsData}
+      />
+      <WhatsAppSettingsModal
+        isOpen={showWhatsAppModal}
+        onClose={() => setShowWhatsAppModal(false)}
+        onConfigSaved={refreshProfileOptionsData}
+      />
     </div>
   );
 };

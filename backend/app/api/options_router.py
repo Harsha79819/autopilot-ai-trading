@@ -556,14 +556,13 @@ def get_vault_status(
             pass
 
     vault_locked = round(getattr(opt_portfolio, "profit_vault_locked", 0.0), 2)
-    saved_pin = getattr(opt_portfolio, "vault_pin", "7981") or "7981"
 
     return {
         "main_equity_cash_balance": round(equity_cash, 2),
         "options_cash_balance": round(opt_portfolio.cash_balance, 2),
         "options_realized_pnl": round(opt_portfolio.realized_pnl, 2),
         "profit_vault_locked": vault_locked,
-        "vault_pin_default": saved_pin,
+        "vault_pin_default": "••••",
         "recent_transfers": recent_transfers,
         "strategies": {
             "option_1_vault": {
@@ -617,6 +616,21 @@ def undo_last_vault_transfer(
         return OptionsEngine.undo_last_transfer(db=db, user_id=current_user.id)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/vault/verify-pin")
+def verify_vault_pin(
+    payload: Dict[str, Any],
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Verify Owner Vault PIN without exposing the stored PIN over the network."""
+    opt_portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    saved_pin = getattr(opt_portfolio, "vault_pin", "7981") or "7981"
+    provided = str(payload.get("pin") or "").strip()
+    if not provided or provided != saved_pin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid Security PIN")
+    return {"verified": True}
 
 
 @router.post("/vault/pin")
