@@ -442,79 +442,10 @@ export const OptionsDeskView: React.FC = () => {
       <div className="reflect-eclipse-ring" />
       <div className="relative z-10 rounded-2xl border border-white/[0.08] bg-[#060314]/80 backdrop-blur-xl p-4 sm:p-6 space-y-6 sm:space-y-8 pb-16 overflow-x-hidden">
       {/* 1. Reflect Monochrome Header Banner & Statutory Safeguard */}
-      <div className="border-b border-white/[0.06] pb-5 sm:pb-6">
+      <div className="border-b border-white/[0.06] pb-4 sm:pb-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-2.5 py-1 text-[11px] font-medium bg-[#9382ff]/15 text-[#ba9cff] border border-[#ba9cff]/30 rounded-full flex items-center gap-1.5">
-                <Zap className="w-3 h-3 text-[#ba9cff]" />
-                {t('F&O ఆప్షన్స్ డెస్క్', 'F&O OPTIONS DESK')}
-              </span>
-
-
-              {/* Broker Bridge Trigger Button (Owner Only - hides broker API bridge from external users) */}
-              {isOwnerDemo && (
-                <button
-                  type="button"
-                  onClick={() => setIsBrokerModalOpen(true)}
-                  className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] text-[#efedfdb3] border border-white/[0.08]"
-                  title={t('రియల్ బ్రోకర్ గేట్‌వే లేదా పేపర్ సాండ్‌బాక్స్', 'Real broker bridge or paper trading')}
-                >
-                  <Cpu className="w-3.5 h-3.5 text-[#ba9cff]" />
-                  <span>{portfolio?.broker_name || 'PAPER'}</span>
-                  {portfolio?.is_live_broker_routing ? (
-                    <span className="text-[9px] bg-rose-500/15 text-rose-300 px-1.5 rounded font-mono">LIVE</span>
-                  ) : (
-                    <span className="text-[9px] bg-[#9382ff]/15 text-[#ba9cff] px-1.5 rounded font-mono">SANDBOX</span>
-                  )}
-                </button>
-              )}
-
-              {/* Tax & Regulatory Charges Trigger Button */}
-              <button
-                type="button"
-                onClick={() => setIsTaxModalOpen(true)}
-                className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] text-[#efedfdb3] border border-white/[0.08]"
-                title={t('భారతీయ పన్నులు & చార్జీల విశ్లేషణ', 'Indian F&O Statutory Taxes & Charges')}
-              >
-                <Receipt className="w-3.5 h-3.5 text-[#ba9cff]" />
-                <span>{t('పన్నులు & చార్జీలు', 'Taxes & Charges')}</span>
-              </button>
-
-              {/* Export Trade Log PDF Report Button */}
-              <button
-                type="button"
-                onClick={() =>
-                  exportTradeLogPdf({
-                    accountEmail: user?.email || 'trader',
-                    cashBalance: portfolio?.cash_balance ?? 0,
-                    realizedPnl: portfolio?.realized_pnl ?? 0,
-                    winRatePct: portfolio?.win_rate_pct ?? 0,
-                    totalFees: portfolio?.total_fees ?? 0,
-                    trades: portfolio?.recent_trades ?? [],
-                    notesMap: tradeNotesMap,
-                  })
-                }
-                className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer reflect-btn text-[#f4f0ff]"
-                title={t('ట్రేడ్ లాగ్స్ PDF లో డౌన్‌లోడ్ చేయండి', 'Export Trade & Audit Logs as PDF')}
-              >
-                <Download className="w-3.5 h-3.5 text-[#ba9cff]" />
-                <span>{t('📄 PDF లాగ్స్', '📄 Log PDF')}</span>
-              </button>
-
-              {/* Quick-Open Reflect Journal & Notes */}
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-journal-notes'))}
-                className="text-xs px-2.5 py-1 rounded-full font-medium transition flex items-center gap-1.5 cursor-pointer bg-white/[0.04] hover:bg-[#9382ff]/20 text-[#ba9cff] border border-white/[0.08]"
-                title={t('ట్రేడ్ జర్నల్ & డైలీ రిఫ్లెక్షన్ తెరవండి', 'Open Reflect Journal & Notes')}
-              >
-                <StickyNote className="w-3.5 h-3.5" />
-                <span>{t('జర్నల్ & నోట్స్', 'Journal & Notes')}</span>
-              </button>
-            </div>
-
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="w-full">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white tracking-tight flex flex-wrap items-center gap-2">
                 {chain?.underlying_name || chain?.underlying || 'NIFTY 50'} {t('ఆప్షన్స్ ట్రేడింగ్ డెస్క్', 'Options Trading Desk')}
                 <span className="hidden sm:inline text-xs font-normal text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded">
