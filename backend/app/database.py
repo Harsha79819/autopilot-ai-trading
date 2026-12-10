@@ -27,7 +27,7 @@ if IS_SQLITE:
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
 
-connect_args = {"check_same_thread": False} if IS_SQLITE else {}
+connect_args = {"check_same_thread": False} if IS_SQLITE else {"connect_timeout": 10}
 engine_kwargs = {"connect_args": connect_args, "pool_pre_ping": True}
 if not IS_SQLITE:
     engine_kwargs["pool_recycle"] = 300

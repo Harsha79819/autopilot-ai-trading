@@ -51,14 +51,24 @@ assert settings.STRICT_PAPER_TRADING_ONLY is True, "CRITICAL ERROR: Live trading
 async def lifespan(app: FastAPI):
     """Application startup and shutdown lifecycle manager."""
     logger.info("Initializing AutoPilot AI Trading Platform...")
-    # Initialize DB tables
-    init_db()
+    import asyncio
+    import time
 
-    # Seed default demo user for paper trading mode
-    if settings.STRICT_PAPER_TRADING_ONLY:
-        db = SessionLocal()
+    def _bg_startup_maintenance():
+        for attempt in range(3):
+            try:
+                init_db()
+                break
+            except Exception as db_err:
+                logger.warning(f"init_db attempt {attempt + 1} failed: {db_err}")
+                time.sleep(2)
+
+        if not settings.STRICT_PAPER_TRADING_ONLY:
+            return
+
+        bg_db = SessionLocal()
         try:
-            demo_user = db.query(User).filter(User.email == "demo@autopilot.ai").first()
+            demo_user = bg_db.query(User).filter(User.email == "demo@autopilot.ai").first()
             if not demo_user:
                 demo_user = User(
                     email="demo@autopilot.ai",
@@ -66,8 +76,8 @@ async def lifespan(app: FastAPI):
                     full_name="Paper Trader Demo",
                     is_active=True
                 )
-                db.add(demo_user)
-                db.flush()
+                bg_db.add(demo_user)
+                bg_db.flush()
 
             if not demo_user.portfolio:
                 portfolio = Portfolio(
@@ -79,8 +89,8 @@ async def lifespan(app: FastAPI):
                     peak_portfolio_value=settings.INITIAL_VIRTUAL_CAPITAL_INR,
                     is_kill_switched=False
                 )
-                db.add(portfolio)
-                db.add(AuditLog(
+                bg_db.add(portfolio)
+                bg_db.add(AuditLog(
                     user_id=demo_user.id,
                     event_type="ACCOUNT_INITIALIZATION",
                     symbol="INR",
@@ -88,10 +98,9 @@ async def lifespan(app: FastAPI):
                     reason=f"Initialized paper trading capital of ₹{settings.INITIAL_VIRTUAL_CAPITAL_INR:.2f}",
                     timestamp=datetime.utcnow()
                 ))
-                db.commit()
+                bg_db.commit()
                 logger.info(f"Default demo user initialized with virtual cash: INR {settings.INITIAL_VIRTUAL_CAPITAL_INR:.2f}")
 
-            # Initialize Options Desk Portfolio with ₹5,000 virtual capital
             if not demo_user.options_portfolio:
                 options_portfolio = OptionsPortfolio(
                     user_id=demo_user.id,
@@ -101,72 +110,67 @@ async def lifespan(app: FastAPI):
                     total_fees=0.00,
                     peak_equity=5000.00
                 )
-                db.add(options_portfolio)
-                db.commit()
-            # Run heavy catch-up, corrupted Main Desk cleanup, and spot cache warm-up in background
-            # so FastAPI reaches `yield` and binds $PORT immediately without Render cold-start timeouts.
-            import asyncio
-            def _bg_startup_maintenance():
-                bg_db = SessionLocal()
-                try:
-                    try:
-                        from backend.app.services.options_engine import OptionsEngine
-                        OptionsEngine.startup_catchup(bg_db)
-                    except Exception as catchup_err:
-                        logger.error(f"Error during options startup catch-up: {catchup_err}")
+                bg_db.add(options_portfolio)
+                bg_db.commit()
 
-                    try:
-                        from backend.app.models.position import Position
-                        from backend.app.models.trade import Trade
-                        from backend.app.models.order import Order
-                        from backend.app.models.position_risk_state import PositionRiskState
-                        from backend.app.models.trading_journal import TradingJournal
+            try:
+                from backend.app.services.options_engine import OptionsEngine
+                OptionsEngine.startup_catchup(bg_db)
+            except Exception as catchup_err:
+                logger.error(f"Error during options startup catch-up: {catchup_err}")
 
-                        corrupted = bg_db.query(Portfolio).all()
-                        cleaned_any = False
-                        for p in corrupted:
-                            base_cap = max(float(p.initial_cash or 0.0), float(settings.INITIAL_VIRTUAL_CAPITAL_INR))
-                            if float(p.realized_pnl or 0.0) > base_cap * 500.0 or float(p.cash_balance or 0.0) > base_cap * 500.0:
-                                target_cap = float(settings.INITIAL_VIRTUAL_CAPITAL_INR)
-                                bg_db.query(PositionRiskState).filter(PositionRiskState.user_id == p.user_id).delete()
-                                bg_db.query(TradingJournal).filter(TradingJournal.portfolio_id == p.id).delete()
-                                bg_db.query(Position).filter(Position.portfolio_id == p.id).delete()
-                                bg_db.query(Trade).filter(Trade.portfolio_id == p.id).delete()
-                                bg_db.query(Order).filter(Order.portfolio_id == p.id).delete()
-                                p.initial_cash = target_cap
-                                p.cash_balance = target_cap
-                                p.realized_pnl = 0.0
-                                p.total_fees_paid = 0.0
-                                p.peak_portfolio_value = target_cap
-                                p.is_kill_switched = False
-                                bg_db.add(AuditLog(
-                                    user_id=p.user_id,
-                                    event_type="SYSTEM",
-                                    symbol=None,
-                                    decision="EXECUTED",
-                                    reason=f"Auto-reset corrupted Main Desk balance back to INR {target_cap:.2f}",
-                                    timestamp=datetime.utcnow()
-                                ))
-                                cleaned_any = True
-                                logger.warning(f"Auto-reset corrupted Main Desk portfolio id={p.id} (user_id={p.user_id}) to INR {target_cap:.2f}")
-                        if cleaned_any:
-                            autopilot_runner.reset_state()
-                            bg_db.commit()
-                    except Exception as clean_err:
-                        logger.error(f"Error during corrupted Main Desk cleanup: {clean_err}")
-                        bg_db.rollback()
+            try:
+                from backend.app.models.position import Position
+                from backend.app.models.trade import Trade
+                from backend.app.models.order import Order
+                from backend.app.models.position_risk_state import PositionRiskState
+                from backend.app.models.trading_journal import TradingJournal
 
-                    try:
-                        from backend.app.services.options_engine import OptionsEngine
-                        OptionsEngine._refresh_index_spots_bg()
-                    except Exception:
-                        pass
-                finally:
-                    bg_db.close()
+                corrupted = bg_db.query(Portfolio).all()
+                cleaned_any = False
+                for p in corrupted:
+                    base_cap = max(float(p.initial_cash or 0.0), float(settings.INITIAL_VIRTUAL_CAPITAL_INR))
+                    if float(p.realized_pnl or 0.0) > base_cap * 500.0 or float(p.cash_balance or 0.0) > base_cap * 500.0:
+                        target_cap = float(settings.INITIAL_VIRTUAL_CAPITAL_INR)
+                        bg_db.query(PositionRiskState).filter(PositionRiskState.user_id == p.user_id).delete()
+                        bg_db.query(TradingJournal).filter(TradingJournal.portfolio_id == p.id).delete()
+                        bg_db.query(Position).filter(Position.portfolio_id == p.id).delete()
+                        bg_db.query(Trade).filter(Trade.portfolio_id == p.id).delete()
+                        bg_db.query(Order).filter(Order.portfolio_id == p.id).delete()
+                        p.initial_cash = target_cap
+                        p.cash_balance = target_cap
+                        p.realized_pnl = 0.0
+                        p.total_fees_paid = 0.0
+                        p.peak_portfolio_value = target_cap
+                        p.is_kill_switched = False
+                        bg_db.add(AuditLog(
+                            user_id=p.user_id,
+                            event_type="SYSTEM",
+                            symbol=None,
+                            decision="EXECUTED",
+                            reason=f"Auto-reset corrupted Main Desk balance back to INR {target_cap:.2f}",
+                            timestamp=datetime.utcnow()
+                        ))
+                        cleaned_any = True
+                        logger.warning(f"Auto-reset corrupted Main Desk portfolio id={p.id} (user_id={p.user_id}) to INR {target_cap:.2f}")
+                if cleaned_any:
+                    autopilot_runner.reset_state()
+                    bg_db.commit()
+            except Exception as clean_err:
+                logger.error(f"Error during corrupted Main Desk cleanup: {clean_err}")
+                bg_db.rollback()
 
-            asyncio.create_task(asyncio.to_thread(_bg_startup_maintenance))
+            try:
+                from backend.app.services.options_engine import OptionsEngine
+                OptionsEngine._refresh_index_spots_bg()
+            except Exception:
+                pass
+        except Exception as bg_err:
+            logger.error(f"Startup background init error: {bg_err}")
         finally:
-            db.close()
+            bg_db.close()
+
+    asyncio.create_task(asyncio.to_thread(_bg_startup_maintenance))
 
     # Start continuous background auto-pilot runner & daily WhatsApp scheduler
     if settings.AUTOPILOT_RUNNER_ENABLED:
