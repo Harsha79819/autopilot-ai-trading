@@ -2196,11 +2196,14 @@ class OptionsEngine:
     # 4. Tick-by-Tick Trade Replay & Simulator
     # -------------------------------------------------------------
     @classmethod
-    def get_trade_replay(cls, db: Session, trade_id: int) -> Dict[str, Any]:
+    def get_trade_replay(cls, db: Session, trade_id: int, user_id: Optional[int] = None) -> Dict[str, Any]:
         """
         Generate a visual step-by-step playback of an executed trade from entry to exit.
         """
-        trade = db.query(OptionTrade).filter(OptionTrade.id == trade_id).first()
+        query = db.query(OptionTrade).filter(OptionTrade.id == trade_id)
+        if user_id is not None:
+            query = query.join(OptionPortfolio).filter(OptionPortfolio.user_id == user_id)
+        trade = query.first()
         if not trade:
             raise ValueError(f"Trade with ID {trade_id} not found.")
 
@@ -2326,7 +2329,8 @@ class OptionsEngine:
 
         portfolio.broker_name = bn
         if api_key is not None:
-            portfolio.broker_api_key = api_key.strip()
+            from backend.app.utils.crypto import encrypt_secret
+            portfolio.broker_api_key = encrypt_secret(api_key.strip())
         if client_code is not None:
             portfolio.broker_client_code = client_code.strip()
         portfolio.is_live_broker_routing = is_live_broker_routing
@@ -2462,10 +2466,11 @@ class OptionsEngine:
 
         # Security PIN verification if Vault is involved
         if from_d == "VAULT" or to_d == "VAULT":
+            from backend.app.utils.crypto import verify_pin
             saved_pin = getattr(opt_portfolio, "vault_pin", "7981") or "7981"
-            if not pin or str(pin).strip() != str(saved_pin).strip():
+            if not verify_pin(pin or "", saved_pin):
                 raise ValueError(
-                    f"❌ సెక్యూరిటీ కీ / పాస్‌వర్డ్ తప్పు! వాల్ట్ అన్‌లాక్ కాలేదు. (Incorrect Vault PIN. Default PIN is {saved_pin})"
+                    "❌ సెక్యూరిటీ కీ / పాస్‌వర్డ్ తప్పు! వాల్ట్ అన్‌లాక్ కాలేదు. (Incorrect Vault PIN)"
                 )
 
         # Execute transfer across the 3 desks:
@@ -2736,15 +2741,16 @@ class OptionsEngine:
     @classmethod
     def set_vault_pin(cls, db: Session, user_id: int, current_pin: str, new_pin: str) -> Dict[str, Any]:
         """
-        Updates the 4-digit security PIN for the Capital Safety Vault.
+        Updates the 4-digit security PIN for the Capital Safety Vault (stored as salted PBKDF2 hash).
         """
+        from backend.app.utils.crypto import verify_pin, hash_pin
         opt_portfolio = cls.get_or_create_portfolio(db, user_id)
         saved_pin = getattr(opt_portfolio, "vault_pin", "7981") or "7981"
-        if str(current_pin).strip() != str(saved_pin).strip():
+        if not verify_pin(current_pin, saved_pin):
             raise ValueError("ప్రస్తుత పిన్ / పాస్‌వర్డ్ తప్పు (Current PIN is incorrect).")
         if not new_pin or len(str(new_pin).strip()) < 4:
             raise ValueError("కొత్త పిన్ కనీసం 4 అంకెలు ఉండాలి (New PIN must be at least 4 digits).")
-        opt_portfolio.vault_pin = str(new_pin).strip()
+        opt_portfolio.vault_pin = hash_pin(str(new_pin).strip())
         db.commit()
         return {
             "success": True,

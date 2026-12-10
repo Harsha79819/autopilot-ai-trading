@@ -24,6 +24,7 @@ import {
 } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
 import { TradeNoteModal } from './TradeNoteModal';
+import { encryptNoteE2EE, decryptNoteE2EE, isEncryptedText } from '../../utils/e2ee';
 
 interface JournalNotesViewProps {
   initialDate?: string;
@@ -164,6 +165,7 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [isAutoDraft, setIsAutoDraft] = useState(false);
+  const [e2eePassphrase, setE2eePassphrase] = useState('');
 
   // Trade Note Modal state for right-column trades
   const [noteModalTarget, setNoteModalTarget] = useState<{
@@ -202,7 +204,11 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
       setDetail(res);
       if (res.reflection) {
         setTitle(res.reflection.title || '');
-        setContent(res.reflection.content || '');
+        const rawContent = res.reflection.content || '';
+        const displayContent = isEncryptedText(rawContent)
+          ? await decryptNoteE2EE(rawContent, e2eePassphrase)
+          : rawContent;
+        setContent(displayContent);
         setMood(res.reflection.mood_or_discipline_tag || 'Disciplined');
         setIsAutoDraft(false);
       } else if (res.suggested_draft) {
@@ -251,9 +257,12 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
     setSaving(true);
     setSaveMsg(null);
     try {
+      const payloadContent = e2eePassphrase.trim()
+        ? await encryptNoteE2EE(content, e2eePassphrase.trim())
+        : content;
       await api.upsertDailyReflection(selectedDate, {
         title: title.trim() || `Market Review — ${selectedDate}`,
-        content,
+        content: payloadContent,
         mood_or_discipline_tag: mood,
       });
       setSaveMsg(t('సేవ్ చేయబడింది', 'Saved'));
@@ -288,6 +297,29 @@ export const JournalNotesView: React.FC<JournalNotesViewProps> = ({
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-[#060314]/80 backdrop-blur-xl overflow-hidden animate-fade-in">
       {/* Top Bar */}
+      <div className="px-4 py-2 border-b border-white/[0.06] bg-white/[0.02] flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+          <span>🔐 Client-Side E2EE (AES-256-GCM)</span>
+        </span>
+        <div className="flex items-center gap-2">
+          <input
+            type="password"
+            value={e2eePassphrase}
+            onChange={(e) => setE2eePassphrase(e.target.value)}
+            placeholder={t('E2EE కీ (ఐచ్ఛికం)', 'Optional E2EE Passphrase')}
+            className="bg-slate-950 border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-white outline-none focus:border-emerald-400 w-44"
+          />
+          {e2eePassphrase.trim() && (
+            <button
+              type="button"
+              onClick={() => loadDateDetail(selectedDate)}
+              className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold border border-emerald-500/30 cursor-pointer"
+            >
+              {t('అన్‌లాక్', 'Decrypt')}
+            </button>
+          )}
+        </div>
+      </div>
       <div className="px-5 py-3.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-[#9382ff]/15 border border-[#ba9cff]/30 flex items-center justify-center">

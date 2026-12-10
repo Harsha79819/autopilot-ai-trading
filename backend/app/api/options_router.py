@@ -356,7 +356,7 @@ def get_trade_replay(
     Get tick-by-tick trajectory and post-mortem review for any executed option trade.
     """
     try:
-        return OptionsEngine.get_trade_replay(db=db, trade_id=trade_id)
+        return OptionsEngine.get_trade_replay(db=db, trade_id=trade_id, user_id=current_user.id)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
@@ -618,18 +618,36 @@ def undo_last_vault_transfer(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+_PIN_ATTEMPTS: Dict[int, list] = {}
+
+
 @router.post("/vault/verify-pin")
 def verify_vault_pin(
     payload: Dict[str, Any],
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Verify Owner Vault PIN without exposing the stored PIN over the network."""
+    """Verify Owner Vault PIN with brute-force rate limiting (5 fails / 60s lockout)."""
+    import time
+    from backend.app.utils.crypto import verify_pin
+
+    now = time.time()
+    attempts = [ts for ts in _PIN_ATTEMPTS.get(current_user.id, []) if now - ts < 60.0]
+    if len(attempts) >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed PIN attempts. Please wait 60 seconds."
+        )
+
     opt_portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
     saved_pin = getattr(opt_portfolio, "vault_pin", "7981") or "7981"
     provided = str(payload.get("pin") or "").strip()
-    if not provided or provided != saved_pin:
+    if not verify_pin(provided, saved_pin):
+        attempts.append(now)
+        _PIN_ATTEMPTS[current_user.id] = attempts
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid Security PIN")
+
+    _PIN_ATTEMPTS.pop(current_user.id, None)
     return {"verified": True}
 
 
