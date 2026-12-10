@@ -571,15 +571,15 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 onError={(msg) => setFeedback({ type: 'error', message: msg })}
               />
 
-              {/* Profile Option 2: Owner Primary Demo Desk */}
+              {/* Profile Option 2: Primary Trading Desk */}
               <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/60 to-slate-900 border border-indigo-500/30 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-base">⭐</span>
-                    <span className="text-xs font-bold text-white">Owner Demo Profile</span>
+                    <span className="text-xs font-bold text-white">Primary Trading Profile</span>
                   </div>
                   <span className="text-[9px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-mono font-bold">
-                    YOUR DEMO
+                    VERIFIED
                   </span>
                 </div>
 
