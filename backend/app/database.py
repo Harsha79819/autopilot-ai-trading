@@ -123,6 +123,8 @@ def init_db():
                 ("option_trades", "gst"),
                 ("option_trades", "stamp_duty"),
                 ("option_trades", "sebi_charges"),
+                ("options_portfolios", "telegram_bot_token"),
+                ("options_portfolios", "telegram_chat_id"),
             ]
             if expected_tables.issubset(existing_cols.keys()) and all(
                 col in existing_cols.get(tbl, set()) for tbl, col in required_cols
