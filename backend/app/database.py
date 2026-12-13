@@ -72,6 +72,8 @@ def auto_migrate_columns():
         ("option_trades", "gst", "FLOAT DEFAULT 0.0"),
         ("option_trades", "stamp_duty", "FLOAT DEFAULT 0.0"),
         ("option_trades", "sebi_charges", "FLOAT DEFAULT 0.0"),
+        ("options_portfolios", "telegram_bot_token", "VARCHAR(250) DEFAULT ''"),
+        ("options_portfolios", "telegram_chat_id", "VARCHAR(100) DEFAULT ''"),
     ]
     inspector = inspect(engine)
     table_names = set(inspector.get_table_names())

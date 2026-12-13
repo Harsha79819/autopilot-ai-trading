@@ -532,6 +532,8 @@ export interface WhatsAppConfig {
   whatsapp_api_key?: string;
   whatsapp_provider?: string;
   whatsapp_alerts_enabled: boolean;
+  telegram_chat_id?: string;
+  has_telegram_token?: boolean;
 }
 
 export interface WhatsAppTestResponse {

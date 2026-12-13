@@ -2383,13 +2383,17 @@ class OptionsEngine:
         token = (getattr(portfolio, "whatsapp_access_token", "") or "").strip() or (settings.WHATSAPP_ACCESS_TOKEN or "").strip()
         phone = (getattr(portfolio, "whatsapp_phone", "") or "").strip() or (settings.WHATSAPP_ALERT_PHONE or "").strip()
         phone_id = (getattr(portfolio, "whatsapp_phone_number_id", "") or "").strip() or (settings.WHATSAPP_PHONE_NUMBER_ID or "").strip()
+        tg_token = (getattr(portfolio, "telegram_bot_token", "") or "").strip() or (settings.TELEGRAM_BOT_TOKEN or "").strip()
+        tg_chat_id = (getattr(portfolio, "telegram_chat_id", "") or "").strip() or (settings.TELEGRAM_CHAT_ID or "").strip()
         return {
             "whatsapp_phone": phone,
             "whatsapp_phone_number_id": phone_id,
             "has_meta_token": bool(token),
             "whatsapp_api_key": getattr(portfolio, "whatsapp_api_key", "") or "",
             "whatsapp_provider": getattr(portfolio, "whatsapp_provider", "META_CLOUD_API") or "META_CLOUD_API",
-            "whatsapp_alerts_enabled": bool(getattr(portfolio, "whatsapp_alerts_enabled", True))
+            "whatsapp_alerts_enabled": bool(getattr(portfolio, "whatsapp_alerts_enabled", True)),
+            "telegram_chat_id": tg_chat_id,
+            "has_telegram_token": bool(tg_token),
         }
 
     @classmethod
@@ -2401,11 +2405,13 @@ class OptionsEngine:
         alerts_enabled: bool = True,
         phone_number_id: Optional[str] = None,
         access_token: Optional[str] = None,
-        api_key: Optional[str] = None
+        api_key: Optional[str] = None,
+        telegram_bot_token: Optional[str] = None,
+        telegram_chat_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Configure WhatsApp mobile number and Meta Cloud / CallMeBot API credentials for trade alerts."""
+        """Configure Telegram Bot & WhatsApp alert credentials for trade notifications."""
         portfolio = cls.get_or_create_portfolio(db, user_id)
-        portfolio.whatsapp_phone = phone.strip()
+        portfolio.whatsapp_phone = (phone or "").strip()
         portfolio.whatsapp_alerts_enabled = alerts_enabled
         if phone_number_id is not None:
             portfolio.whatsapp_phone_number_id = phone_number_id.strip()
@@ -2416,17 +2422,25 @@ class OptionsEngine:
             portfolio.whatsapp_api_key = api_key.strip()
             if api_key.strip() and not portfolio.whatsapp_access_token:
                 portfolio.whatsapp_provider = "CALLMEBOT"
+        if telegram_bot_token is not None and telegram_bot_token.strip():
+            from backend.app.utils.crypto import encrypt_secret
+            portfolio.telegram_bot_token = encrypt_secret(telegram_bot_token.strip())
+            portfolio.whatsapp_provider = "TELEGRAM_BOT"
+        if telegram_chat_id is not None:
+            portfolio.telegram_chat_id = telegram_chat_id.strip()
         db.commit()
         db.refresh(portfolio)
 
         return {
             "status": "SUCCESS",
-            "message": f"WhatsApp notifications configured for {portfolio.whatsapp_phone}.",
+            "message": "Alert notifications configured successfully.",
             "whatsapp_phone": portfolio.whatsapp_phone,
             "whatsapp_phone_number_id": portfolio.whatsapp_phone_number_id,
             "has_meta_token": bool(portfolio.whatsapp_access_token),
             "whatsapp_api_key": portfolio.whatsapp_api_key,
-            "whatsapp_alerts_enabled": portfolio.whatsapp_alerts_enabled
+            "whatsapp_alerts_enabled": portfolio.whatsapp_alerts_enabled,
+            "telegram_chat_id": getattr(portfolio, "telegram_chat_id", "") or "",
+            "has_telegram_token": bool(getattr(portfolio, "telegram_bot_token", "") or ""),
         }
 
     @classmethod

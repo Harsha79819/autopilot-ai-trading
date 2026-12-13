@@ -170,15 +170,17 @@ class SpreadOrderRequest(BaseModel):
 
 
 class WhatsAppConfigSchema(BaseModel):
-    phone: str = Field(..., description="Mobile number with or without country code e.g. 9876543210")
-    alerts_enabled: bool = Field(default=True, description="Enable or disable WhatsApp trade alerts")
+    phone: str = Field(default="", description="Mobile number with or without country code e.g. 9876543210")
+    alerts_enabled: bool = Field(default=True, description="Enable or disable trade alerts")
     phone_number_id: Optional[str] = Field(default="", description="Meta WhatsApp Phone Number ID (optional for Cloud API)")
     access_token: Optional[str] = Field(default="", description="Meta WhatsApp Access Token (optional for Cloud API)")
     api_key: Optional[str] = Field(default="", description="CallMeBot Free Direct WhatsApp API Key")
+    telegram_bot_token: Optional[str] = Field(default="", description="Telegram Bot Token from @BotFather (100% Free)")
+    telegram_chat_id: Optional[str] = Field(default="", description="Telegram Chat ID from @userinfobot")
 
 
 class WhatsAppTestRequest(BaseModel):
-    phone: str = Field(..., description="Mobile number to receive test alert")
+    phone: str = Field(default="", description="Mobile number to receive test alert (optional if Telegram is configured)")
     custom_message: Optional[str] = None
 
 

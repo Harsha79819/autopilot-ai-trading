@@ -708,6 +708,8 @@ export const api = {
     phone_number_id?: string;
     access_token?: string;
     api_key?: string;
+    telegram_bot_token?: string;
+    telegram_chat_id?: string;
   }): Promise<any> {
     const res = await authFetch(`${BASE_URL}/options/whatsapp/configure`, {
       method: 'POST',

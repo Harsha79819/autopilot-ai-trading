@@ -22,6 +22,8 @@ class OptionsPortfolio(Base):
     whatsapp_access_token = Column(String(500), default="", nullable=True)
     whatsapp_provider = Column(String(30), default="META_CLOUD_API", nullable=False)
     whatsapp_alerts_enabled = Column(Boolean, default=True, nullable=False)
+    telegram_bot_token = Column(String(250), default="", nullable=True)
+    telegram_chat_id = Column(String(100), default="", nullable=True)
     broker_name = Column(String(50), default="PAPER", nullable=False)  # "PAPER", "ZERODHA", "ANGEL_ONE", "DHAN"
     broker_api_key = Column(String(100), default="", nullable=True)
     broker_client_code = Column(String(50), default="", nullable=True)

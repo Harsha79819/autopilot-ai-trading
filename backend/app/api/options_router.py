@@ -387,7 +387,9 @@ def configure_whatsapp(
         alerts_enabled=config_in.alerts_enabled,
         phone_number_id=config_in.phone_number_id,
         access_token=config_in.access_token,
-        api_key=config_in.api_key
+        api_key=config_in.api_key,
+        telegram_bot_token=config_in.telegram_bot_token,
+        telegram_chat_id=config_in.telegram_chat_id,
     )
 
 

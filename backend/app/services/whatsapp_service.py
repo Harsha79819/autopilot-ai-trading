@@ -627,6 +627,33 @@ class WhatsAppAlertService:
             logger.error(f"Meta WhatsApp Cloud API unexpected error: {e}")
             return {"success": False, "provider": "META_CLOUD_API", "error": str(e)}
 
+    @staticmethod
+    def send_telegram_message(bot_token: str, chat_id: str, message: str) -> Dict[str, Any]:
+        """Send instant free alert via Telegram Bot API (never expires, zero template fee)."""
+        token = (bot_token or "").strip()
+        cid = (chat_id or "").strip()
+        if not token or not cid:
+            return {"success": False, "error": "Missing Telegram Bot Token or Chat ID"}
+        try:
+            url = f"https://api.telegram.org/bot{token}/sendMessage"
+            payload = json.dumps({
+                "chat_id": cid,
+                "text": message,
+                "disable_web_page_preview": True,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return {"success": bool(data.get("ok")), "provider": "TELEGRAM_BOT", "response": data}
+        except Exception as exc:
+            logger.warning(f"Telegram send error: {exc}")
+            return {"success": False, "provider": "TELEGRAM_BOT", "error": str(exc)}
+
     @classmethod
     def dispatch_alert(
         cls,
@@ -703,7 +730,7 @@ class WhatsAppAlertService:
         except Exception as e:
             logger.error(f"Failed to log notification: {e}")
 
-        # Check Meta Cloud API credentials or CallMeBot
+        # Check Telegram Bot (100% Free & Permanent), Meta Cloud API, or CallMeBot
         direct_sent = False
         direct_resp = None
         delivery_provider = "WHATSAPP_LINK"
@@ -711,12 +738,26 @@ class WhatsAppAlertService:
         try:
             from backend.app.config import settings
             from backend.app.models.options_models import OptionsPortfolio
+            from backend.app.utils.crypto import decrypt_secret
             opt = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == user_id).first()
+
+            tg_token_raw = (getattr(opt, "telegram_bot_token", None) or "").strip()
+            tg_token = decrypt_secret(tg_token_raw) if tg_token_raw else (settings.TELEGRAM_BOT_TOKEN or "").strip()
+            tg_chat_id = (getattr(opt, "telegram_chat_id", None) or "").strip() or (settings.TELEGRAM_CHAT_ID or "").strip()
+            if tg_token and tg_chat_id:
+                tg_res = cls.send_telegram_message(tg_token, tg_chat_id, message)
+                if tg_res.get("success"):
+                    direct_sent = True
+                    direct_resp = tg_res
+                    delivery_provider = "TELEGRAM_BOT"
+                elif not direct_resp:
+                    direct_resp = tg_res
+
             meta_token = (getattr(opt, "whatsapp_access_token", None) or "").strip() or (settings.WHATSAPP_ACCESS_TOKEN or "").strip()
             meta_phone_id = (getattr(opt, "whatsapp_phone_number_id", None) or "").strip() or (settings.WHATSAPP_PHONE_NUMBER_ID or "").strip()
             if not phone:
                 phone = (settings.WHATSAPP_ALERT_PHONE or "").strip()
-            if meta_token and meta_phone_id:
+            if meta_token and meta_phone_id and phone:
                 meta_res = cls.send_meta_cloud_api(phone, message, meta_token, meta_phone_id)
                 if meta_res.get("success"):
                     direct_sent = True
@@ -762,8 +803,11 @@ class WhatsAppAlertService:
         try:
             from backend.app.models.options_models import OptionsPortfolio
             opt = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == user_id).first()
-            if opt and getattr(opt, "whatsapp_phone", None) and getattr(opt, "whatsapp_alerts_enabled", True):
-                return opt.whatsapp_phone.strip(), True
+            if opt and getattr(opt, "whatsapp_alerts_enabled", True):
+                if getattr(opt, "whatsapp_phone", None):
+                    return opt.whatsapp_phone.strip(), True
+                if getattr(opt, "telegram_bot_token", None) and getattr(opt, "telegram_chat_id", None):
+                    return "TELEGRAM", True
         except Exception as e:
             logger.debug(f"Could not load whatsapp config for user {user_id}: {e}")
         return "", False

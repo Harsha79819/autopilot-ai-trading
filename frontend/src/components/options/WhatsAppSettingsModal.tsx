@@ -24,6 +24,9 @@ export const WhatsAppSettingsModal: React.FC<WhatsAppSettingsModalProps> = ({
   const [showMetaSetup, setShowMetaSetup] = useState<boolean>(false);
   const [callmebotKey, setCallmebotKey] = useState<string>('');
   const [showCallmebotSetup, setShowCallmebotSetup] = useState<boolean>(false);
+  const [telegramBotToken, setTelegramBotToken] = useState<string>('');
+  const [telegramChatId, setTelegramChatId] = useState<string>('');
+  const [hasTelegramToken, setHasTelegramToken] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [testing, setTesting] = useState<boolean>(false);
   const [testingSlot, setTestingSlot] = useState<string | null>(null);
@@ -50,6 +53,8 @@ export const WhatsAppSettingsModal: React.FC<WhatsAppSettingsModalProps> = ({
         setMetaPhoneId(cfg.value.whatsapp_phone_number_id || '');
         setHasMetaToken(Boolean(cfg.value.has_meta_token));
         setCallmebotKey(cfg.value.whatsapp_api_key || '');
+        setTelegramChatId(cfg.value.telegram_chat_id || '');
+        setHasTelegramToken(Boolean(cfg.value.has_telegram_token));
       }
       if (sched.status === 'fulfilled') {
         setScheduleData(sched.value);
@@ -95,9 +100,12 @@ export const WhatsAppSettingsModal: React.FC<WhatsAppSettingsModalProps> = ({
         alerts_enabled: alertsEnabled,
         phone_number_id: metaPhoneId.trim(),
         access_token: metaToken.trim(),
-        api_key: callmebotKey.trim()
+        api_key: callmebotKey.trim(),
+        telegram_bot_token: telegramBotToken.trim(),
+        telegram_chat_id: telegramChatId.trim(),
       });
       if (metaToken.trim()) setHasMetaToken(true);
+      if (telegramBotToken.trim()) setHasTelegramToken(true);
       setFeedback({
         type: 'success',
         message: t('WhatsApp అలర్ట్స్ సెట్టింగ్స్ విజయవంతంగా సేవ్ చేయబడ్డాయి!', 'WhatsApp alert settings saved successfully!')
@@ -321,6 +329,58 @@ export const WhatsAppSettingsModal: React.FC<WhatsAppSettingsModalProps> = ({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Telegram Bot Alerts (100% Free, Never Expires — Recommended) */}
+          <div className="bg-slate-950/80 border border-sky-500/40 rounded-xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Send className="w-4 h-4 text-sky-400" />
+                <div>
+                  <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                    <span>{t('✈️ Telegram Bot అలర్ట్స్ (100% ఉచితం & ఎప్పటికీ Expire అవ్వదు)', '✈️ Telegram Bot Alerts (100% Free & Never Expires)')}</span>
+                    {hasTelegramToken && telegramChatId && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">CONNECTED</span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {t('Meta token కష్టం లేకుండా 30 సెకన్లలో instant trade alerts పొందండి', 'Instant trade alerts in 30s without Meta token expiry')}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-300 mb-1">
+                  {t('Telegram Bot Token (@BotFather)', 'Telegram Bot Token (@BotFather)')}
+                </label>
+                <input
+                  type="password"
+                  value={telegramBotToken}
+                  onChange={(e) => setTelegramBotToken(e.target.value)}
+                  placeholder={hasTelegramToken ? '•••••••••••••••• (Saved)' : '123456789:ABCdef...'}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-sky-400"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-300 mb-1">
+                  {t('Telegram Chat ID (@userinfobot)', 'Telegram Chat ID (@userinfobot)')}
+                </label>
+                <input
+                  type="text"
+                  value={telegramChatId}
+                  onChange={(e) => setTelegramChatId(e.target.value)}
+                  placeholder="e.g. 987654321"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-sky-400"
+                />
+              </div>
+            </div>
+
+            <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800 text-[10px] text-slate-400 space-y-0.5">
+              <div>1. {t('Telegram లో @BotFather ఓపెన్ చేసి /newbot పంపి Bot Token కాపీ చేయండి.', 'Open @BotFather on Telegram → send /newbot → copy Bot Token.')}</div>
+              <div>2. {t('మీ కొత్త Bot కు "Hi" పంపి, @userinfobot నుండి వచ్చిన Chat ID ఇక్కడ వేసి Save నొక్కండి.', 'Send "Hi" to your new Bot, paste your Chat ID from @userinfobot & click Save.')}</div>
+            </div>
           </div>
 
           {/* Meta WhatsApp Cloud API Section (Option 2 - Enterprise Official Push) */}
