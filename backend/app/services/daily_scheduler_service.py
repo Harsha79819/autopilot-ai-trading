@@ -185,7 +185,7 @@ class DailySchedulerService:
                 f"📊 *AutoPilot AI | End-Of-Day Portfolio Digest* 🌙\n"
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"⏰ *Timestamp:* {time_str} | {date_str}\n"
-                f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone}\n"
+                f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone if opt_port else ''}\n"
                 f"━━━━━━━━━━━━━━━━━━\n\n"
                 f"⚡ *1. Options Desk:*\n"
                 f"• Available Cash: ₹{cash:,.2f}\n"
@@ -294,7 +294,7 @@ class DailySchedulerService:
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"⏰ *Date:* {date_str} | {time_str}\n"
                         f"🌴 *Exchange Status:* Closed ({holiday_name})\n"
-                        f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone}\n"
+                        f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone if opt_port else ''}\n"
                         f"━━━━━━━━━━━━━━━━━━\n\n"
                         f"🛡️ *Capital Safety Audit:*\n"
                         f"• Options Balance: ₹{cash:,.2f} (Fully Deployed & Secure)\n"
@@ -314,7 +314,7 @@ class DailySchedulerService:
                         f"🏖️ *AutoPilot AI | Weekend Evening Audit Briefing* 🌙\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"⏰ *Date:* {date_str} | {time_str}\n"
-                        f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone}\n"
+                        f"📱 *Verified WhatsApp:* +91 {opt_port.whatsapp_phone if opt_port else ''}\n"
                         f"━━━━━━━━━━━━━━━━━━\n\n"
                         f"🛡️ *Weekend Safety Audit:*\n"
                         f"• Options Balance: ₹{cash:,.2f} (Fully Protected)\n"
@@ -592,10 +592,27 @@ class DailySchedulerWorker:
             self._task.cancel()
         logger.info("DailySchedulerWorker background task stopped.")
 
+    @staticmethod
+    def _is_within_dispatch_window() -> bool:
+        """Check in-memory whether current IST time is near any scheduled digest slot so Neon DB can sleep otherwise."""
+        now_ist = to_ist_datetime(datetime.utcnow())
+        t = now_ist.time()
+        is_weekend = now_ist.weekday() >= 5
+        windows = (
+            [(time(9, 55), time(12, 5)), (time(17, 55), time(21, 35))]
+            if is_weekend
+            else [(time(8, 55), time(10, 5)), (time(15, 5), time(16, 35)), (time(18, 55), time(21, 35))]
+        )
+        return any(start <= t <= end for start, end in windows)
+
     async def _loop(self):
         # Initial brief wait on startup to allow DB initialization
         await asyncio.sleep(5)
         while self._is_running:
+            if not self._is_within_dispatch_window():
+                await asyncio.sleep(120)
+                continue
+
             try:
                 db = SessionLocal()
                 try:
@@ -611,4 +628,4 @@ class DailySchedulerWorker:
 
 
 # Global singleton instance
-daily_scheduler_worker = DailySchedulerWorker(poll_interval_seconds=30)
+daily_scheduler_worker = DailySchedulerWorker(poll_interval_seconds=60)

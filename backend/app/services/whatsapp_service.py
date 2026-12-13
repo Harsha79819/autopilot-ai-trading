@@ -652,8 +652,8 @@ class WhatsAppAlertService:
                 "timestamp": datetime.utcnow().isoformat()
             }
 
-        # Suppress noisy routine entry / micro-equity / trailing-SL alerts to conserve monthly Meta quota
-        if category in ("TRAILING_SL", "OPTIONS_BUY", "SPREAD_BUY", "EQUITY_BUY", "EQUITY_SELL"):
+        # Suppress noisy micro-equity / trailing-SL alerts to conserve monthly Meta quota (OPTIONS_BUY & exits remain enabled within 8/day cap)
+        if category in ("TRAILING_SL", "EQUITY_BUY", "EQUITY_SELL"):
             logger.info(f"Routine alert ({category}) suppressed from WhatsApp delivery to conserve monthly quota.")
             return {
                 "status": f"SUPPRESSED_{category}",
