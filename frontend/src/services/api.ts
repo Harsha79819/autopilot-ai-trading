@@ -102,7 +102,11 @@ export const api = {
 
   async getMe() {
     const res = await fetch(`${BASE_URL}/auth/me`, { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Session expired');
+    if (!res.ok) {
+      const err: any = new Error(res.status === 401 || res.status === 403 ? 'Session expired' : 'Temporary server error');
+      err.status = res.status;
+      throw err;
+    }
     return res.json();
   },
 

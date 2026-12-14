@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     # Security & Authentication
     JWT_SECRET_KEY: str = "autopilot-super-secret-jwt-key-minimum-32-chars-long"
     JWT_ALGORITHM: str = "HS256"
-    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 days persistent session
     GOOGLE_CLIENT_ID: str = ""  # Optional Google OAuth Client ID for 1-tap Gmail Sign-In
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587

@@ -23,6 +23,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const clearAccountCaches = () => {
   try {
+    localStorage.removeItem('autopilot_user_cache');
     localStorage.removeItem('autopilot_options_portfolio_cache');
     localStorage.removeItem('autopilot_options_comparison_cache');
     localStorage.removeItem('autopilot_options_chain_cache');
@@ -31,14 +32,24 @@ const clearAccountCaches = () => {
   }
 };
 
+const readCachedUser = (): User | null => {
+  try {
+    const raw = localStorage.getItem('autopilot_user_cache');
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initialToken = localStorage.getItem('autopilot_token');
-  const [user, setUser] = useState<User | null>(null);
+  const initialUser = initialToken ? readCachedUser() : null;
+  const [user, setUser] = useState<User | null>(initialUser);
   const [token, setToken] = useState<string | null>(initialToken);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [isInitializing, setIsInitializing] = useState<boolean>(Boolean(initialToken));
+  const [isInitializing, setIsInitializing] = useState<boolean>(Boolean(initialToken && !initialUser));
 
-  // Restore active session (/api/auth/me) if token exists; otherwise show Welcome Login Gate
+  // Restore active session (/api/auth/me) if token exists; only log out on explicit 401/403
   useEffect(() => {
     const restoreSession = async () => {
       const existingToken = localStorage.getItem('autopilot_token');
@@ -48,11 +59,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       try {
         const me = await api.getMe();
+        localStorage.setItem('autopilot_user_cache', JSON.stringify(me));
         setUser(me);
-      } catch {
-        localStorage.removeItem('autopilot_token');
-        setToken(null);
-        setUser(null);
+      } catch (err: any) {
+        if (err?.status === 401 || err?.status === 403) {
+          localStorage.removeItem('autopilot_token');
+          localStorage.removeItem('autopilot_user_cache');
+          setToken(null);
+          setUser(null);
+        }
       } finally {
         setIsInitializing(false);
       }
@@ -66,6 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await api.login(email, pass);
       clearAccountCaches();
       localStorage.setItem('autopilot_token', data.access_token);
+      localStorage.setItem('autopilot_user_cache', JSON.stringify(data.user));
       setToken(data.access_token);
       setUser(data.user);
     } finally {
@@ -79,6 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await api.register(email, pass, name, otpCode);
       clearAccountCaches();
       localStorage.setItem('autopilot_token', data.access_token);
+      localStorage.setItem('autopilot_user_cache', JSON.stringify(data.user));
       setToken(data.access_token);
       setUser(data.user);
     } finally {
@@ -92,6 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await api.googleLogin(idToken);
       clearAccountCaches();
       localStorage.setItem('autopilot_token', data.access_token);
+      localStorage.setItem('autopilot_user_cache', JSON.stringify(data.user));
       setToken(data.access_token);
       setUser(data.user);
     } finally {
