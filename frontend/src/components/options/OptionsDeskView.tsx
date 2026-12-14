@@ -1328,6 +1328,8 @@ export const OptionsDeskView: React.FC = () => {
           return true;
         });
         const filteredNet = filteredTrades.reduce((acc, item) => acc + (item.realized_pnl || 0), 0);
+        const filteredFees = filteredTrades.reduce((acc, item) => acc + (item.fees || 0), 0);
+        const filteredGross = filteredNet + filteredFees;
         const todayYmd = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
         return (
@@ -1395,11 +1397,26 @@ export const OptionsDeskView: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-mono text-slate-300">
-                {filteredTrades.length} {t('ట్రేడ్లు', 'trades')} •{' '}
-                <strong className={filteredNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                  {filteredNet >= 0 ? '+' : ''}₹{filteredNet.toFixed(2)}
-                </strong>
+              <span className="text-[11px] font-mono text-slate-300 flex flex-wrap items-center gap-1.5">
+                <span>{filteredTrades.length} {t('ట్రేడ్లు', 'trades')}</span>
+                <span className="text-slate-600">•</span>
+                <span className="text-slate-400">
+                  {t('గ్రాస్:', 'Gross:')}{' '}
+                  <span className={filteredGross >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                    {filteredGross >= 0 ? '+' : ''}₹{filteredGross.toFixed(2)}
+                  </span>
+                </span>
+                <span className="text-slate-600">|</span>
+                <span className="text-amber-300">
+                  {t('పన్నులు:', 'Tax/Fees:')} -₹{filteredFees.toFixed(2)}
+                </span>
+                <span className="text-slate-600">|</span>
+                <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-700">
+                  {t('పన్ను పోగా మిగిలింది:', 'After Tax:')}{' '}
+                  <strong className={filteredNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                    {filteredNet >= 0 ? '+' : ''}₹{filteredNet.toFixed(2)}
+                  </strong>
+                </span>
               </span>
               <button
                 type="button"
