@@ -398,8 +398,10 @@ class DailySchedulerService:
                 )
             return {"success": True, "slot_key": slot_key, "action": "Logged quietly (quota saver)"}
 
-        if not opt_port or not opt_port.whatsapp_phone:
-            return {"success": True, "slot_key": slot_key, "results": results, "note": "No WhatsApp phone configured"}
+        has_wa = bool(opt_port and opt_port.whatsapp_phone)
+        has_tg = bool(opt_port and getattr(opt_port, "telegram_bot_token", None) and getattr(opt_port, "telegram_chat_id", None))
+        if not opt_port or (not has_wa and not has_tg):
+            return {"success": True, "slot_key": slot_key, "results": results, "note": "No WhatsApp or Telegram configured"}
 
         if not opt_port.whatsapp_alerts_enabled:
             return {"success": True, "slot_key": slot_key, "results": results, "note": "WhatsApp alerts disabled by user"}
@@ -435,12 +437,22 @@ class DailySchedulerService:
         voice_text = payload["voice"]
 
         from backend.app.config import settings
+        from backend.app.utils.crypto import decrypt_secret
         phone = (opt_port.whatsapp_phone or "").strip() or (settings.WHATSAPP_ALERT_PHONE or "").strip()
         phone_id = (opt_port.whatsapp_phone_number_id or "").strip() or (settings.WHATSAPP_PHONE_NUMBER_ID or "").strip()
         token = (opt_port.whatsapp_access_token or "").strip() or (settings.WHATSAPP_ACCESS_TOKEN or "").strip()
+        tg_raw = (getattr(opt_port, "telegram_bot_token", None) or "").strip()
+        tg_token = decrypt_secret(tg_raw) if tg_raw else (settings.TELEGRAM_BOT_TOKEN or "").strip()
+        tg_chat_id = (getattr(opt_port, "telegram_chat_id", None) or "").strip() or (settings.TELEGRAM_CHAT_ID or "").strip()
 
-        # 1. Dispatch text via Meta Cloud API or CallMeBot
-        if phone_id and token:
+        # 1. Dispatch text via Telegram Bot (Free & Permanent), Meta Cloud API, or CallMeBot
+        if tg_token and tg_chat_id:
+            results["telegram_text"] = WhatsAppAlertService.send_telegram_message(
+                bot_token=tg_token,
+                chat_id=tg_chat_id,
+                message=text_message,
+            )
+        if phone_id and token and phone:
             res = WhatsAppAlertService.send_meta_cloud_api(
                 phone=phone,
                 message=text_message,
@@ -448,15 +460,15 @@ class DailySchedulerService:
                 access_token=token
             )
             results["meta_text"] = res
-        elif opt_port.whatsapp_api_key:
+        elif opt_port.whatsapp_api_key and phone:
             res = WhatsAppAlertService.send_callmebot_api(
                 phone=phone,
                 message=text_message,
                 api_key=opt_port.whatsapp_api_key
             )
             results["callmebot_text"] = res
-        else:
-            link = WhatsAppAlertService.generate_wa_link(phone, text_message)
+        elif not (tg_token and tg_chat_id):
+            link = WhatsAppAlertService.generate_wa_link(phone, text_message) if phone else ""
             results["wa_link"] = link
 
         # 2. Dispatch Neural Voice Audio Note only on manual forced test (avoid 2x Meta API quota burn)

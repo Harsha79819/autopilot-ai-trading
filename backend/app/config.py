@@ -130,8 +130,9 @@ class Settings(BaseSettings):
         # On cloud hosting platforms (like Render), automatically generate a cryptographically
         # secure ephemeral key if none was explicitly configured in dashboard environment variables.
         if is_render and (self.JWT_SECRET_KEY == insecure_default or len(self.JWT_SECRET_KEY) < 32):
-            import secrets
-            self.JWT_SECRET_KEY = secrets.token_urlsafe(48)
+            import hashlib
+            seed = f"{self.DATABASE_URL}|{self.ANGEL_ONE_API_KEY}|autopilot-stable-secret"
+            self.JWT_SECRET_KEY = hashlib.sha256(seed.encode("utf-8")).hexdigest()
             return self
 
         if is_prod:
