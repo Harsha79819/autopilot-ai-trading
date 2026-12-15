@@ -799,6 +799,22 @@ def download_full_audit_csv(
     )
 
 
+@router.post("/backup-telegram")
+def backup_to_telegram(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Immediately export user's trades, balances, and journal to their Telegram Bot as a JSON backup file."""
+    from backend.app.services.daily_scheduler_service import DailySchedulerService
+    res = DailySchedulerService.backup_user_data_to_telegram(db=db, user_id=current_user.id)
+    if not res.get("success"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=res.get("error") or res.get("message") or "Telegram backup failed",
+        )
+    return {"status": "SUCCESS", "message": "Backup file sent to your Telegram Bot!", **res}
+
+
 @router.get("/audit/download/week")
 def download_weekly_archive(
     week: str = Query(..., description="ISO week identifier, e.g. '2026-W48' or '2026_W48'"),

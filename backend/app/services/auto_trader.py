@@ -141,12 +141,16 @@ class AutoPilotRunner:
 
     def _sync_agi_learning(self, db: Session, user_id: int):
         """
-        Self-Correcting AGI Engine:
+        Self-Correcting AGI Engine (throttled to every 5 min per user to conserve Neon DB transfer):
         Analyzes historical trading journal records and past closed trades for this user.
-        - Identifies setups/symbols that produced stop-loss hits and applies error penalties.
-        - Identifies setups/symbols that achieved take-profit targets and applies confidence boosts.
-        Ensures the AI continuously learns from its mistakes during the 30-day training period.
         """
+        import time as _time
+        if not hasattr(self, "_agi_last_sync"):
+            self._agi_last_sync: Dict[int, float] = {}
+        now_ts = _time.time()
+        if (now_ts - self._agi_last_sync.get(user_id, 0.0)) < 300.0:
+            return
+        self._agi_last_sync[user_id] = now_ts
         try:
             from backend.app.models.trading_journal import TradingJournal
             journals = (

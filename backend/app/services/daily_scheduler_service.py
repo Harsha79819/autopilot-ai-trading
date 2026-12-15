@@ -529,8 +529,108 @@ class DailySchedulerService:
                     logger.info(f"Triggering scheduled dispatch for slot '{slot_key}' at {now_ist.isoformat()}")
                     res = cls.dispatch_slot(slot_key, db=db, force=False)
                     dispatched.append(res)
+                    if slot_key == "MARKET_WRAP":
+                        try:
+                            from backend.app.models.user import User
+                            for u in db.query(User).filter(User.is_active == True).all():
+                                cls.backup_user_data_to_telegram(db, u.id)
+                        except Exception as bkp_err:
+                            logger.warning(f"Daily Telegram backup skipped: {bkp_err}")
 
         return dispatched
+
+    @classmethod
+    def backup_user_data_to_telegram(cls, db: Session, user_id: int) -> Dict[str, Any]:
+        """Export user's Options & Main portfolios, trades, and journal to JSON and send to Telegram."""
+        import json
+        from backend.app.config import settings
+        from backend.app.utils.crypto import decrypt_secret
+        from backend.app.models.options_models import OptionsPortfolio, OptionTrade
+        from backend.app.models.portfolio import Portfolio
+        from backend.app.models.trade import Trade
+        from backend.app.models.trading_journal import TradingJournal
+
+        opt_port = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == user_id).first()
+        tg_raw = (getattr(opt_port, "telegram_bot_token", None) or "").strip() if opt_port else ""
+        tg_token = decrypt_secret(tg_raw) if tg_raw else (settings.TELEGRAM_BOT_TOKEN or "").strip()
+        tg_chat_id = ((getattr(opt_port, "telegram_chat_id", None) or "").strip() if opt_port else "") or (settings.TELEGRAM_CHAT_ID or "").strip()
+        if not tg_token or not tg_chat_id:
+            return {"success": False, "message": "Telegram Bot Token & Chat ID not configured."}
+
+        opt_trades = (
+            db.query(OptionTrade)
+            .filter(OptionTrade.portfolio_id == opt_port.id)
+            .order_by(OptionTrade.exit_time.desc())
+            .all()
+            if opt_port
+            else []
+        )
+        main_port = db.query(Portfolio).filter(Portfolio.user_id == user_id).first()
+        main_trades = (
+            db.query(Trade)
+            .filter(Trade.portfolio_id == main_port.id)
+            .order_by(Trade.executed_at.desc())
+            .limit(250)
+            .all()
+            if main_port
+            else []
+        )
+        journals = (
+            db.query(TradingJournal)
+            .filter(TradingJournal.user_id == user_id)
+            .order_by(TradingJournal.closed_at.desc())
+            .limit(200)
+            .all()
+        )
+
+        now_ist = to_ist_datetime(datetime.utcnow())
+        payload = {
+            "backup_date_ist": now_ist.strftime("%Y-%m-%d %H:%M IST"),
+            "options_portfolio": {
+                "cash_balance": round(opt_port.cash_balance, 2),
+                "profit_vault_locked": round(getattr(opt_port, "profit_vault_locked", 0.0), 2),
+                "realized_pnl": round(opt_port.realized_pnl, 2),
+                "total_fees": round(opt_port.total_fees, 2),
+            } if opt_port else None,
+            "options_trades": [
+                {
+                    "id": t.id,
+                    "symbol": t.symbol,
+                    "underlying": t.underlying,
+                    "quantity": t.quantity,
+                    "entry_premium": t.entry_premium,
+                    "exit_premium": t.exit_premium,
+                    "realized_pnl": t.realized_pnl,
+                    "fees": t.fees,
+                    "entry_time": t.entry_time.isoformat() if t.entry_time else None,
+                    "exit_time": t.exit_time.isoformat() if t.exit_time else None,
+                    "exit_reason": t.exit_reason,
+                }
+                for t in opt_trades
+            ],
+            "main_portfolio": {
+                "cash_balance": round(main_port.cash_balance, 2),
+                "realized_pnl": round(main_port.realized_pnl, 2),
+            } if main_port else None,
+            "main_trades_count": len(main_trades),
+            "journal_notes": [
+                {
+                    "symbol": j.symbol,
+                    "realized_pnl": j.realized_pnl,
+                    "notes": j.lessons_learned or "",
+                    "closed_at": j.closed_at.isoformat() if j.closed_at else None,
+                }
+                for j in journals
+            ],
+        }
+        filename = f"autopilot_backup_{now_ist.strftime('%Y-%m-%d')}.json"
+        file_bytes = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        caption = (
+            f"💾 AutoPilot AI Daily Cloud Backup ({now_ist.strftime('%d-%b-%Y %H:%M IST')})\n"
+            f"• Options Cash: ₹{opt_port.cash_balance:,.2f} | Vault: ₹{getattr(opt_port, 'profit_vault_locked', 0.0):,.2f}\n"
+            f"• Options Trades: {len(opt_trades)} | Journal Notes: {len(journals)}"
+        ) if opt_port else "💾 AutoPilot AI Cloud Backup"
+        return WhatsAppAlertService.send_telegram_document(tg_token, tg_chat_id, filename, file_bytes, caption)
 
     @classmethod
     def get_schedule_status(cls, db: Session) -> Dict[str, Any]:

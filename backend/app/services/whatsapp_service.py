@@ -654,6 +654,58 @@ class WhatsAppAlertService:
             logger.warning(f"Telegram send error: {exc}")
             return {"success": False, "provider": "TELEGRAM_BOT", "error": str(exc)}
 
+    @staticmethod
+    def send_telegram_document(
+        bot_token: str,
+        chat_id: str,
+        filename: str,
+        file_bytes: bytes,
+        caption: str = ""
+    ) -> Dict[str, Any]:
+        """Upload a backup JSON/CSV file directly to the user's Telegram chat (100% Free Cloud Backup)."""
+        token = (bot_token or "").strip()
+        cid = (chat_id or "").strip()
+        if not token or not cid:
+            return {"success": False, "error": "Missing Telegram Bot Token or Chat ID"}
+        try:
+            import uuid
+            boundary = f"----AutoPilotBackup{uuid.uuid4().hex}"
+            parts = []
+            parts.append(
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="chat_id"\r\n\r\n'
+                f"{cid}\r\n".encode("utf-8")
+            )
+            if caption:
+                parts.append(
+                    f"--{boundary}\r\n"
+                    f'Content-Disposition: form-data; name="caption"\r\n\r\n'
+                    f"{caption}\r\n".encode("utf-8")
+                )
+            parts.append(
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="document"; filename="{filename}"\r\n'
+                f"Content-Type: application/json\r\n\r\n".encode("utf-8")
+                + file_bytes
+                + b"\r\n"
+            )
+            parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+            body = b"".join(parts)
+
+            url = f"https://api.telegram.org/bot{token}/sendDocument"
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return {"success": bool(data.get("ok")), "provider": "TELEGRAM_BOT", "response": data}
+        except Exception as exc:
+            logger.warning(f"Telegram document upload error: {exc}")
+            return {"success": False, "provider": "TELEGRAM_BOT", "error": str(exc)}
+
     @classmethod
     def dispatch_alert(
         cls,

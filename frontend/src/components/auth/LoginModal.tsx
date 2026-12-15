@@ -413,6 +413,23 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                           <span>Safety Vault</span>
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setFeedback(null);
+                          try {
+                            const res = await authFetch('/api/options/backup-telegram', { method: 'POST' });
+                            const data = await res.json().catch(() => ({}));
+                            if (!res.ok) throw new Error(data.detail || 'Backup failed');
+                            setFeedback({ type: 'success', message: '☁️ Backup JSON sent to your Telegram Bot!' });
+                          } catch (err: any) {
+                            setFeedback({ type: 'error', message: err?.message || 'Backup failed' });
+                          }
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>☁️ Backup All Trades &amp; Vault to Telegram Now</span>
+                      </button>
                       {showVaultPanel && (
                         <div className="pt-2 border-t border-slate-800">
                           <CapitalVaultManager onTransferComplete={refreshProfileOptionsData} />
