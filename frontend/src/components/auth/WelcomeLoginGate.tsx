@@ -212,14 +212,14 @@ export const WelcomeLoginGate: React.FC = () => {
               </span>
             </button>
 
-            <div className="space-y-3">
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.35] sm:leading-[1.22] py-1.5 bg-gradient-to-r from-white via-cyan-100 to-emerald-200 bg-clip-text text-transparent">
+            <div className="space-y-5">
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.48] sm:leading-[1.35] py-2 bg-gradient-to-r from-white via-cyan-100 to-emerald-200 bg-clip-text text-transparent">
                 {t(
                   'స్మార్ట్ AI ట్రేడింగ్ & ఆప్షన్స్',
                   'Think smarter. Trade faster with AutoPilot AI.'
                 )}
               </h1>
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl mx-auto">
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl mx-auto pt-1">
                 {t(
                   'లైవ్ NSE డేటా, క్యాండిల్‌స్టిక్ డిప్ స్కానర్, మరియు ఆటోమేటెడ్ -20% స్టాప్-లాస్ రక్షణతో ఈక్విటీ & F&O ఆప్షన్స్ ట్రేడింగ్‌ను నిర్వహించండి.',
                   'Trade Indian Equities & NSE F&O Options with live market feeds, AI dip-buying signals, and automated risk guardrails.'
