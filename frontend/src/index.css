@@ -497,3 +497,45 @@ body.tab-hidden * {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Rotating Spark Border Pill */
+@keyframes spark-border-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spark-border-pill {
+  position: relative;
+  display: inline-flex;
+  padding: 1.5px;
+  border-radius: 9999px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.spark-border-pill::before {
+  content: '';
+  position: absolute;
+  inset: -150%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 250deg,
+    #34d399 285deg,
+    #06b6d4 315deg,
+    #fbbf24 340deg,
+    transparent 360deg
+  );
+  animation: spark-border-spin 3s linear infinite;
+  z-index: -1;
+}
+
+.spark-border-pill-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1.05rem;
+  border-radius: 9999px;
+  background: #080b18;
+}

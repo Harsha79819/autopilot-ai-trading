@@ -203,17 +203,19 @@ export const WelcomeLoginGate: React.FC = () => {
             <button
               type="button"
               onClick={handleEnterPresentDemo}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-cyan-500/20 hover:from-amber-500/30 hover:to-cyan-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold shadow-lg shadow-emerald-950/30 transition cursor-pointer"
+              className="spark-border-pill shadow-lg shadow-emerald-950/40 cursor-pointer hover:scale-[1.02] transition-transform"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>{t('🚀 ₹5,000 వర్చువల్ మనీతో మీ డెమో స్టార్ట్ చేయడానికి ఇక్కడ క్లిక్ చేయండి', '🚀 Click Here to Start Your Demo with ₹5,000 Money')}</span>
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-300" />
+              <span className="spark-border-pill-inner text-xs font-bold text-slate-100">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>{t('AutoPilot AI • లైవ్ ఇంటెలిజెన్స్ టెర్మినల్ (₹5,000 డెమో)', 'AutoPilot AI • Live Intelligence Terminal (₹5,000 Demo)')}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              </span>
             </button>
 
             <div className="space-y-3">
-              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-[1.08] bg-gradient-to-r from-white via-cyan-100 to-emerald-200 bg-clip-text text-transparent">
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.35] sm:leading-[1.22] py-1.5 bg-gradient-to-r from-white via-cyan-100 to-emerald-200 bg-clip-text text-transparent">
                 {t(
-                  'స్మార్ట్ AI ట్రేడింగ్ & ఆప్షన్స్ ఇంటెలిజెన్స్',
+                  'స్మార్ట్ AI ట్రేడింగ్ & ఆప్షన్స్',
                   'Think smarter. Trade faster with AutoPilot AI.'
                 )}
               </h1>
