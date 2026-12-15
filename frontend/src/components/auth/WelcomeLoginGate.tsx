@@ -176,10 +176,10 @@ export const WelcomeLoginGate: React.FC = () => {
             type="button"
             disabled={isLoading}
             onClick={handleEnterPresentDemo}
-            className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full reflect-btn text-xs font-medium text-[#f4f0ff] transition cursor-pointer"
+            className="hidden sm:flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 text-xs font-extrabold shadow-lg shadow-emerald-500/20 transition cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5 text-[#ba9cff]" />
-            <span>{t('₹5,000 పేపర్ ట్రేడింగ్', '₹5,000 Paper Trading')}</span>
+            <Zap className="w-3.5 h-3.5" />
+            <span>{t('₹5,000 తో డెమో స్టార్ట్ చేయండి', 'Start Demo with ₹5,000')}</span>
           </button>
 
           <button
@@ -200,24 +200,37 @@ export const WelcomeLoginGate: React.FC = () => {
         <section className="relative space-y-12 sm:space-y-16">
           <ReflectCosmicCanvas className="absolute inset-x-0 -top-8 h-[420px] sm:h-[560px] w-full opacity-90" />
           <div className="relative z-10 max-w-3xl mx-auto text-center space-y-5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[#efedfdb3] text-[11px] font-medium">
-              <Sparkles className="w-3.5 h-3.5 text-[#ba9cff]" />
-              <span>{t('₹5,000 ప్రారంభ క్యాపిటల్ • లైవ్ NSE & F&O', '₹5,000 Starting Capital • Live NSE & F&O')}</span>
-            </div>
+            <button
+              type="button"
+              onClick={handleEnterPresentDemo}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-cyan-500/20 hover:from-amber-500/30 hover:to-cyan-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold shadow-lg shadow-emerald-950/30 transition cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>{t('🚀 ₹5,000 వర్చువల్ మనీతో మీ డెమో స్టార్ట్ చేయడానికి ఇక్కడ క్లిక్ చేయండి', '🚀 Click Here to Start Your Demo with ₹5,000 Money')}</span>
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-300" />
+            </button>
 
             <div className="space-y-3">
-              <h1 className="text-4xl sm:text-6xl font-medium tracking-tight leading-[1.08] reflect-heading">
+              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-[1.08] bg-gradient-to-r from-white via-cyan-100 to-emerald-200 bg-clip-text text-transparent">
                 {t(
                   'స్మార్ట్ AI ట్రేడింగ్ & ఆప్షన్స్ ఇంటెలిజెన్స్',
                   'Think smarter. Trade faster with AutoPilot AI.'
                 )}
               </h1>
-              <p className="text-sm sm:text-base text-[#efedfdb3] leading-relaxed max-w-2xl mx-auto">
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl mx-auto">
                 {t(
                   'లైవ్ NSE డేటా, క్యాండిల్‌స్టిక్ డిప్ స్కానర్, మరియు ఆటోమేటెడ్ -20% స్టాప్-లాస్ రక్షణతో ఈక్విటీ & F&O ఆప్షన్స్ ట్రేడింగ్‌ను నిర్వహించండి.',
                   'Trade Indian Equities & NSE F&O Options with live market feeds, AI dip-buying signals, and automated risk guardrails.'
                 )}
               </p>
+            </div>
+
+            {/* Rich Multi-Tone Market Telemetry Strip */}
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-300">● NIFTY 50 LIVE</span>
+              <span className="px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-[11px] font-mono text-cyan-300">● BANKNIFTY F&amp;O</span>
+              <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-300">🛡️ -20% HARD SL</span>
+              <span className="px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-[11px] font-mono text-indigo-300">🔐 AES-256 E2EE</span>
             </div>
           </div>
 
@@ -237,9 +250,11 @@ export const WelcomeLoginGate: React.FC = () => {
                     key={f.title}
                     className={`p-5 sm:p-6 space-y-2.5 reveal-stagger-${idx + 1} ${mobileBottom} ${smBorder}`}
                   >
-                    <Icon className="w-5 h-5 text-[#ba9cff] stroke-[1.5]" />
-                    <h3 className="text-xs font-semibold text-[#f4f0ff] pt-0.5">{f.title}</h3>
-                    <p className="text-[11px] text-[#efedfd99] leading-relaxed">{f.desc}</p>
+                    <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${f.bg}`}>
+                      <Icon className={`w-4.5 h-4.5 ${f.color} stroke-[1.75]`} />
+                    </div>
+                    <h3 className="text-xs font-semibold text-white pt-0.5">{f.title}</h3>
+                    <p className="text-[11px] text-slate-300 leading-relaxed">{f.desc}</p>
                   </div>
                 );
               })}
