@@ -30,6 +30,7 @@ class OptionsPortfolio(Base):
     is_live_broker_routing = Column(Boolean, default=False, nullable=False)
     profit_vault_locked = Column(Float, default=0.00, nullable=False)
     vault_pin = Column(String(50), default="7981", nullable=False)
+    risk_mode = Column(String(30), default="SAFE_GUARD", nullable=False)  # SAFE_GUARD, BALANCED, AGGRESSIVE
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

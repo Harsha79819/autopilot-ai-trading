@@ -1,5 +1,5 @@
 """SQLAlchemy Models Package."""
-from backend.app.models.user import User
+from backend.app.models.user import User, UserSessionLog
 from backend.app.models.portfolio import Portfolio
 from backend.app.models.position import Position
 from backend.app.models.order import Order
@@ -18,6 +18,7 @@ from backend.app.models.reflect_notes import TradeNote, DailyReflection
 
 __all__ = [
     "User",
+    "UserSessionLog",
     "Portfolio",
     "Position",
     "Order",

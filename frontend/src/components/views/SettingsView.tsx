@@ -41,12 +41,102 @@ export const SettingsView: React.FC = () => {
   const [showTaxModal, setShowTaxModal] = useState(false);
   const [showVaultPanel, setShowVaultPanel] = useState(false);
 
+  // Risk Protection Mode (PIN-locked)
+  const [riskMode, setRiskMode] = useState<string>('SAFE_GUARD');
+  const [riskPresets, setRiskPresets] = useState<any[]>([]);
+  const [riskPin, setRiskPin] = useState<string>('');
+  const [riskStatus, setRiskStatus] = useState<string | null>(null);
+
+  // Support Access (15-min consent code)
+  const [supportStatus, setSupportStatus] = useState<{ active: boolean; code: string | null; expires_at: string | null }>({
+    active: false,
+    code: null,
+    expires_at: null,
+  });
+  const [supportCodeInput, setSupportCodeInput] = useState('');
+  const [supportMsg, setSupportMsg] = useState<string | null>(null);
+  const [weeklyPdfBusy, setWeeklyPdfBusy] = useState(false);
+  const [weeklyPdfMsg, setWeeklyPdfMsg] = useState<string | null>(null);
+
   const loadOptionsPortfolio = async () => {
     try {
-      const p = await api.getOptionsPortfolio();
+      const [p, rm, sa] = await Promise.all([
+        api.getOptionsPortfolio(),
+        api.getOptionsRiskMode().catch(() => null),
+        api.getSupportAccessStatus().catch(() => null),
+      ]);
       setOptPortfolio(p);
+      if (rm) {
+        setRiskMode(rm.risk_mode || 'SAFE_GUARD');
+        setRiskPresets(rm.presets || []);
+      }
+      if (sa) setSupportStatus(sa);
     } catch {
       // ignore if unauthenticated
+    }
+  };
+
+  const handleChangeRiskMode = async (mode: string) => {
+    if (!riskPin.trim()) {
+      setRiskStatus('Enter Vault PIN first to change Risk Mode.');
+      return;
+    }
+    setRiskStatus(null);
+    try {
+      const res = await api.updateOptionsRiskMode(mode, riskPin.trim());
+      setRiskMode(res.risk_mode);
+      setRiskPin('');
+      setRiskStatus(res.message || 'Risk Mode updated!');
+    } catch (e: any) {
+      setRiskStatus(e?.message || 'Failed to update Risk Mode');
+    }
+  };
+
+  const handleGenerateSupportCode = async () => {
+    setSupportMsg(null);
+    try {
+      const res = await api.generateSupportAccess();
+      setSupportStatus({ active: true, code: res.code, expires_at: res.expires_at });
+      setSupportMsg(res.message);
+    } catch (e: any) {
+      setSupportMsg(e?.message || 'Could not generate code');
+    }
+  };
+
+  const handleRevokeSupportCode = async () => {
+    setSupportMsg(null);
+    try {
+      const res = await api.revokeSupportAccess();
+      setSupportStatus({ active: false, code: null, expires_at: null });
+      setSupportMsg(res.message);
+    } catch (e: any) {
+      setSupportMsg(e?.message || 'Could not revoke code');
+    }
+  };
+
+  const handleEnterSupportCode = async () => {
+    if (!supportCodeInput.trim()) return;
+    setSupportMsg(null);
+    try {
+      const res = await api.enterSupportCode(supportCodeInput.trim());
+      localStorage.setItem('autopilot_token', res.access_token);
+      localStorage.setItem('autopilot_user_cache', JSON.stringify(res.user));
+      window.location.reload();
+    } catch (e: any) {
+      setSupportMsg(e?.message || 'Invalid or expired support code');
+    }
+  };
+
+  const handleSendWeeklyPdf = async () => {
+    setWeeklyPdfBusy(true);
+    setWeeklyPdfMsg(null);
+    try {
+      const res = await api.sendWeeklyPdfToTelegram(7);
+      setWeeklyPdfMsg(`Sent ${res.filename} to Telegram (${res.trades_count} trades, ${res.sessions_count} sessions).`);
+    } catch (e: any) {
+      setWeeklyPdfMsg(e?.message || 'Failed to send Weekly PDF');
+    } finally {
+      setWeeklyPdfBusy(false);
     }
   };
 
@@ -321,33 +411,137 @@ export const SettingsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Safety & Execution Mode */}
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-3">
+        {/* Profile & Account Identity Header */}
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-white/10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Lock className="w-5 h-5 text-emerald-400" />
+            <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center font-black text-cyan-300 text-xs">
+              {user?.public_user_id || `AP-${1000 + (user?.id || 0)}`}
+            </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Safety Mode: Strict Paper Trading Only</h3>
-              <p className="text-xs text-slate-400">Real money routing is permanently blocked in this software version</p>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                {user?.full_name || 'AutoPilot Trader'}
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  ID: {user?.public_user_id || `AP-${1000 + (user?.id || 0)}`}
+                </span>
+              </h3>
+              <p className="text-xs text-slate-400">{user?.email || 'Isolated Paper Account'}</p>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
-            <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
-              <span className="text-[10px] text-slate-500 block">Stop-Loss Target</span>
-              <span className="font-bold text-slate-200">-1.5% Strict</span>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
-              <span className="text-[10px] text-slate-500 block">Take-Profit Target</span>
-              <span className="font-bold text-emerald-400">+3.0% (1:2 RR)</span>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
-              <span className="text-[10px] text-slate-500 block">Risk Per Trade</span>
-              <span className="font-bold text-cyan-400">1.5% Van Tharp</span>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
-              <span className="text-[10px] text-slate-500 block">Max Capital Balance</span>
-              <span className="font-bold text-emerald-400">{formatINR(portfolio?.cash_balance || 5000)}</span>
-            </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => void api.downloadWeeklyPdf(7)}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 cursor-pointer flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5 text-cyan-400" />
+              Weekly PDF
+            </button>
+            <button
+              onClick={handleSendWeeklyPdf}
+              disabled={weeklyPdfBusy}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              {weeklyPdfBusy ? 'Sending...' : 'Send PDF to Telegram'}
+            </button>
           </div>
+          {weeklyPdfMsg && <p className="w-full text-xs text-emerald-400">{weeklyPdfMsg}</p>}
+        </div>
+
+        {/* Safety & Execution Mode (PIN-Protected Presets) */}
+        <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <Lock className="w-5 h-5 text-emerald-400" />
+              <div>
+                <h3 className="text-sm font-bold text-white">Options Risk Protection Mode (PIN-Locked)</h3>
+                <p className="text-xs text-slate-400">Safe preset prevents accidental changes; Vault PIN required to switch</p>
+              </div>
+            </div>
+            <input
+              type="password"
+              value={riskPin}
+              onChange={(e) => setRiskPin(e.target.value)}
+              placeholder="Vault PIN"
+              className="w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-xs text-white"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {(riskPresets.length > 0
+              ? riskPresets
+              : [
+                  { mode: 'SAFE_GUARD', label: 'Safe Guard (Recommended)', description: '-12% SL | +15% Trail | 40% Cap' },
+                  { mode: 'BALANCED', label: 'Balanced', description: '-15% SL | +12% Trail | 60% Cap' },
+                  { mode: 'AGGRESSIVE', label: 'Aggressive', description: '-20% SL | +10% Trail | 100% Cap' },
+                ]
+            ).map((preset) => (
+              <button
+                key={preset.mode}
+                onClick={() => handleChangeRiskMode(preset.mode)}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  riskMode === preset.mode
+                    ? 'bg-emerald-500/15 border-emerald-500/50 text-white'
+                    : 'bg-slate-950/60 border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                <div className="text-xs font-bold flex items-center justify-between">
+                  <span>{preset.label}</span>
+                  {riskMode === preset.mode && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">{preset.description}</p>
+              </button>
+            ))}
+          </div>
+          {riskStatus && <p className="text-xs text-amber-300">{riskStatus}</p>}
+        </div>
+
+        {/* Consent-Based Support Access (Privacy Guard) */}
+        <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="w-5 h-5 text-cyan-400" />
+              <div>
+                <h3 className="text-sm font-bold text-white">Support Access (User Permission Required)</h3>
+                <p className="text-xs text-slate-400">Your data stays private. Grant temporary 15-minute support access only when you share a code.</p>
+              </div>
+            </div>
+            {supportStatus.active ? (
+              <button
+                onClick={handleRevokeSupportCode}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 cursor-pointer"
+              >
+                Revoke ({supportStatus.code})
+              </button>
+            ) : (
+              <button
+                onClick={handleGenerateSupportCode}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer"
+              >
+                Grant 15m Access Code
+              </button>
+            )}
+          </div>
+          {supportStatus.active && (
+            <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-200 flex items-center justify-between">
+              <span>Active Support Code: <strong className="font-mono text-white">{supportStatus.code}</strong></span>
+              <span>Expires: {supportStatus.expires_at}</span>
+            </div>
+          )}
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="text"
+              value={supportCodeInput}
+              onChange={(e) => setSupportCodeInput(e.target.value)}
+              placeholder="Support Team: Enter SUP-XXXX code"
+              className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+            />
+            <button
+              onClick={handleEnterSupportCode}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 cursor-pointer"
+            >
+              Connect
+            </button>
+          </div>
+          {supportMsg && <p className="text-xs text-cyan-300">{supportMsg}</p>}
         </div>
 
         {/* Reset Capital Option */}

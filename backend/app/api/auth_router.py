@@ -1,8 +1,10 @@
 """Authentication API Router."""
 from datetime import datetime, timedelta
 import json
+import logging
 import secrets
 import smtplib
+import threading
 from email.message import EmailMessage
 import urllib.error
 import urllib.parse
@@ -11,14 +13,115 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from backend.app.database import get_db
-from backend.app.models.user import User, EmailOTP
+from backend.app.models.user import User, EmailOTP, UserSessionLog
 from backend.app.models.portfolio import Portfolio
-from backend.app.schemas.auth import UserRegister, SendOTPRequest, UserLogin, GoogleLoginRequest, UserResponse, Token
+from backend.app.models.audit_log import AuditLog
+from backend.app.schemas.auth import (
+    UserRegister, SendOTPRequest, UserLogin, GoogleLoginRequest,
+    UserResponse, Token, SupportAccessEnterRequest,
+)
 from backend.app.auth.security import verify_password, get_password_hash, create_access_token
 from backend.app.auth.dependencies import get_current_user
 from backend.app.config import settings
+from backend.app.utils.timezone import to_ist_datetime
+
+logger = logging.getLogger("autopilot.auth")
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+
+def _send_telegram_bg(bot_token: str, chat_id: str, text: str) -> None:
+    """Fire-and-forget Telegram notification so auth endpoints stay fast."""
+    def _post():
+        try:
+            url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+            payload = json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "HTML"}).encode("utf-8")
+            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=5)
+        except Exception as e:
+            logger.debug(f"Auth Telegram notify skipped: {e}")
+
+    threading.Thread(target=_post, daemon=True).start()
+
+
+def _resolve_admin_telegram(db: Session, user_id: int) -> tuple[str, str]:
+    """Find Telegram bot token + chat_id from env settings or user/demo OptionsPortfolio."""
+    tok = (getattr(settings, "TELEGRAM_BOT_TOKEN", None) or "").strip()
+    cid = (getattr(settings, "TELEGRAM_CHAT_ID", None) or "").strip()
+    if tok and cid:
+        return tok, cid
+    try:
+        from backend.app.models.options_models import OptionsPortfolio
+        from backend.app.utils.crypto import decrypt_secret
+        opt = (
+            db.query(OptionsPortfolio)
+            .filter(OptionsPortfolio.telegram_chat_id != "", OptionsPortfolio.telegram_chat_id.isnot(None))
+            .order_by((OptionsPortfolio.user_id == user_id).desc(), OptionsPortfolio.id.asc())
+            .first()
+        )
+        if opt:
+            raw_tok = (opt.telegram_bot_token or "").strip()
+            resolved_tok = decrypt_secret(raw_tok) if raw_tok else tok
+            resolved_cid = (opt.telegram_chat_id or "").strip() or cid
+            if resolved_tok and resolved_cid:
+                return resolved_tok, resolved_cid
+    except Exception:
+        pass
+    return "", ""
+
+
+def _record_session_and_notify(db: Session, user: User, event_type: str, details: str = "") -> None:
+    """Log LOGIN / LOGOUT / SUPPORT_ACCESS with IST timestamp and notify Telegram."""
+    try:
+        now_utc = datetime.utcnow()
+        now_ist = to_ist_datetime(now_utc)
+        ist_str = now_ist.strftime("%d-%b %I:%M:%S %p IST")
+        pub_id = user.public_user_id
+        duration_mins = None
+
+        if event_type == "LOGOUT":
+            open_sess = (
+                db.query(UserSessionLog)
+                .filter(
+                    UserSessionLog.user_id == user.id,
+                    UserSessionLog.event_type == "LOGIN",
+                    UserSessionLog.logout_time.is_(None),
+                )
+                .order_by(UserSessionLog.login_time.desc())
+                .first()
+            )
+            if open_sess:
+                open_sess.logout_time = now_utc
+                duration_mins = max(0, int((now_utc - open_sess.login_time).total_seconds() // 60))
+                open_sess.duration_minutes = duration_mins
+
+        log_row = UserSessionLog(
+            user_id=user.id,
+            public_user_id=pub_id,
+            event_type=event_type,
+            login_time=now_utc,
+            logout_time=now_utc if event_type == "LOGOUT" else None,
+            duration_minutes=duration_mins,
+            details=details or None,
+        )
+        db.add(log_row)
+        db.commit()
+
+        tg_tok, tg_cid = _resolve_admin_telegram(db, user.id)
+        if tg_tok and tg_cid:
+            icon = {"LOGIN": "🟢", "LOGOUT": "🔴", "SUPPORT_ACCESS": "🛡️"}.get(event_type, "ℹ️")
+            dur_line = f"\n⏱ <b>Active Duration:</b> {duration_mins} min(s)" if duration_mins is not None else ""
+            det_line = f"\n📝 <b>Info:</b> {details}" if details else ""
+            msg = (
+                f"{icon} <b>USER {event_type}</b>\n"
+                f"🆔 <b>User ID:</b> <code>{pub_id}</code>\n"
+                f"👤 <b>Account:</b> {user.full_name or user.email} ({user.email})\n"
+                f"🕒 <b>Time:</b> {ist_str}"
+                f"{dur_line}{det_line}"
+            )
+            _send_telegram_bg(tg_tok, tg_cid, msg)
+    except Exception as e:
+        logger.warning(f"Session log skipped: {e}")
 
 
 def _create_isolated_portfolio(db: Session, user_id: int) -> Portfolio:
@@ -248,6 +351,7 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
     _create_isolated_portfolio(db, user.id)
     db.commit()
     db.refresh(user)
+    _record_session_and_notify(db, user, "LOGIN", "New account registered")
 
     access_token = create_access_token(user.id)
     return Token(access_token=access_token, token_type="bearer", user=UserResponse.model_validate(user))
@@ -274,6 +378,7 @@ def login(login_in: UserLogin, db: Session = Depends(get_db)):
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled.")
 
+    _record_session_and_notify(db, user, "LOGIN", "Email/Password login")
     access_token = create_access_token(user.id)
     return Token(access_token=access_token, token_type="bearer", user=UserResponse.model_validate(user))
 
@@ -287,6 +392,7 @@ def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db:
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    _record_session_and_notify(db, user, "LOGIN", "OAuth2 token login")
     access_token = create_access_token(user.id)
     return Token(access_token=access_token, token_type="bearer", user=UserResponse.model_validate(user))
 
@@ -344,6 +450,7 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
             db.commit()
             db.refresh(user)
 
+    _record_session_and_notify(db, user, "LOGIN", "Google Sign-In")
     access_token = create_access_token(user.id)
     return Token(access_token=access_token, token_type="bearer", user=UserResponse.model_validate(user))
 
@@ -351,3 +458,135 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
     return UserResponse.model_validate(current_user)
+
+
+@router.post("/logout")
+def logout(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Record explicit logout timestamp, compute active duration, and notify Telegram."""
+    _record_session_and_notify(db, current_user, "LOGOUT", "User signed out")
+    return {"success": True, "public_user_id": current_user.public_user_id}
+
+
+@router.get("/sessions")
+def get_my_sessions(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return the current user's recent login/logout/support session logs."""
+    rows = (
+        db.query(UserSessionLog)
+        .filter(UserSessionLog.user_id == current_user.id)
+        .order_by(UserSessionLog.created_at.desc())
+        .limit(20)
+        .all()
+    )
+    return {
+        "public_user_id": current_user.public_user_id,
+        "sessions": [
+            {
+                "id": r.id,
+                "event_type": r.event_type,
+                "login_time": to_ist_datetime(r.login_time).strftime("%d-%b-%Y %I:%M %p IST") if r.login_time else None,
+                "logout_time": to_ist_datetime(r.logout_time).strftime("%d-%b-%Y %I:%M %p IST") if r.logout_time else None,
+                "duration_minutes": r.duration_minutes,
+                "details": r.details,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/support-access/status")
+def get_support_access_status(current_user: User = Depends(get_current_user)):
+    now = datetime.utcnow()
+    active = bool(
+        current_user.support_code
+        and current_user.support_code_expires_at
+        and current_user.support_code_expires_at > now
+    )
+    return {
+        "active": active,
+        "code": current_user.support_code if active else None,
+        "expires_at": (
+            to_ist_datetime(current_user.support_code_expires_at).strftime("%I:%M %p IST")
+            if active
+            else None
+        ),
+    }
+
+
+@router.post("/support-access/generate")
+def generate_support_access(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """User grants consent-based temporary 15-minute support access with a one-time code."""
+    code = f"SUP-{secrets.randbelow(9000) + 1000}"
+    expires = datetime.utcnow() + timedelta(minutes=15)
+    current_user.support_code = code
+    current_user.support_code_expires_at = expires
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            event_type="SUPPORT_ACCESS_GRANTED",
+            symbol=None,
+            decision="GRANTED",
+            reason=f"User {current_user.public_user_id} generated 15-min Support Access Code {code}",
+        )
+    )
+    db.commit()
+    return {
+        "active": True,
+        "code": code,
+        "expires_at": to_ist_datetime(expires).strftime("%I:%M %p IST"),
+        "message": "15-minute Support Access Code generated. Share only with trusted support.",
+    }
+
+
+@router.post("/support-access/revoke")
+def revoke_support_access(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    current_user.support_code = None
+    current_user.support_code_expires_at = None
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            event_type="SUPPORT_ACCESS_REVOKED",
+            symbol=None,
+            decision="REVOKED",
+            reason=f"User {current_user.public_user_id} revoked support access.",
+        )
+    )
+    db.commit()
+    return {"active": False, "message": "Support access revoked immediately."}
+
+
+@router.post("/support-access/enter", response_model=Token)
+def enter_via_support_code(payload: SupportAccessEnterRequest, db: Session = Depends(get_db)):
+    """Authenticate into a user's isolated account for 15 minutes using their active consent code."""
+    clean_code = payload.code.strip().upper()
+    now = datetime.utcnow()
+    target_user = (
+        db.query(User)
+        .filter(
+            User.support_code == clean_code,
+            User.support_code_expires_at.isnot(None),
+            User.support_code_expires_at > now,
+        )
+        .first()
+    )
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Support Access Code.",
+        )
+
+    target_user.support_code = None
+    target_user.support_code_expires_at = None
+    db.add(
+        AuditLog(
+            user_id=target_user.id,
+            event_type="SUPPORT_ACCESS_USED",
+            symbol=None,
+            decision="ENTERED",
+            reason=f"Support entered {target_user.public_user_id} via consent code {clean_code}",
+        )
+    )
+    db.commit()
+    _record_session_and_notify(db, target_user, "SUPPORT_ACCESS", f"Consent code {clean_code} (15m)")
+
+    access_token = create_access_token(target_user.id, expires_delta=timedelta(minutes=15))
+    return Token(access_token=access_token, token_type="bearer", user=UserResponse.model_validate(target_user))

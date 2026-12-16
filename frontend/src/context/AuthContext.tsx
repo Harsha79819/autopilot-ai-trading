@@ -3,6 +3,7 @@ import { api } from '../services/api';
 
 interface User {
   id: number;
+  public_user_id?: string;
   email: string;
   full_name?: string;
   is_active: boolean;
@@ -118,6 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    void api.logoutSession();
     clearAccountCaches();
     localStorage.removeItem('autopilot_token');
     setToken(null);

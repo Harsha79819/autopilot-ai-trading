@@ -28,10 +28,15 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    public_user_id: Optional[str] = None
     email: str
     full_name: Optional[str] = None
     is_active: bool
     created_at: datetime
+
+
+class SupportAccessEnterRequest(BaseModel):
+    code: str = Field(..., min_length=4, max_length=20)
 
 
 class Token(BaseModel):

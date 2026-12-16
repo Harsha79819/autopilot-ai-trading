@@ -1,6 +1,7 @@
 """Options Trading Desk API Router."""
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from fastapi.responses import Response, FileResponse
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
@@ -835,6 +836,85 @@ def download_weekly_archive(
         filename=file_path.name,
         headers={"Content-Disposition": f'attachment; filename="{file_path.name}"'}
     )
+
+
+@router.get("/audit/download/weekly-pdf")
+def download_weekly_pdf_report(
+    days: int = Query(7, ge=1, le=90),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Download a formatted Weekly Activity & Trade Audit PDF report."""
+    from backend.app.services.weekly_pdf_report import generate_weekly_pdf_bytes
+    pdf_bytes, filename, _ = generate_weekly_pdf_bytes(db, current_user.id, days=days)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/audit/send-weekly-telegram")
+def send_weekly_pdf_telegram(
+    days: int = Query(7, ge=1, le=90),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Generate and send the Weekly Activity & Trade Audit PDF directly to Telegram."""
+    from backend.app.services.weekly_pdf_report import send_weekly_pdf_to_telegram
+    res = send_weekly_pdf_to_telegram(db, current_user.id, days=days)
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Failed to send Weekly PDF to Telegram."))
+    return res
+
+
+class RiskModeUpdateRequest(BaseModel):
+    risk_mode: str = Field(..., description="SAFE_GUARD, BALANCED, or AGGRESSIVE")
+    pin: str = Field(..., min_length=4, max_length=20, description="Vault Security PIN required")
+
+
+@router.get("/risk-mode")
+def get_risk_mode(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from backend.app.services.options_engine import OptionsEngine, RISK_PRESETS
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    preset = OptionsEngine._get_risk_preset(portfolio)
+    return {
+        "risk_mode": preset["mode"],
+        "active_preset": preset,
+        "presets": list(RISK_PRESETS.values()),
+    }
+
+
+@router.post("/risk-mode")
+def update_risk_mode(
+    req: RiskModeUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Switch risk protection mode (PIN-locked so regular users cannot accidentally change it)."""
+    from backend.app.services.options_engine import OptionsEngine, RISK_PRESETS
+    from backend.app.utils.crypto import verify_pin
+
+    mode = req.risk_mode.strip().upper()
+    if mode not in RISK_PRESETS:
+        raise HTTPException(status_code=400, detail="Invalid risk_mode. Choose SAFE_GUARD, BALANCED, or AGGRESSIVE.")
+
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    saved_pin = getattr(portfolio, "vault_pin", "7981") or "7981"
+    if not verify_pin(req.pin, saved_pin):
+        raise HTTPException(status_code=403, detail="Incorrect Security PIN. Risk mode unchanged.")
+
+    portfolio.risk_mode = mode
+    db.commit()
+    return {
+        "success": True,
+        "risk_mode": mode,
+        "active_preset": RISK_PRESETS[mode],
+        "message": f"Risk Protection updated to {RISK_PRESETS[mode]['label']}.",
+    }
 
 
 

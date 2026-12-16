@@ -1090,6 +1090,86 @@ export const api = {
     }
     return res.json();
   },
+
+  async logoutSession(): Promise<void> {
+    try {
+      await authFetch(`${BASE_URL}/auth/logout`, { method: 'POST' });
+    } catch {
+      // non-blocking logout audit
+    }
+  },
+
+  async getSupportAccessStatus(): Promise<{ active: boolean; code: string | null; expires_at: string | null }> {
+    const res = await authFetch(`${BASE_URL}/auth/support-access/status`);
+    if (!res.ok) throw new Error('Failed to fetch support access status');
+    return res.json();
+  },
+
+  async generateSupportAccess(): Promise<{ active: boolean; code: string; expires_at: string; message: string }> {
+    const res = await authFetch(`${BASE_URL}/auth/support-access/generate`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to generate support access code');
+    return res.json();
+  },
+
+  async revokeSupportAccess(): Promise<{ active: boolean; message: string }> {
+    const res = await authFetch(`${BASE_URL}/auth/support-access/revoke`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to revoke support access');
+    return res.json();
+  },
+
+  async enterSupportCode(code: string): Promise<{ access_token: string; user: any }> {
+    const res = await fetch(`${BASE_URL}/auth/support-access/enter`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Invalid or expired support code');
+    }
+    return res.json();
+  },
+
+  async getOptionsRiskMode(): Promise<{ risk_mode: string; active_preset: any; presets: any[] }> {
+    const res = await authFetch(`${BASE_URL}/options/risk-mode`);
+    if (!res.ok) throw new Error('Failed to fetch risk mode');
+    return res.json();
+  },
+
+  async updateOptionsRiskMode(risk_mode: string, pin: string): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/options/risk-mode`, {
+      method: 'POST',
+      body: JSON.stringify({ risk_mode, pin }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to update risk mode');
+    }
+    return res.json();
+  },
+
+  async sendWeeklyPdfToTelegram(days = 7): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/options/audit/send-weekly-telegram?days=${days}`, { method: 'POST' });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to send Weekly PDF to Telegram');
+    }
+    return res.json();
+  },
+
+  async downloadWeeklyPdf(days = 7): Promise<void> {
+    const res = await authFetch(`${BASE_URL}/options/audit/download/weekly-pdf?days=${days}`);
+    if (!res.ok) throw new Error('Failed to download Weekly PDF');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `AutoPilot_Weekly_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 };
 
 

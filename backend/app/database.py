@@ -74,6 +74,9 @@ def auto_migrate_columns():
         ("option_trades", "sebi_charges", "FLOAT DEFAULT 0.0"),
         ("options_portfolios", "telegram_bot_token", "VARCHAR(250) DEFAULT ''"),
         ("options_portfolios", "telegram_chat_id", "VARCHAR(100) DEFAULT ''"),
+        ("options_portfolios", "risk_mode", "VARCHAR(30) DEFAULT 'SAFE_GUARD'"),
+        ("users", "support_code", "VARCHAR(20) DEFAULT NULL"),
+        ("users", "support_code_expires_at", "DATETIME DEFAULT NULL" if IS_SQLITE else "TIMESTAMP DEFAULT NULL"),
     ]
     inspector = inspect(engine)
     table_names = set(inspector.get_table_names())
@@ -125,6 +128,9 @@ def init_db():
                 ("option_trades", "sebi_charges"),
                 ("options_portfolios", "telegram_bot_token"),
                 ("options_portfolios", "telegram_chat_id"),
+                ("options_portfolios", "risk_mode"),
+                ("users", "support_code"),
+                ("users", "support_code_expires_at"),
             ]
             if expected_tables.issubset(existing_cols.keys()) and all(
                 col in existing_cols.get(tbl, set()) for tbl, col in required_cols

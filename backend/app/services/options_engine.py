@@ -21,11 +21,41 @@ logger = logging.getLogger("autopilot.options_engine")
 
 MAX_POSITION_MARGIN = 100000.0  # Full capital utilization (deploy up to 100% of available cash balance; no artificial cash reserve or cap)
 FLAT_BROKERAGE_PER_ORDER = 20.0  # ₹20 flat brokerage per F&O order
-SL_PERCENTAGE = 0.20  # -20% Hard Stop Loss
+SL_PERCENTAGE = 0.12  # Default -12% Hard Stop Loss (SAFE_GUARD)
 TP1_PERCENTAGE = 0.40  # +40% Target 1
 TP2_PERCENTAGE = 0.60  # +60% Realistic Exchange Upper Circuit Target Cap
-TRAILING_ACTIVATION_PCT = 0.10  # Activate trailing SL at +10% profit (lock in gains early)
-TRAILING_GIVEBACK_PCT = 0.04  # Keep 96% of peak gains (4% trailing distance, locks +6% at +10%)
+TRAILING_ACTIVATION_PCT = 0.15  # Activate trailing SL at +15% profit
+TRAILING_GIVEBACK_PCT = 0.05  # 5% trailing distance (locks +10% at +15%)
+
+RISK_PRESETS: Dict[str, Dict[str, Any]] = {
+    "SAFE_GUARD": {
+        "mode": "SAFE_GUARD",
+        "label": "Safe Guard (Recommended)",
+        "sl_pct": 0.12,
+        "trailing_activation": 0.15,
+        "trailing_giveback": 0.05,
+        "max_capital_pct": 0.40,
+        "description": "-12% Stop Loss | +15% Trailing Lock | Max 40% Capital per Trade",
+    },
+    "BALANCED": {
+        "mode": "BALANCED",
+        "label": "Balanced",
+        "sl_pct": 0.15,
+        "trailing_activation": 0.12,
+        "trailing_giveback": 0.05,
+        "max_capital_pct": 0.60,
+        "description": "-15% Stop Loss | +12% Trailing Lock | Max 60% Capital per Trade",
+    },
+    "AGGRESSIVE": {
+        "mode": "AGGRESSIVE",
+        "label": "Aggressive",
+        "sl_pct": 0.20,
+        "trailing_activation": 0.10,
+        "trailing_giveback": 0.04,
+        "max_capital_pct": 1.00,
+        "description": "-20% Stop Loss | +10% Trailing Lock | Up to 100% Capital per Trade",
+    },
+}
 
 INDEX_YAHOO_TICKERS: Dict[str, str] = {
     "NIFTY": "^NSEI",
@@ -552,6 +582,11 @@ class OptionsEngine:
         return portfolio
 
     @staticmethod
+    def _get_risk_preset(portfolio) -> Dict[str, Any]:
+        mode = (getattr(portfolio, "risk_mode", None) or "SAFE_GUARD").upper()
+        return RISK_PRESETS.get(mode, RISK_PRESETS["SAFE_GUARD"])
+
+    @staticmethod
     def _alerts_enabled(portfolio) -> bool:
         """Return True if user has alerts enabled with either WhatsApp phone or Telegram chat configured."""
         if not getattr(portfolio, "whatsapp_alerts_enabled", True):
@@ -627,13 +662,19 @@ class OptionsEngine:
         cash_buffer = 25.0
         available_cash = max(portfolio.cash_balance - cash_buffer, 0.0)
 
+        preset = cls._get_risk_preset(portfolio)
+        max_cap_pct = float(preset["max_capital_pct"])
+        effective_cash = available_cash
+        if max_cap_pct < 1.0 and available_cash > 3500.0:
+            effective_cash = max(available_cash * max_cap_pct, 3500.0)
+
         if not quantity:
             if total_lot_cost <= 0 or available_cash < total_lot_cost:
                 raise ValueError(
                     f"నగదు సరిపోదు (Insufficient margin). కనీసం 1 లాట్ కొనుగోలుకు ₹{total_lot_cost:.2f} అవసరం, "
                     f"కానీ అందుబాటులో ఉన్నది ₹{portfolio.cash_balance:.2f} మాత్రమే."
                 )
-            affordable_lots = int(available_cash // total_lot_cost)
+            affordable_lots = max(1, int(effective_cash // total_lot_cost)) if effective_cash >= total_lot_cost else 1
             max_margin_lots = max(1, int(MAX_POSITION_MARGIN // total_lot_cost))
             affordable_lots = min(affordable_lots, max_margin_lots, 10)
             if affordable_lots <= 0:
@@ -660,8 +701,8 @@ class OptionsEngine:
                 f"నగదు సరిపోదు (Insufficient margin). అవసరమైనది: ₹{total_debit:.2f}, అందుబాటులో: ₹{portfolio.cash_balance:.2f}."
             )
 
-        # Calculate realistic risk limits: -20% SL, +40% TP1
-        sl_premium = round(current_premium * (1.0 - SL_PERCENTAGE), 2)
+        # Calculate dynamic risk limits from user's active Risk Mode preset
+        sl_premium = round(current_premium * (1.0 - float(preset["sl_pct"])), 2)
         target_premium = round(current_premium * (1.0 + TP1_PERCENTAGE), 2)
 
         # Deduct funds (Single-point debit on Buy)
@@ -979,6 +1020,7 @@ class OptionsEngine:
         5. Enforces EOD 15:10 IST square-off to avoid overnight Theta decay.
         """
         portfolio = cls.get_or_create_portfolio(db, user_id)
+        preset = cls._get_risk_preset(portfolio)
         open_positions = db.query(OptionPosition).filter(
             OptionPosition.portfolio_id == portfolio.id,
             OptionPosition.is_open == True
@@ -1123,9 +1165,9 @@ class OptionsEngine:
                 pos.peak_premium = cur_price
 
             profit_pct = (pos.peak_premium - pos.entry_premium) / pos.entry_premium
-            if profit_pct >= TRAILING_ACTIVATION_PCT:
+            if profit_pct >= float(preset["trailing_activation"]):
                 pos.trailing_activated = True
-                new_trailing = round(pos.peak_premium * (1.0 - TRAILING_GIVEBACK_PCT), 2)
+                new_trailing = round(pos.peak_premium * (1.0 - float(preset["trailing_giveback"])), 2)
                 # Ratchet: trailing floor can ONLY increase, never decrease on pullbacks
                 if new_trailing > pos.trailing_stop_premium:
                     pos.trailing_stop_premium = new_trailing
@@ -1678,7 +1720,13 @@ class OptionsEngine:
             OptionPosition.is_open == True
         ).first()
 
-        max_affordable = max(portfolio.cash_balance - 25.0, 0.0)
+        preset = cls._get_risk_preset(portfolio)
+        raw_avail = max(portfolio.cash_balance - 25.0, 0.0)
+        max_cap_pct = float(preset["max_capital_pct"])
+        if max_cap_pct < 1.0 and raw_avail > 3500.0:
+            max_affordable = max(raw_avail * max_cap_pct, 3500.0)
+        else:
+            max_affordable = raw_avail
 
         if open_pos:
             # Pre-scan next setup every 3 minutes in background while holding so post-exit re-entry is instant
