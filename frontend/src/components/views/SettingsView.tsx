@@ -32,6 +32,7 @@ import { exportTradeLogPdf } from '../../utils/pdfReport';
 export const SettingsView: React.FC = () => {
   const { portfolio, resetCapital } = useTrading();
   const { user } = useAuth();
+  const isOwnerDemo = user?.email === 'demo@autopilot.ai';
   const [language, setLanguage] = useState<'EN' | 'TE'>('EN');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [optPortfolio, setOptPortfolio] = useState<OptionsPortfolio | null>(null);
@@ -209,7 +210,8 @@ export const SettingsView: React.FC = () => {
       </div>
 
       <div className="space-y-4">
-        {/* F&O Virtual Desk & Account Controls (Moved here from cluttered Trading Desk) */}
+        {/* F&O Virtual Desk & Account Controls (Owner Only) */}
+        {isOwnerDemo && (
         <div className="p-5 rounded-2xl bg-slate-900/85 border border-cyan-500/25 space-y-4 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -301,8 +303,10 @@ export const SettingsView: React.FC = () => {
             </div>
           )}
         </div>
+        )}
 
-        {/* Gemini AI API Key Integration */}
+        {/* Gemini AI API Key Integration (Owner Only) */}
+        {isOwnerDemo && (
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-4">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -377,6 +381,7 @@ export const SettingsView: React.FC = () => {
             )}
           </div>
         </div>
+        )}
 
         {/* Language Selection */}
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 flex items-center justify-between">
@@ -435,6 +440,7 @@ export const SettingsView: React.FC = () => {
               <Download className="w-3.5 h-3.5 text-cyan-400" />
               Weekly PDF
             </button>
+            {isOwnerDemo && (
             <button
               onClick={handleSendWeeklyPdf}
               disabled={weeklyPdfBusy}
@@ -443,11 +449,13 @@ export const SettingsView: React.FC = () => {
               <MessageCircle className="w-3.5 h-3.5" />
               {weeklyPdfBusy ? 'Sending...' : 'Send PDF to Telegram'}
             </button>
+            )}
           </div>
           {weeklyPdfMsg && <p className="w-full text-xs text-emerald-400">{weeklyPdfMsg}</p>}
         </div>
 
-        {/* Safety & Execution Mode (PIN-Protected Presets) */}
+        {/* Safety & Execution Mode (Owner PIN-Protected Presets) */}
+        {isOwnerDemo && (
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
@@ -493,6 +501,7 @@ export const SettingsView: React.FC = () => {
           </div>
           {riskStatus && <p className="text-xs text-amber-300">{riskStatus}</p>}
         </div>
+        )}
 
         {/* Consent-Based Support Access (Privacy Guard) */}
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-3">
@@ -526,6 +535,7 @@ export const SettingsView: React.FC = () => {
               <span>Expires: {supportStatus.expires_at}</span>
             </div>
           )}
+          {isOwnerDemo && (
           <div className="flex items-center gap-2 pt-1">
             <input
               type="text"
@@ -541,6 +551,7 @@ export const SettingsView: React.FC = () => {
               Connect
             </button>
           </div>
+          )}
           {supportMsg && <p className="text-xs text-cyan-300">{supportMsg}</p>}
         </div>
 
