@@ -1803,9 +1803,9 @@ class OptionsEngine:
 
         now_utc = datetime.utcnow()
         now_ist = to_ist_datetime(now_utc)
-        # Golden Hours Rule: No new option entries after 13:30 IST to prevent late-day time decay traps
-        if now_ist.hour > 13 or (now_ist.hour == 13 and now_ist.minute >= 30):
-            return {"status": "CUTOFF_PASSED", "reason": "No entries after 13:30 IST to avoid theta trap", "exits": exits}
+        # Entry Window: Allow afternoon breakouts up to 14:55 IST (15-min safety buffer before 15:10 IST EOD square-off)
+        if now_ist.hour > 14 or (now_ist.hour == 14 and now_ist.minute >= 55):
+            return {"status": "CUTOFF_PASSED", "reason": "No new entries after 14:55 IST (pre-EOD 15:10 buffer)", "exits": exits}
 
         # Check if already holding an open position
         open_pos = db.query(OptionPosition).filter(
