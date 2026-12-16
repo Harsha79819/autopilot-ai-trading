@@ -56,6 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
     { id: 'orderblock', labelTe: 'ఆర్డర్ బ్లాక్స్', labelEn: 'Order Blocks', icon: Layers },
     { id: 'ai-learning', labelTe: 'AI లెర్నింగ్', labelEn: 'AI Learning', icon: Sparkles },
     { id: 'planner', labelTe: 'టూల్స్ & ప్లానర్', labelEn: 'Tools & Planner', icon: Sliders },
+    { id: 'settings', labelTe: 'ప్రొఫైల్ & సెట్టింగ్స్', labelEn: 'Profile & Settings', icon: Settings },
   ];
 
   return (
@@ -173,6 +174,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
             >
               <User className="w-3.5 h-3.5 text-[#ba9cff]" />
               <span className="font-mono">{formatINR(portfolio?.cash_balance ?? 0)}</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('settings')}
+              title="Profile & Settings"
+              className={`p-1.5 rounded-full border transition-colors cursor-pointer ${
+                activeTab === 'settings'
+                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                  : 'text-[#efedfd99] hover:text-[#f4f0ff] bg-white/[0.03] border-white/[0.08]'
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5" />
             </button>
 
             <button

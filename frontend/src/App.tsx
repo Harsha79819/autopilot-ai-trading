@@ -760,12 +760,21 @@ const MainContent: React.FC = () => {
       )}
 
       {/* Tab: Financial Tools & Settings (Hub 5 - Consolidates Planner, Alerts, Documents, Settings) */}
-      {(activeTab === 'planner' || activeTab === 'alerts' || activeTab === 'documents' || activeTab === 'settings') && (
+      {(activeTab === 'planner' || activeTab === 'alerts' || activeTab === 'documents') && (
         <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Tools...</div>}>
           <div className="space-y-6 animate-fade-in">
             <FinancialPlannerView />
             <AlertsManagerView />
             <DocumentsView />
+            <SettingsView />
+          </div>
+        </Suspense>
+      )}
+
+      {/* Tab: Direct Profile & Settings View */}
+      {activeTab === 'settings' && (
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Settings...</div>}>
+          <div className="space-y-6 animate-fade-in">
             <SettingsView />
           </div>
         </Suspense>
