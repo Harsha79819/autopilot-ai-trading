@@ -41,7 +41,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
   const { user, logout } = useAuth();
   const { portfolio, activeTab, setActiveTab, resetCapital, toggleKillSwitch, riskStatus } = useTrading();
   const isOwnerDemo = user?.email === 'demo@autopilot.ai';
-  const { language, toggleLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
   const [showAccount, setShowAccount] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -158,14 +158,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
                 <MessageSquare className="w-3.5 h-3.5" />
               </button>
             )}
-
-            <button
-              onClick={toggleLanguage}
-              className="px-2.5 py-1 rounded-full text-[11px] font-medium text-[#efedfd99] hover:text-[#f4f0ff] bg-white/[0.03] border border-white/[0.08] transition-colors cursor-pointer"
-              title="Switch Language"
-            >
-              {language === 'te' ? 'తెలుగు' : 'EN'}
-            </button>
 
             <button
               onClick={() => setShowAccount(true)}

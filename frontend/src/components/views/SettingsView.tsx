@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useTrading } from '../../context/TradingContext';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { formatINR } from '../../utils/currency';
 import { api } from '../../services/api';
 import { OptionsPortfolio } from '../../types';
@@ -33,7 +34,7 @@ export const SettingsView: React.FC = () => {
   const { portfolio, resetCapital } = useTrading();
   const { user } = useAuth();
   const isOwnerDemo = user?.email === 'demo@autopilot.ai';
-  const [language, setLanguage] = useState<'EN' | 'TE'>('EN');
+  const { language, setLanguage } = useLanguage();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [optPortfolio, setOptPortfolio] = useState<OptionsPortfolio | null>(null);
   const [optLoading, setOptLoading] = useState(false);
@@ -394,9 +395,9 @@ export const SettingsView: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setLanguage('EN')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                language === 'EN'
+              onClick={() => setLanguage('en')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                language === 'en'
                   ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                   : 'bg-slate-950 text-slate-400 border-white/5'
               }`}
@@ -404,9 +405,9 @@ export const SettingsView: React.FC = () => {
               English
             </button>
             <button
-              onClick={() => setLanguage('TE')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                language === 'TE'
+              onClick={() => setLanguage('te')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                language === 'te'
                   ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                   : 'bg-slate-950 text-slate-400 border-white/5'
               }`}
