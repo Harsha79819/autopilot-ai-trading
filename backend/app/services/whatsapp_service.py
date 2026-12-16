@@ -731,19 +731,7 @@ class WhatsAppAlertService:
                 "timestamp": datetime.utcnow().isoformat()
             }
 
-        # Suppress noisy micro-equity / trailing-SL alerts to conserve monthly Meta quota (OPTIONS_BUY & exits remain enabled within 8/day cap)
-        if category in ("TRAILING_SL", "EQUITY_BUY", "EQUITY_SELL"):
-            logger.info(f"Routine alert ({category}) suppressed from WhatsApp delivery to conserve monthly quota.")
-            return {
-                "status": f"SUPPRESSED_{category}",
-                "phone": phone,
-                "direct_sent": False,
-                "message": f"{category} suppressed to preserve monthly WhatsApp quota",
-                "timestamp": datetime.utcnow().isoformat()
-            }
-
-        # Strict Daily Quota Guard for WhatsApp (Telegram Bot is free & unlimited, so only cap non-Telegram)
-        MAX_DAILY_WHATSAPP_ALERTS = 8
+        # Check if user has Telegram Bot configured (100% free & unlimited)
         has_telegram_dest = False
         try:
             from backend.app.config import settings
@@ -756,6 +744,19 @@ class WhatsAppAlertService:
         except Exception:
             pass
 
+        # Suppress noisy micro-equity / trailing-SL alerts ONLY for WhatsApp to conserve monthly Meta quota
+        if not has_telegram_dest and category in ("TRAILING_SL", "EQUITY_BUY", "EQUITY_SELL"):
+            logger.info(f"Routine alert ({category}) suppressed from WhatsApp delivery to conserve monthly quota.")
+            return {
+                "status": f"SUPPRESSED_{category}",
+                "phone": phone,
+                "direct_sent": False,
+                "message": f"{category} suppressed to preserve monthly WhatsApp quota",
+                "timestamp": datetime.utcnow().isoformat()
+            }
+
+        # Strict Daily Quota Guard for WhatsApp (Telegram Bot is free & unlimited)
+        MAX_DAILY_WHATSAPP_ALERTS = 8
         if not has_telegram_dest and category not in ("EMERGENCY_HALT", "CIRCUIT_BREAKER", "WHATSAPP_TEST"):
             try:
                 now_ist = to_ist_datetime(datetime.utcnow())

@@ -1234,14 +1234,37 @@ class OptionsEngine:
                 if breakeven_floor > pos.trailing_stop_premium:
                     pos.trailing_stop_premium = breakeven_floor
                     logger.info(f"Breakeven SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+1% above entry)")
+                    if cls._alerts_enabled(portfolio):
+                        try:
+                            WhatsAppAlertService.dispatch_alert(
+                                db=db,
+                                user_id=user_id,
+                                phone=getattr(portfolio, "whatsapp_phone", "") or "",
+                                message=f"🛡️ BREAKEVEN LOCKED: {pos.symbol}\nSL moved to ₹{breakeven_floor:.2f} (+1% safe floor) | Current: ₹{cur_price:.2f}",
+                                category="TRAILING_SL",
+                            )
+                        except Exception:
+                            pass
 
             if profit_pct >= float(preset["trailing_activation"]):
                 pos.trailing_activated = True
                 new_trailing = round(pos.peak_premium * (1.0 - float(preset["trailing_giveback"])), 2)
                 # Ratchet: trailing floor can ONLY increase, never decrease on pullbacks
                 if new_trailing > pos.trailing_stop_premium:
+                    prev_trail = pos.trailing_stop_premium
                     pos.trailing_stop_premium = new_trailing
-                    logger.info(f"Trailing SL raised silently for {pos.symbol} to ₹{new_trailing:.2f} (WhatsApp alert suppressed to conserve quota)")
+                    logger.info(f"Trailing SL raised for {pos.symbol} to ₹{new_trailing:.2f}")
+                    if cls._alerts_enabled(portfolio) and (new_trailing - prev_trail) / max(prev_trail, 1.0) >= 0.02:
+                        try:
+                            WhatsAppAlertService.dispatch_alert(
+                                db=db,
+                                user_id=user_id,
+                                phone=getattr(portfolio, "whatsapp_phone", "") or "",
+                                message=f"🟡 TRAILING SL RAISED: {pos.symbol}\nNew Profit Lock SL: ₹{new_trailing:.2f} | Peak: ₹{pos.peak_premium:.2f} (+{profit_pct*100:.1f}%)",
+                                category="TRAILING_SL",
+                            )
+                        except Exception:
+                            pass
 
         db.commit()
         return actions_taken
