@@ -26,6 +26,9 @@ TP1_PERCENTAGE = 0.40  # +40% Target 1
 TP2_PERCENTAGE = 0.60  # +60% Realistic Exchange Upper Circuit Target Cap
 TRAILING_ACTIVATION_PCT = 0.15  # Activate trailing SL at +15% profit
 TRAILING_GIVEBACK_PCT = 0.05  # 5% trailing distance (locks +10% at +15%)
+BREAKEVEN_LOCK_PCT = 0.08  # Lock breakeven (+1% above entry) once trade reaches +8% profit
+VAULT_AUTO_SWEEP_THRESHOLD = 20000.0  # Auto-sweep any idle cash above ₹20,000 into Capital Safety Vault
+DAILY_MAX_LOSS_PCT = 0.08  # Pause AutoPilot for the day if realized loss exceeds 8% of capital
 
 RISK_PRESETS: Dict[str, Dict[str, Any]] = {
     "SAFE_GUARD": {
@@ -599,6 +602,62 @@ class OptionsEngine:
         return bool(getattr(settings, "TELEGRAM_CHAT_ID", None))
 
     @classmethod
+    def _auto_sweep_excess_to_vault(cls, db: Session, portfolio: OptionsPortfolio) -> float:
+        """Automatically move any cash above ₹20,000 into the Capital Safety Vault when no positions are open."""
+        if portfolio.cash_balance <= VAULT_AUTO_SWEEP_THRESHOLD:
+            return 0.0
+        open_count = (
+            db.query(OptionPosition)
+            .filter(OptionPosition.portfolio_id == portfolio.id, OptionPosition.is_open == True)
+            .count()
+        )
+        if open_count > 0:
+            return 0.0
+
+        excess = round(portfolio.cash_balance - VAULT_AUTO_SWEEP_THRESHOLD, 2)
+        if excess < 1.0:
+            return 0.0
+
+        portfolio.cash_balance = VAULT_AUTO_SWEEP_THRESHOLD
+        portfolio.profit_vault_locked = round(getattr(portfolio, "profit_vault_locked", 0.0) + excess, 2)
+        try:
+            from backend.app.models.audit_log import AuditLog
+            db.add(
+                AuditLog(
+                    user_id=portfolio.user_id,
+                    event_type="AUTO_VAULT_SWEEP",
+                    symbol="VAULT",
+                    decision="EXECUTED",
+                    reason=f"Auto-swept ₹{excess:,.2f} above ₹{VAULT_AUTO_SWEEP_THRESHOLD:,.0f} into Capital Safety Vault (Vault Total: ₹{portfolio.profit_vault_locked:,.2f})",
+                )
+            )
+        except Exception:
+            pass
+        db.commit()
+        db.refresh(portfolio)
+
+        if cls._alerts_enabled(portfolio):
+            try:
+                msg = (
+                    f"🔐 <b>AUTO VAULT SWEEP (&gt;₹20,000)</b>\n"
+                    f"💵 <b>Moved to Vault:</b> +₹{excess:,.2f}\n"
+                    f"💼 <b>Options Desk Cash:</b> ₹{portfolio.cash_balance:,.2f}\n"
+                    f"🛡️ <b>Total Safety Vault:</b> ₹{portfolio.profit_vault_locked:,.2f}"
+                )
+                WhatsAppAlertService.dispatch_alert(
+                    db=db,
+                    user_id=portfolio.user_id,
+                    phone=getattr(portfolio, "whatsapp_phone", "") or "",
+                    message=msg,
+                    category="VAULT_TRANSFER",
+                )
+            except Exception as e:
+                logger.warning(f"Auto vault sweep alert skipped: {e}")
+
+        logger.info(f"Auto-swept ₹{excess:.2f} above ₹20,000 to Safety Vault for user {portfolio.user_id}")
+        return excess
+
+    @classmethod
     def place_order(
         cls,
         db: Session,
@@ -881,6 +940,9 @@ class OptionsEngine:
         cls._consecutive_spike_counts.pop(position_id, None)
         db.add(trade)
         db.commit()
+
+        # Auto-sweep any cash above ₹20,000 into Capital Safety Vault
+        cls._auto_sweep_excess_to_vault(db, portfolio)
 
         # Record into compressed cold storage archive (.csv.gz)
         try:
@@ -1165,6 +1227,14 @@ class OptionsEngine:
                 pos.peak_premium = cur_price
 
             profit_pct = (pos.peak_premium - pos.entry_premium) / pos.entry_premium
+            # Breakeven Safety Lock: at +8% profit, raise SL to +1% above entry so winners never turn into losses
+            if profit_pct >= BREAKEVEN_LOCK_PCT:
+                pos.trailing_activated = True
+                breakeven_floor = round(pos.entry_premium * 1.01, 2)
+                if breakeven_floor > pos.trailing_stop_premium:
+                    pos.trailing_stop_premium = breakeven_floor
+                    logger.info(f"Breakeven SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+1% above entry)")
+
             if profit_pct >= float(preset["trailing_activation"]):
                 pos.trailing_activated = True
                 new_trailing = round(pos.peak_premium * (1.0 - float(preset["trailing_giveback"])), 2)
@@ -1732,6 +1802,42 @@ class OptionsEngine:
             # Pre-scan next setup every 3 minutes in background while holding so post-exit re-entry is instant
             cls._refresh_prescan_bg(max_lot_cost=max_affordable)
             return {"status": "POSITION_HELD", "symbol": open_pos.symbol, "exits": exits}
+
+        # Auto-sweep idle cash above ₹20,000 into Capital Safety Vault before sizing next entry
+        cls._auto_sweep_excess_to_vault(db, portfolio)
+
+        # Daily Loss Circuit Breaker & Consecutive Stop-Loss Pause (Loss Protection)
+        today_start_utc = datetime(now_ist.year, now_ist.month, now_ist.day) - timedelta(hours=5, minutes=30)
+        today_trades = (
+            db.query(OptionTrade)
+            .filter(
+                OptionTrade.portfolio_id == portfolio.id,
+                OptionTrade.exit_time >= today_start_utc,
+            )
+            .order_by(OptionTrade.exit_time.desc())
+            .all()
+        )
+        today_realized = sum(float(t.realized_pnl or 0.0) for t in today_trades)
+        max_daily_loss_inr = max(portfolio.cash_balance * DAILY_MAX_LOSS_PCT, 800.0)
+        if today_realized <= -max_daily_loss_inr:
+            return {
+                "status": "DAILY_LOSS_GUARD",
+                "reason": f"Daily loss guard active (Today P&L: ₹{today_realized:,.2f} <= -₹{max_daily_loss_inr:,.0f}). Protecting capital until tomorrow.",
+                "exits": exits,
+            }
+        if (
+            len(today_trades) >= 2
+            and "STOP_LOSS" in str(today_trades[0].exit_reason or "")
+            and "STOP_LOSS" in str(today_trades[1].exit_reason or "")
+        ):
+            secs_since_second_sl = (now_utc - today_trades[0].exit_time).total_seconds()
+            if secs_since_second_sl < 1800:  # 30-minute choppy-market cooldown
+                rem_mins = max(1, int((1800 - secs_since_second_sl) // 60))
+                return {
+                    "status": "CHOPPY_MARKET_PAUSE",
+                    "reason": f"2 consecutive Stop-Losses today — pausing {rem_mins}m to avoid choppy whipsaws.",
+                    "exits": exits,
+                }
 
         # 2. Anti-churn / Re-entry Cooldown Guard:
         # Fast 45s cooldown after Profit/Manual exit; 3-minute (180s) cooldown after Stop-Loss.
