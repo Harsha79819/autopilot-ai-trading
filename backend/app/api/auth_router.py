@@ -23,7 +23,7 @@ from backend.app.schemas.auth import (
 from backend.app.auth.security import verify_password, get_password_hash, create_access_token
 from backend.app.auth.dependencies import get_current_user
 from backend.app.config import settings
-from backend.app.utils.timezone import to_ist_datetime
+from backend.app.market_data.market_calendar import to_ist_datetime
 
 logger = logging.getLogger("autopilot.auth")
 

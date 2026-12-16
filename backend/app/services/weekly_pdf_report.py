@@ -10,7 +10,7 @@ from backend.app.models.user import User, UserSessionLog
 from backend.app.models.portfolio import Portfolio
 from backend.app.models.options_models import OptionsPortfolio, OptionTrade
 from backend.app.utils.crypto import decrypt_secret
-from backend.app.utils.timezone import to_ist_datetime
+from backend.app.market_data.market_calendar import to_ist_datetime
 
 logger = logging.getLogger("autopilot.weekly_pdf")
 
