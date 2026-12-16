@@ -742,9 +742,21 @@ class WhatsAppAlertService:
                 "timestamp": datetime.utcnow().isoformat()
             }
 
-        # Strict Daily Quota Guard (Strictly <= 8 WhatsApp messages/day per user -> <= 240/month)
+        # Strict Daily Quota Guard for WhatsApp (Telegram Bot is free & unlimited, so only cap non-Telegram)
         MAX_DAILY_WHATSAPP_ALERTS = 8
-        if category not in ("EMERGENCY_HALT", "CIRCUIT_BREAKER", "WHATSAPP_TEST"):
+        has_telegram_dest = False
+        try:
+            from backend.app.config import settings
+            from backend.app.models.options_models import OptionsPortfolio
+            opt_check = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == user_id).first()
+            has_telegram_dest = bool(
+                (getattr(opt_check, "telegram_chat_id", None) or getattr(settings, "TELEGRAM_CHAT_ID", None))
+                and (getattr(opt_check, "telegram_bot_token", None) or getattr(settings, "TELEGRAM_BOT_TOKEN", None))
+            )
+        except Exception:
+            pass
+
+        if not has_telegram_dest and category not in ("EMERGENCY_HALT", "CIRCUIT_BREAKER", "WHATSAPP_TEST"):
             try:
                 now_ist = to_ist_datetime(datetime.utcnow())
                 today_start_utc = datetime(now_ist.year, now_ist.month, now_ist.day) - timedelta(hours=5, minutes=30)

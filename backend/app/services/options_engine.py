@@ -551,6 +551,18 @@ class OptionsEngine:
             db.refresh(portfolio)
         return portfolio
 
+    @staticmethod
+    def _alerts_enabled(portfolio) -> bool:
+        """Return True if user has alerts enabled with either WhatsApp phone or Telegram chat configured."""
+        if not getattr(portfolio, "whatsapp_alerts_enabled", True):
+            return False
+        if getattr(portfolio, "whatsapp_phone", None):
+            return True
+        if getattr(portfolio, "telegram_chat_id", None):
+            return True
+        from backend.app.config import settings
+        return bool(getattr(settings, "TELEGRAM_CHAT_ID", None))
+
     @classmethod
     def place_order(
         cls,
@@ -685,8 +697,8 @@ class OptionsEngine:
             f"Qty: {order_qty} | SL: ₹{sl_premium:.2f} (-20%) | TP: ₹{target_premium:.2f} (+40%)"
         )
 
-        # Dispatch WhatsApp buy alert if enabled (routine entries filtered by WhatsAppAlertService quota policy)
-        if getattr(portfolio, "whatsapp_alerts_enabled", True) and getattr(portfolio, "whatsapp_phone", None):
+        # Dispatch WhatsApp / Telegram buy alert if enabled
+        if cls._alerts_enabled(portfolio):
             try:
                 alert_text = WhatsAppAlertService.format_buy_alert(
                     symbol=symbol,
@@ -845,8 +857,8 @@ class OptionsEngine:
             f"Reconciliation: {'CLEAN' if recon['is_reconciled'] else 'MISMATCH'}"
         )
 
-        # Dispatch WhatsApp alert for autonomous exits only (skip MANUAL_EXIT since user is actively viewing UI)
-        if exit_reason != "MANUAL_EXIT" and getattr(portfolio, "whatsapp_alerts_enabled", True) and getattr(portfolio, "whatsapp_phone", None):
+        # Dispatch WhatsApp / Telegram alert for autonomous exits only (skip MANUAL_EXIT since user is actively viewing UI)
+        if exit_reason != "MANUAL_EXIT" and cls._alerts_enabled(portfolio):
             try:
                 exit_alert = WhatsAppAlertService.format_sell_alert(
                     symbol=position.symbol,
@@ -2067,8 +2079,8 @@ class OptionsEngine:
         db.commit()
         db.refresh(position)
 
-        # Dispatch WhatsApp buy alert if enabled (routine entries filtered by WhatsAppAlertService quota policy)
-        if getattr(portfolio, "whatsapp_alerts_enabled", True) and getattr(portfolio, "whatsapp_phone", None):
+        # Dispatch WhatsApp / Telegram buy alert if enabled
+        if cls._alerts_enabled(portfolio):
             try:
                 alert_text = WhatsAppAlertService.format_buy_alert(
                     symbol=symbol,
@@ -2576,8 +2588,8 @@ class OptionsEngine:
         except Exception as e:
             logger.warning(f"Could not log audit for funds transfer: {e}")
 
-        # Send WhatsApp confirmation alert
-        if getattr(opt_portfolio, "whatsapp_alerts_enabled", True) and getattr(opt_portfolio, "whatsapp_phone", None):
+        # Send WhatsApp / Telegram confirmation alert
+        if cls._alerts_enabled(opt_portfolio):
             try:
                 wa_msg = (
                     f"👩‍💼 *Hello Boss! This is Anu reporting today...*\n"
@@ -2716,8 +2728,8 @@ class OptionsEngine:
         except Exception as e:
             logger.warning(f"Could not log audit for undo transfer: {e}")
 
-        # Send WhatsApp alert if enabled
-        if getattr(opt_portfolio, "whatsapp_alerts_enabled", True) and getattr(opt_portfolio, "whatsapp_phone", None):
+        # Send WhatsApp / Telegram alert if enabled
+        if cls._alerts_enabled(opt_portfolio):
             try:
                 wa_msg = (
                     f"👩‍💼 *Hello Boss! This is Anu reporting...*\n"
