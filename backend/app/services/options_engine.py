@@ -26,7 +26,8 @@ TP1_PERCENTAGE = 0.40  # +40% Target 1
 TP2_PERCENTAGE = 0.60  # +60% Realistic Exchange Upper Circuit Target Cap
 TRAILING_ACTIVATION_PCT = 0.15  # Activate trailing SL at +15% profit
 TRAILING_GIVEBACK_PCT = 0.05  # 5% trailing distance (locks +10% at +15%)
-BREAKEVEN_LOCK_PCT = 0.08  # Lock breakeven (+1% above entry) once trade reaches +8% profit
+BREAKEVEN_LOCK_PCT = 0.06  # Lock breakeven (+1% above entry) once trade reaches +6% profit
+STAGNATION_EXIT_MINUTES = 30  # Exit sideways/stalled options after 30m to avoid theta decay
 VAULT_AUTO_SWEEP_THRESHOLD = 20000.0  # Auto-sweep any idle cash above ₹20,000 into Capital Safety Vault
 DAILY_MAX_LOSS_PCT = 0.08  # Pause AutoPilot for the day if realized loss exceeds 8% of capital
 
@@ -1200,6 +1201,21 @@ class OptionsEngine:
                     cls._consecutive_spike_counts[pos.id] = 0
 
             pos.current_premium = cur_price
+
+            # 30-Min Stagnation / Time-Decay Exit: free capital if option stalls sideways (-3% to +5%) for 30+ mins
+            if pos.created_at and not pos.trailing_activated and pos.entry_premium > 0:
+                held_mins = (datetime.utcnow() - pos.created_at).total_seconds() / 60.0
+                cur_ret = (cur_price - pos.entry_premium) / pos.entry_premium
+                if held_mins >= STAGNATION_EXIT_MINUTES and -0.03 <= cur_ret <= 0.05:
+                    cls._consecutive_spike_counts.pop(pos.id, None)
+                    res = cls.square_off_position(db, pos.id, exit_reason="TIME_DECAY_EXIT", force_exit_premium=cur_price)
+                    actions_taken.append({
+                        "symbol": pos.symbol,
+                        "action": "TIME_DECAY_EXIT",
+                        "reason": f"Stalled {held_mins:.0f}m ({cur_ret*100:+.1f}%) — freed capital to avoid theta decay",
+                        "result": res,
+                    })
+                    continue
 
             # Hard Anomaly Guard: never book/trigger exit on a single-tick > +150% jump unless spot genuinely moved >= 5%
             if pos.entry_premium > 0 and cur_price > pos.entry_premium * 2.5 and abs(change_pct) < 5.0:
