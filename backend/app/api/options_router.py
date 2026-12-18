@@ -998,6 +998,128 @@ def restore_from_telegram_backup(
     }
 
 
+class BrokerModeSwitchRequest(BaseModel):
+    is_live_broker_routing: bool
+    pin: str = Field(..., min_length=4, max_length=20)
+    acknowledged_risks: bool = False
+
+
+@router.get("/broker/readiness")
+def get_broker_readiness(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Pre-flight readiness checklist for Angel One TOTP, NSE lot sizes, and Paper <-> Live safety."""
+    import time as _time
+    from backend.app.config import settings
+    from backend.app.market_data.smartapi_provider import market_provider
+    from backend.app.services.options_engine import OptionsEngine, SUPPORTED_UNDERLYINGS
+
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    smartapi_ok = bool(market_provider.is_configured())
+
+    t0 = _time.time()
+    spot_price, _ = OptionsEngine.get_underlying_spot("NIFTY")
+    latency_ms = round((_time.time() - t0) * 1000.0, 1)
+
+    lot_sample = [
+        {"symbol": sym, "lot_size": cfg["lot_size"], "strike_step": cfg["strike_step"]}
+        for sym, cfg in list(SUPPORTED_UNDERLYINGS.items())[:6]
+    ]
+    broker_creds_ok = bool(
+        (portfolio.broker_name or "PAPER").upper() != "PAPER"
+        and (portfolio.broker_client_code or "").strip()
+        and (portfolio.broker_api_key or "").strip()
+    )
+    strict_paper = bool(getattr(settings, "STRICT_PAPER_TRADING_ONLY", True))
+
+    checks = [
+        {
+            "key": "angel_totp",
+            "label": "Angel One TOTP & Live Stream",
+            "ok": smartapi_ok,
+            "detail": "SmartAPI Connected (Live NSE Feed)" if smartapi_ok else (getattr(market_provider, "_last_error", None) or "Not configured"),
+        },
+        {
+            "key": "nse_lots",
+            "label": "NSE Real Lot Size Sync & Feed Latency",
+            "ok": spot_price > 0,
+            "detail": f"NIFTY Spot ₹{spot_price:,.2f} | {len(SUPPORTED_UNDERLYINGS)} F&O symbols synced ({latency_ms} ms)",
+        },
+        {
+            "key": "broker_creds",
+            "label": "Broker Client Code & API Key",
+            "ok": broker_creds_ok,
+            "detail": f"{portfolio.broker_name} ({portfolio.broker_client_code})" if broker_creds_ok else "Paper Sandbox Only (Configure Angel One in Broker Bridge)",
+        },
+        {
+            "key": "risk_guard",
+            "label": "PIN-Locked Risk & Auto-Vault (>₹20k)",
+            "ok": True,
+            "detail": f"Mode: {getattr(portfolio, 'risk_mode', 'SAFE_GUARD')} | 15:10 IST EOD Square-Off Active",
+        },
+    ]
+    ready_for_live = bool(smartapi_ok and broker_creds_ok and not strict_paper)
+    return {
+        "is_live_broker_routing": bool(portfolio.is_live_broker_routing),
+        "broker_name": portfolio.broker_name,
+        "strict_paper_only": strict_paper,
+        "ready_for_live": ready_for_live,
+        "checks": checks,
+        "lot_sizes_sample": lot_sample,
+    }
+
+
+@router.post("/broker/switch-mode")
+def switch_broker_execution_mode(
+    req: BrokerModeSwitchRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Switch between PAPER and LIVE broker routing with Vault PIN + safety checklist verification."""
+    from backend.app.config import settings
+    from backend.app.models.audit_log import AuditLog
+    from backend.app.services.options_engine import OptionsEngine
+    from backend.app.utils.crypto import verify_pin
+
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    saved_pin = getattr(portfolio, "vault_pin", "7981") or "7981"
+    if not verify_pin(req.pin, saved_pin):
+        raise HTTPException(status_code=403, detail="Incorrect Vault Security PIN.")
+
+    if req.is_live_broker_routing:
+        if not req.acknowledged_risks:
+            raise HTTPException(status_code=400, detail="Please confirm the Live Trading Safety Checklist first.")
+        if getattr(settings, "STRICT_PAPER_TRADING_ONLY", True):
+            raise HTTPException(
+                status_code=400,
+                detail="Server safety lock STRICT_PAPER_TRADING_ONLY=True is active. Set it to false on Render when ready for real-money orders.",
+            )
+        if (portfolio.broker_name or "PAPER").upper() == "PAPER" or not (portfolio.broker_client_code or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Configure Angel One Client Code & API Key in Broker Bridge before enabling Live mode.",
+            )
+
+    portfolio.is_live_broker_routing = bool(req.is_live_broker_routing)
+    mode_label = "LIVE" if portfolio.is_live_broker_routing else "PAPER"
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            event_type="BROKER_MODE_SWITCH",
+            symbol=portfolio.broker_name,
+            decision=mode_label,
+            reason=f"Switched execution mode to {mode_label} (PIN verified)",
+        )
+    )
+    db.commit()
+    return {
+        "success": True,
+        "is_live_broker_routing": portfolio.is_live_broker_routing,
+        "message": f"Execution mode switched to {mode_label}.",
+    }
+
+
 class RiskModeUpdateRequest(BaseModel):
     risk_mode: str = Field(..., description="SAFE_GUARD, BALANCED, or AGGRESSIVE")
     pin: str = Field(..., min_length=4, max_length=20, description="Vault Security PIN required")

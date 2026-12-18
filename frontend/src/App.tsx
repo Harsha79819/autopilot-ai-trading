@@ -38,6 +38,7 @@ import { AiChatModal } from './components/chat/AiChatModal';
 import { FloatingChatButton } from './components/chat/FloatingChatButton';
 import { VoiceConversationModal } from './components/voice/VoiceConversationModal';
 import { TradingJournalModal } from './components/journal/TradingJournalModal';
+import { PWAInstallBanner } from './components/common/PWAInstallBanner';
 const JournalNotesView = lazy(() => import('./components/journal/JournalNotesView').then(m => ({ default: m.JournalNotesView })));
 const AiAdviserFullView = lazy(() => import('./components/views/AiAdviserFullView').then(m => ({ default: m.AiAdviserFullView })));
 const MarketsView = lazy(() => import('./components/views/MarketsView').then(m => ({ default: m.MarketsView })));
@@ -886,6 +887,7 @@ const AppShell: React.FC = () => {
         {/* Modals */}
         {showAccountModal && <AccountModal onClose={() => setShowAccountModal(false)} />}
         <LoginModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
+        <PWAInstallBanner />
       </div>
     </TradingProvider>
   );

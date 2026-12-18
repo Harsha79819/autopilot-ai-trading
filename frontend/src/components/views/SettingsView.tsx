@@ -63,6 +63,44 @@ export const SettingsView: React.FC = () => {
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
+  const [readiness, setReadiness] = useState<any>(null);
+  const [readinessLoading, setReadinessLoading] = useState(false);
+  const [brokerPin, setBrokerPin] = useState('');
+  const [brokerAck, setBrokerAck] = useState(false);
+  const [brokerSwitchMsg, setBrokerSwitchMsg] = useState<string | null>(null);
+
+  const loadBrokerReadiness = async () => {
+    if (!isOwnerDemo) return;
+    setReadinessLoading(true);
+    try {
+      const res = await api.getBrokerReadiness();
+      setReadiness(res);
+    } catch {
+      // ignore
+    } finally {
+      setReadinessLoading(false);
+    }
+  };
+
+  const handleSwitchBrokerMode = async (goLive: boolean) => {
+    if (!brokerPin.trim()) {
+      setBrokerSwitchMsg('Enter Vault PIN first to switch execution mode.');
+      return;
+    }
+    setBrokerSwitchMsg(null);
+    try {
+      const res = await api.switchBrokerMode({
+        is_live_broker_routing: goLive,
+        pin: brokerPin.trim(),
+        acknowledged_risks: brokerAck,
+      });
+      setBrokerPin('');
+      setBrokerSwitchMsg(res.message || 'Mode updated');
+      await Promise.all([loadOptionsPortfolio(), loadBrokerReadiness()]);
+    } catch (err: any) {
+      setBrokerSwitchMsg(err?.message || 'Could not switch mode');
+    }
+  };
 
   const loadAdminUsers = async () => {
     if (!isOwnerDemo) return;
@@ -184,6 +222,7 @@ export const SettingsView: React.FC = () => {
     loadOptionsPortfolio();
     if (isOwnerDemo) {
       loadAdminUsers();
+      loadBrokerReadiness();
     }
   }, [isOwnerDemo]);
 
@@ -682,6 +721,87 @@ export const SettingsView: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            {/* Angel One Live Trading Readiness & PIN-Locked Paper <-> Live Switch */}
+            <div className="p-5 rounded-2xl bg-slate-900/80 border border-amber-500/25 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    Angel One Live Trading Readiness &amp; Pre-Check
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        readiness?.is_live_broker_routing
+                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      }`}
+                    >
+                      {readiness?.is_live_broker_routing ? 'LIVE ORDERS' : 'PAPER SANDBOX'}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Verify Angel One TOTP health, NSE lot sizes, and Vault PIN before Paper ↔ Live switch
+                  </p>
+                </div>
+                <button
+                  onClick={loadBrokerReadiness}
+                  disabled={readinessLoading}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 cursor-pointer disabled:opacity-50"
+                >
+                  {readinessLoading ? 'Checking...' : 'Run Pre-Check'}
+                </button>
+              </div>
+
+              {readiness?.checks && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {readiness.checks.map((c: any) => (
+                    <div
+                      key={c.key}
+                      className={`p-3 rounded-xl border text-xs ${
+                        c.ok
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                          : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                      }`}
+                    >
+                      <div className="font-bold flex items-center justify-between">
+                        <span>{c.label}</span>
+                        <span>{c.ok ? 'READY' : 'PENDING'}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-300 mt-1">{c.detail}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
+                <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={brokerAck}
+                    onChange={(e) => setBrokerAck(e.target.checked)}
+                    className="rounded border-white/20"
+                  />
+                  <span>I verified TOTP, NSE lot sizes &amp; risk limits</span>
+                </label>
+                <input
+                  type="password"
+                  value={brokerPin}
+                  onChange={(e) => setBrokerPin(e.target.value)}
+                  placeholder="Vault PIN"
+                  className="w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-xs text-white"
+                />
+                <button
+                  onClick={() => handleSwitchBrokerMode(!readiness?.is_live_broker_routing)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                    readiness?.is_live_broker_routing
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  }`}
+                >
+                  {readiness?.is_live_broker_routing ? 'Switch to PAPER' : 'Switch to LIVE'}
+                </button>
+              </div>
+              {brokerSwitchMsg && <p className="text-xs text-amber-300">{brokerSwitchMsg}</p>}
             </div>
           </div>
         )}

@@ -1191,6 +1191,31 @@ export const api = {
     }
     return res.json();
   },
+
+  async getBrokerReadiness(): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/options/broker/readiness`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to check broker readiness');
+    }
+    return res.json();
+  },
+
+  async switchBrokerMode(payload: {
+    is_live_broker_routing: boolean;
+    pin: string;
+    acknowledged_risks: boolean;
+  }): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/options/broker/switch-mode`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to switch broker mode');
+    }
+    return res.json();
+  },
 };
 
 

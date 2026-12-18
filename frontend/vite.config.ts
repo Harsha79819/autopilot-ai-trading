@@ -6,9 +6,19 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          icons: ['lucide-react'],
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/lucide-react')) {
+            return 'icons';
+          }
+          if (id.includes('/src/components/modals/') || id.includes('/src/components/chat/') || id.includes('/src/components/voice/') || id.includes('/src/components/backtest/')) {
+            return 'modals-bundle';
+          }
+          if (id.includes('/src/components/dashboard/') || id.includes('/src/components/scanner/')) {
+            return 'dashboard-bundle';
+          }
         },
       },
     },
