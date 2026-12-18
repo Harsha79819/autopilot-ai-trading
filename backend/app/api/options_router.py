@@ -1012,7 +1012,7 @@ def get_broker_readiness(
     """Pre-flight readiness checklist for Angel One TOTP, NSE lot sizes, and Paper <-> Live safety."""
     import time as _time
     from backend.app.config import settings
-    from backend.app.market_data.smartapi_provider import market_provider
+    from backend.app.market_data import market_provider
     from backend.app.services.options_engine import OptionsEngine, SUPPORTED_UNDERLYINGS
 
     portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
@@ -1267,6 +1267,7 @@ def run_options_30day_backtest(
     cap_pct = float(preset["max_capital_pct"])
 
     prev_close = None
+    prev_move_pct = 0.0
     for idx, row in rows.iterrows():
         o = float(row["Open"])
         h = float(row["High"])
@@ -1276,22 +1277,33 @@ def run_options_30day_backtest(
 
         if prev_close is None or prev_close <= 0:
             prev_close = c
+            prev_move_pct = (c - o) / max(o, 1.0)
             equity_curve.append({"date": date_str, "equity": round(equity, 2)})
             continue
 
         day_move_pct = (c - o) / max(o, 1.0)
         intraday_range_pct = (h - l) / max(o, 1.0)
-        prev_close = c
 
-        # Skip dead sideways days (<0.25% move) just like live AI signal filter
-        if abs(day_move_pct) < 0.0025:
+        # Predict direction from PRIOR session momentum (no hindsight bias!)
+        signal_move = prev_move_pct
+        prev_close = c
+        prev_move_pct = day_move_pct
+
+        # Skip dead sideways prior days (<0.20% move)
+        if abs(signal_move) < 0.0020:
             equity_curve.append({"date": date_str, "equity": round(equity, 2)})
             continue
 
-        # Approximate option delta leverage (~18x on ATM intraday swing)
-        opt_type = "CE" if day_move_pct > 0 else "PE"
-        favorable_opt_pct = max(0.0, intraday_range_pct * 16.0)
-        adverse_opt_pct = max(0.0, ((o - l) if opt_type == "CE" else (h - o)) / max(o, 1.0) * 16.0)
+        opt_type = "CE" if signal_move > 0 else "PE"
+        # Favorable vs adverse move during today's session relative to our chosen direction
+        if opt_type == "CE":
+            favorable_opt_pct = max(0.0, (h - o) / max(o, 1.0) * 16.0)
+            adverse_opt_pct = max(0.0, (o - l) / max(o, 1.0) * 16.0)
+            close_opt_pct = (c - o) / max(o, 1.0) * 16.0
+        else:
+            favorable_opt_pct = max(0.0, (o - l) / max(o, 1.0) * 16.0)
+            adverse_opt_pct = max(0.0, (h - o) / max(o, 1.0) * 16.0)
+            close_opt_pct = (o - c) / max(o, 1.0) * 16.0
 
         deployed = min(max(equity * cap_pct, min(equity, 3500.0)), equity - 40.0)
         if deployed < 1000.0:
@@ -1303,11 +1315,11 @@ def run_options_30day_backtest(
         elif favorable_opt_pct >= trail_act:
             raw_ret = min(0.60, max(0.08, favorable_opt_pct * (1.0 - trail_give)))
             reason = "TRAILING_STOP_HIT"
-        elif favorable_opt_pct >= BREAKEVEN_LOCK_PCT:
-            raw_ret = 0.02
+        elif favorable_opt_pct >= BREAKEVEN_LOCK_PCT and close_opt_pct < 0.01:
+            raw_ret = 0.01
             reason = "BREAKEVEN_LOCK"
         else:
-            raw_ret = max(-sl_pct, min(0.35, abs(day_move_pct) * 12.0 - 0.04))
+            raw_ret = max(-sl_pct, min(0.40, close_opt_pct - 0.02))
             reason = "INTRADAY_SQUARE_OFF"
 
         net_pnl = round(deployed * raw_ret - 48.0, 2)
