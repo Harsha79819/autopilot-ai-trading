@@ -719,7 +719,7 @@ class DailySchedulerWorker:
         windows = (
             [(time(9, 55), time(12, 5)), (time(17, 55), time(21, 35))]
             if is_weekend
-            else [(time(8, 55), time(10, 5)), (time(15, 5), time(16, 35)), (time(18, 55), time(21, 35))]
+            else [(time(8, 50), time(10, 5)), (time(15, 5), time(16, 35)), (time(18, 55), time(21, 35))]
         )
         return any(start <= t <= end for start, end in windows)
 
@@ -745,5 +745,5 @@ class DailySchedulerWorker:
             await asyncio.sleep(self.poll_interval)
 
 
-# Global singleton instance
-daily_scheduler_worker = DailySchedulerWorker(poll_interval_seconds=60)
+# Global singleton instance (20s poll for sharp on-time Telegram delivery)
+daily_scheduler_worker = DailySchedulerWorker(poll_interval_seconds=20)

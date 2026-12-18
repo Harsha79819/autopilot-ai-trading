@@ -79,9 +79,8 @@ class WhatsAppAlertService:
         strat_badge = "🛡️ Hedged Spread" if strategy != "NAKED" else "⚡ 1-Lot Naked Buy"
 
         return (
-            f"⚡ *AutoPilot AI Telemetry | Real-Time Execution Alert* 🟢\n"
+            f"🟪 [OPTIONS DESK] • NEW ORDER 🟢\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"⚡ *New Autonomous Options Order Executed* 🟢\n"
             f"📌 *Strategy:* {strat_badge}\n\n"
             f"📊 *Underlying:* *{underlying}* ({opt_name} @ {strike_fmt})\n"
             f"🏷️ *Contract:* `{symbol}`\n"
@@ -89,12 +88,11 @@ class WhatsAppAlertService:
             f"📦 *Lot Size:* {quantity} shares (1 Lot)\n"
             f"💼 *Capital Deployed:* ₹{margin:,.2f}\n\n"
             f"🎯 *Profit Target (+40%):* ₹{target:.2f} (+₹{target_gain_rs:,.2f} projected gain)\n"
-            f"🛑 *Stop-Loss Protection (-20%):* ₹{stop_loss:.2f} (max risk: -₹{sl_risk_rs:,.2f})\n\n"
+            f"🛑 *Stop-Loss Protection (-12%):* ₹{stop_loss:.2f} (max risk: -₹{sl_risk_rs:,.2f})\n\n"
             f"💡 *AI Thesis:* {reason}\n"
             f"⏰ *Timestamp:* {time_str}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🛡️ _Autonomous Risk Rule: Mandatory EOD square-off at 15:10 IST. Zero overnight exposure._\n"
-            f"🎧 _Audio briefing attached below._"
+            f"🛡️ _Autonomous Risk Rule: Mandatory EOD square-off at 15:10 IST._"
         )
 
     @classmethod
@@ -122,16 +120,15 @@ class WhatsAppAlertService:
             "MANUAL_EXIT": "👤 User Initiated Manual Exit"
         }.get(exit_reason, exit_reason)
 
-        header = "Options Profit Booked 💰" if is_profit else "Stop-Loss Capital Shield 🛡️"
-        pnl_badge = f"🟢 *Realized Net Profit:* +₹{realized_pnl:,.2f} (+{return_pct:.1f}%)" if is_profit else f"🔴 *Realized Net Outcome:* -₹{abs(realized_pnl):,.2f} ({return_pct:.1f}%)"
+        header = "🟢 PROFIT BOOKED 💰" if is_profit else "🔴 LOSS CLOSED 🛡️"
+        pnl_badge = f"🟢 *PROFIT:* +₹{realized_pnl:,.2f} (+{return_pct:.1f}%)" if is_profit else f"🔴 *LOSS:* -₹{abs(realized_pnl):,.2f} ({return_pct:.1f}%)"
 
         entry_line = f"📥 *Entry Fill:* ₹{entry_price:.2f}\n" if entry_price is not None else ""
         bal_line = f"💼 *Available Cash Balance:* ₹{current_balance:,.2f}\n" if current_balance else ""
 
         return (
-            f"⚡ *AutoPilot AI Telemetry | Real-Time Execution Alert* 📊\n"
+            f"🟪 [OPTIONS DESK] • {header}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"{icon} *{header}*\n\n"
             f"📊 *Contract:* `{symbol}`\n"
             f"{entry_line}"
             f"📤 *Exit Fill Price:* ₹{exit_price:.2f}\n"
@@ -139,10 +136,8 @@ class WhatsAppAlertService:
             f"📋 *Trigger Reason:* {reason_display}\n"
             f"{bal_line}"
             f"⏰ *Timestamp:* {time_str}\n"
-            f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"✅ _Capital and realized gains credited immediately to trading balance._\n"
-            f"🎧 _Audio briefing attached below._"
+            f"🌐 *Terminal:* https://autopilot-ai-trading.onrender.com\n"
+            f"━━━━━━━━━━━━━━━━━━"
         )
 
     @classmethod
@@ -156,15 +151,12 @@ class WhatsAppAlertService:
         """Format a trailing stop loss elevation alert in professional English."""
         time_str = cls.get_ist_time_str()
         return (
-            f"⚡ *AutoPilot AI Telemetry | Dynamic Risk Adjustment* 📈\n"
+            f"🟪 [OPTIONS DESK] • 🟡 TRAILING SL RAISED 📈\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"🟡 *Trailing Stop Floor Elevated (Profit Locked)* 📈\n\n"
             f"⚡ *Contract:* `{symbol}`\n"
             f"🚀 *Current Market Premium:* ₹{current_premium:.2f} (+{profit_pct:.1f}% gain)\n"
-            f"🔒 *Elevated Stop-Loss Floor:* ₹{new_sl:.2f}\n\n"
-            f"⏰ *Timestamp:* {time_str}\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"💡 _85% peak profit lock rule active. Downside locked regardless of volatility._"
+            f"🔒 *Elevated Stop-Loss Floor:* ₹{new_sl:.2f}\n"
+            f"⏰ *Timestamp:* {time_str}"
         )
 
     @classmethod
@@ -211,7 +203,7 @@ class WhatsAppAlertService:
         sl_str = f"₹{stop_loss:.2f} (-2.0% SL)" if stop_loss else "Autonomous Dynamic SL"
         tp_str = f"₹{take_profit:.2f} (+4.0% TP)" if take_profit else "Trailing Runner"
         return (
-            f"📈 *AutoPilot AI Telemetry | Equity Execution Order* 🟢\n"
+            f"🟦 [MAIN DESK] • NEW EQUITY ORDER 🟢\n"
             f"━━━━━━━━━━━━━━━━━━\n"
             f"📊 *Symbol:* *{symbol}* ({quantity} shares)\n"
             f"💵 *Entry Fill Price:* ₹{price:.2f}\n"
@@ -219,10 +211,7 @@ class WhatsAppAlertService:
             f"🛑 *Stop-Loss Protection:* {sl_str}\n"
             f"🎯 *Take Profit Target:* {tp_str}\n"
             f"💡 *Thesis:* {reason}\n"
-            f"⏰ *Timestamp:* {time_str}\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"🛡️ _Disciplined algorithmic swing strategy active._\n"
-            f"🎧 _Audio briefing attached below._"
+            f"⏰ *Timestamp:* {time_str}"
         )
 
     @classmethod
@@ -240,25 +229,21 @@ class WhatsAppAlertService:
         is_profit = realized_pnl >= 0
         icon = "🎉" if is_profit else "🛑"
         time_str = cls.get_ist_time_str()
-        header = "Equity Profit Booked 💰" if is_profit else "Equity Position Closed 🛡️"
-        pnl_badge = f"🟢 *Net Realized Profit:* +₹{realized_pnl:,.2f} (+{return_pct:.2f}%)" if is_profit else f"🔴 *Realized Outcome:* -₹{abs(realized_pnl):,.2f} ({return_pct:.2f}%)"
+        header = "🟢 PROFIT BOOKED 💰" if is_profit else "🔴 LOSS CLOSED 🛡️"
+        pnl_badge = f"🟢 *PROFIT:* +₹{realized_pnl:,.2f} (+{return_pct:.2f}%)" if is_profit else f"🔴 *LOSS:* -₹{abs(realized_pnl):,.2f} ({return_pct:.2f}%)"
 
         buy_line = f"📥 *Entry Fill:* ₹{buy_price:.2f}\n" if buy_price is not None else ""
 
         return (
-            f"⚡ *AutoPilot AI Telemetry | Equity Execution Closed* 📊\n"
+            f"🟦 [MAIN DESK] • {header}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
-            f"{icon} *{header}*\n\n"
             f"📊 *Symbol:* *{symbol}* ({quantity} shares)\n"
             f"{buy_line}"
             f"📤 *Exit Fill Price:* ₹{exit_price:.2f}\n"
             f"{pnl_badge}\n\n"
             f"📋 *Reason:* {reason}\n"
             f"⏰ *Timestamp:* {time_str}\n"
-            f"🌐 *Institutional Terminal:* https://autopilot-ai-trading.onrender.com\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"💡 _Net funds credited to primary equity cash balance._\n"
-            f"🎧 _Audio briefing attached below._"
+            f"🌐 *Terminal:* https://autopilot-ai-trading.onrender.com"
         )
 
     @classmethod
