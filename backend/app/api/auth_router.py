@@ -590,3 +590,60 @@ def enter_via_support_code(payload: SupportAccessEnterRequest, db: Session = Dep
 
     access_token = create_access_token(target_user.id, expires_delta=timedelta(minutes=15))
     return Token(access_token=access_token, token_type="bearer", user=UserResponse.model_validate(target_user))
+
+
+@router.get("/admin/users")
+def list_registered_users_directory(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Owner-only directory of registered users (AP-XXXX), last session IST, and trade counts."""
+    if (current_user.email or "").strip().lower() != "demo@autopilot.ai":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Owner access required.")
+
+    from backend.app.models.options_models import OptionsPortfolio, OptionTrade
+    from backend.app.models.trade import Trade
+
+    users = db.query(User).order_by(User.id.asc()).all()
+    now_utc = datetime.utcnow()
+    directory = []
+    for u in users:
+        last_sess = (
+            db.query(UserSessionLog)
+            .filter(UserSessionLog.user_id == u.id)
+            .order_by(UserSessionLog.created_at.desc())
+            .first()
+        )
+        opt_port = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == u.id).first()
+        opt_count = (
+            db.query(OptionTrade).filter(OptionTrade.portfolio_id == opt_port.id).count()
+            if opt_port
+            else 0
+        )
+        eq_port = db.query(Portfolio).filter(Portfolio.user_id == u.id).first()
+        eq_count = (
+            db.query(Trade).filter(Trade.portfolio_id == eq_port.id).count()
+            if eq_port
+            else 0
+        )
+        is_online = bool(
+            last_sess
+            and last_sess.event_type == "LOGIN"
+            and last_sess.logout_time is None
+            and (now_utc - last_sess.created_at).total_seconds() < 7200
+        )
+        directory.append({
+            "id": u.id,
+            "public_user_id": u.public_user_id,
+            "email": u.email,
+            "full_name": u.full_name or u.email.split("@")[0],
+            "created_at_ist": to_ist_datetime(u.created_at).strftime("%d-%b-%Y %I:%M %p IST") if u.created_at else None,
+            "last_event": last_sess.event_type if last_sess else "NEVER",
+            "last_seen_ist": to_ist_datetime(last_sess.created_at).strftime("%d-%b %I:%M %p IST") if last_sess and last_sess.created_at else "-",
+            "last_duration_minutes": last_sess.duration_minutes if last_sess else None,
+            "is_online": is_online,
+            "options_trades_count": opt_count,
+            "equity_trades_count": eq_count,
+        })
+
+    return {"total_users": len(directory), "users": directory}

@@ -59,6 +59,44 @@ export const SettingsView: React.FC = () => {
   const [supportMsg, setSupportMsg] = useState<string | null>(null);
   const [weeklyPdfBusy, setWeeklyPdfBusy] = useState(false);
   const [weeklyPdfMsg, setWeeklyPdfMsg] = useState<string | null>(null);
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [adminUsers, setAdminUsers] = useState<any[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+
+  const loadAdminUsers = async () => {
+    if (!isOwnerDemo) return;
+    setUsersLoading(true);
+    try {
+      const res = await api.getAdminUsersDirectory();
+      setAdminUsers(res.users || []);
+    } catch {
+      // ignore
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const handleRestoreBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRestoreBusy(true);
+    setRestoreMsg(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await api.restoreTelegramBackup(parsed);
+      setRestoreMsg(
+        `Restored ${res.restored_trades} trades (skipped ${res.skipped_duplicates} existing). Options Cash: ${formatINR(res.options_cash_balance)}`
+      );
+      await loadOptionsPortfolio();
+    } catch (err: any) {
+      setRestoreMsg(`Restore failed: ${err?.message || 'Invalid backup JSON'}`);
+    } finally {
+      setRestoreBusy(false);
+      e.target.value = '';
+    }
+  };
 
   const loadOptionsPortfolio = async () => {
     try {
@@ -144,7 +182,10 @@ export const SettingsView: React.FC = () => {
 
   useEffect(() => {
     loadOptionsPortfolio();
-  }, []);
+    if (isOwnerDemo) {
+      loadAdminUsers();
+    }
+  }, [isOwnerDemo]);
 
   const handleToggleOptAutopilot = async () => {
     if (!optPortfolio) return;
@@ -555,6 +596,95 @@ export const SettingsView: React.FC = () => {
           )}
           {supportMsg && <p className="text-xs text-cyan-300">{supportMsg}</p>}
         </div>
+
+        {/* Owner-Only: 1-Click Backup Restore & User Activity Directory */}
+        {isOwnerDemo && (
+          <div className="space-y-4">
+            {/* 1-Click Restore from Telegram Backup JSON */}
+            <div className="p-5 rounded-2xl bg-slate-900/80 border border-indigo-500/25 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">1-Click Restore from Telegram Backup (.json)</h3>
+                  <p className="text-xs text-slate-400">
+                    Upload your daily Telegram JSON backup to restore balances &amp; missing trades without duplicates
+                  </p>
+                </div>
+                <label className="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 cursor-pointer">
+                  {restoreBusy ? 'Restoring...' : 'Upload Backup JSON'}
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleRestoreBackupFile}
+                    disabled={restoreBusy}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {restoreMsg && <p className="text-xs text-emerald-300">{restoreMsg}</p>}
+            </div>
+
+            {/* Owner-Only User Activity & Session Directory (AP-XXXX) */}
+            <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-white">Registered Users &amp; Session Activity ({adminUsers.length})</h3>
+                  <p className="text-xs text-slate-400">
+                    Privacy-safe overview: User ID, online status, last IST login/logout &amp; trade counts
+                  </p>
+                </div>
+                <button
+                  onClick={loadAdminUsers}
+                  disabled={usersLoading}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 cursor-pointer disabled:opacity-50"
+                >
+                  {usersLoading ? 'Refreshing...' : 'Refresh'}
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="text-slate-400 border-b border-white/10">
+                      <th className="py-2 pr-3">User ID</th>
+                      <th className="py-2 pr-3">Account</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 pr-3">Last Seen (IST)</th>
+                      <th className="py-2 pr-3 text-right">F&amp;O / Equity Trades</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {adminUsers.map((u) => (
+                      <tr key={u.id} className="text-slate-200">
+                        <td className="py-2 pr-3 font-mono font-bold text-cyan-300">{u.public_user_id}</td>
+                        <td className="py-2 pr-3">
+                          <div className="font-semibold">{u.full_name}</div>
+                          <div className="text-[11px] text-slate-400">{u.email}</div>
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              u.is_online
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : 'bg-slate-800 text-slate-400 border border-white/10'
+                            }`}
+                          >
+                            {u.is_online ? 'ONLINE' : u.last_event || 'OFFLINE'}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3 text-slate-300">
+                          {u.last_seen_ist}
+                          {u.last_duration_minutes != null ? ` (${u.last_duration_minutes}m)` : ''}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono">
+                          {u.options_trades_count} / {u.equity_trades_count}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Reset Capital Option */}
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 flex items-center justify-between">

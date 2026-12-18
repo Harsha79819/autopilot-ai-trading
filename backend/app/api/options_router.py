@@ -868,6 +868,136 @@ def send_weekly_pdf_telegram(
     return res
 
 
+class BackupRestoreRequest(BaseModel):
+    backup_date_ist: Optional[str] = None
+    options_portfolio: Optional[Dict[str, Any]] = None
+    options_trades: Optional[List[Dict[str, Any]]] = None
+    main_portfolio: Optional[Dict[str, Any]] = None
+    restore_balances: bool = True
+
+
+@router.post("/audit/restore-backup")
+def restore_from_telegram_backup(
+    payload: BackupRestoreRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Restore Options/Main portfolio balances and missing OptionTrades from a Telegram JSON backup."""
+    import re
+    from datetime import datetime
+    from backend.app.services.options_engine import OptionsEngine
+    from backend.app.models.portfolio import Portfolio
+    from backend.app.models.audit_log import AuditLog
+
+    opt_port = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    main_port = db.query(Portfolio).filter(Portfolio.user_id == current_user.id).first()
+
+    if payload.restore_balances and payload.options_portfolio:
+        op = payload.options_portfolio
+        if op.get("cash_balance") is not None:
+            opt_port.cash_balance = round(float(op["cash_balance"]), 2)
+        if op.get("profit_vault_locked") is not None:
+            opt_port.profit_vault_locked = round(float(op["profit_vault_locked"]), 2)
+        if op.get("realized_pnl") is not None:
+            opt_port.realized_pnl = round(float(op["realized_pnl"]), 2)
+        if op.get("total_fees") is not None:
+            opt_port.total_fees = round(float(op["total_fees"]), 2)
+
+    if payload.restore_balances and main_port and payload.main_portfolio:
+        mp = payload.main_portfolio
+        if mp.get("cash_balance") is not None:
+            main_port.cash_balance = round(float(mp["cash_balance"]), 2)
+        if mp.get("realized_pnl") is not None:
+            main_port.realized_pnl = round(float(mp["realized_pnl"]), 2)
+
+    existing_trades = db.query(OptionTrade).filter(OptionTrade.portfolio_id == opt_port.id).all()
+    existing_keys = {
+        (
+            t.symbol,
+            t.exit_time.isoformat()[:19] if t.exit_time else "",
+            round(float(t.entry_premium or 0.0), 2),
+            round(float(t.exit_premium or 0.0), 2),
+        )
+        for t in existing_trades
+    }
+
+    restored_count = 0
+    skipped_count = 0
+    for item in (payload.options_trades or []):
+        sym = str(item.get("symbol") or "").strip().upper()
+        if not sym:
+            continue
+        exit_iso = str(item.get("exit_time") or "")
+        entry_iso = str(item.get("entry_time") or "")
+        entry_p = round(float(item.get("entry_premium") or 0.0), 2)
+        exit_p = round(float(item.get("exit_premium") or 0.0), 2)
+        dedup_key = (sym, exit_iso[:19], entry_p, exit_p)
+        if dedup_key in existing_keys:
+            skipped_count += 1
+            continue
+
+        m = re.search(r"(\d+(?:\.\d+)?)(CE|PE)$", sym)
+        strike_val = float(m.group(1)) if m else 0.0
+        opt_type = m.group(2) if m else "CE"
+        qty = int(item.get("quantity") or 1)
+        try:
+            entry_dt = datetime.fromisoformat(entry_iso.replace("Z", "+00:00")).replace(tzinfo=None) if entry_iso else datetime.utcnow()
+        except Exception:
+            entry_dt = datetime.utcnow()
+        try:
+            exit_dt = datetime.fromisoformat(exit_iso.replace("Z", "+00:00")).replace(tzinfo=None) if exit_iso else datetime.utcnow()
+        except Exception:
+            exit_dt = datetime.utcnow()
+
+        pnl_val = round(float(item.get("realized_pnl") or 0.0), 2)
+        fees_val = round(float(item.get("fees") or 0.0), 2)
+        ret_pct = round(((exit_p - entry_p) / entry_p * 100.0), 2) if entry_p > 0 else 0.0
+
+        db.add(
+            OptionTrade(
+                portfolio_id=opt_port.id,
+                symbol=sym,
+                underlying=str(item.get("underlying") or "NIFTY").upper(),
+                strike_price=strike_val,
+                option_type=opt_type,
+                expiry_date="RESTORED",
+                lot_size=qty,
+                quantity=qty,
+                entry_premium=entry_p,
+                exit_premium=exit_p,
+                realized_pnl=pnl_val,
+                gross_pnl=round(pnl_val + fees_val, 2),
+                net_pnl=pnl_val,
+                return_pct=ret_pct,
+                fees=fees_val,
+                entry_time=entry_dt,
+                exit_time=exit_dt,
+                exit_reason=str(item.get("exit_reason") or "RESTORED_BACKUP"),
+                trade_notes=f"Restored from backup ({payload.backup_date_ist or 'JSON'})",
+            )
+        )
+        existing_keys.add(dedup_key)
+        restored_count += 1
+
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            event_type="BACKUP_RESTORED",
+            symbol=None,
+            decision="EXECUTED",
+            reason=f"Restored {restored_count} option trades (skipped {skipped_count} existing) from backup.",
+        )
+    )
+    db.commit()
+    return {
+        "success": True,
+        "restored_trades": restored_count,
+        "skipped_duplicates": skipped_count,
+        "options_cash_balance": opt_port.cash_balance,
+        "vault_balance": getattr(opt_port, "profit_vault_locked", 0.0),
+    }
+
+
 class RiskModeUpdateRequest(BaseModel):
     risk_mode: str = Field(..., description="SAFE_GUARD, BALANCED, or AGGRESSIVE")
     pin: str = Field(..., min_length=4, max_length=20, description="Vault Security PIN required")

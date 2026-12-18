@@ -1170,6 +1170,27 @@ export const api = {
     a.remove();
     URL.revokeObjectURL(url);
   },
+
+  async restoreTelegramBackup(backupJson: any): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/options/audit/restore-backup`, {
+      method: 'POST',
+      body: JSON.stringify(backupJson),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to restore backup');
+    }
+    return res.json();
+  },
+
+  async getAdminUsersDirectory(): Promise<{ total_users: number; users: any[] }> {
+    const res = await authFetch(`${BASE_URL}/auth/admin/users`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to fetch user directory');
+    }
+    return res.json();
+  },
 };
 
 
