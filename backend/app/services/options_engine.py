@@ -1557,6 +1557,11 @@ class OptionsEngine:
             }
 
         stats: Dict[str, Dict[str, Any]] = {}
+        hour_stats: Dict[int, Dict[str, Any]] = {}
+        dir_stats: Dict[str, Dict[str, Any]] = {
+            "CE": {"trades": 0, "wins": 0, "net_pnl": 0.0},
+            "PE": {"trades": 0, "wins": 0, "net_pnl": 0.0},
+        }
         sl_losses = 0.0
         sl_count = 0
         wins = 0
@@ -1585,6 +1590,21 @@ class OptionsEngine:
             elif pnl < 0:
                 row["losses"] += 1
             row["net_pnl"] = round(row["net_pnl"] + pnl, 2)
+
+            # Time-of-day (IST hour) & Direction (CE/PE) Win/Loss DNA
+            opt_t = (t.option_type or "CE").upper()
+            if opt_t in dir_stats:
+                dir_stats[opt_t]["trades"] += 1
+                if pnl > 0:
+                    dir_stats[opt_t]["wins"] += 1
+                dir_stats[opt_t]["net_pnl"] = round(dir_stats[opt_t]["net_pnl"] + pnl, 2)
+            if t.entry_time:
+                ist_h = to_ist_datetime(t.entry_time).hour
+                hrow = hour_stats.setdefault(ist_h, {"hour_ist": ist_h, "trades": 0, "wins": 0, "net_pnl": 0.0})
+                hrow["trades"] += 1
+                if pnl > 0:
+                    hrow["wins"] += 1
+                hrow["net_pnl"] = round(hrow["net_pnl"] + pnl, 2)
 
         learning_adjustments: Dict[str, float] = {}
         active_penalties: Dict[str, float] = {}
@@ -1643,6 +1663,28 @@ class OptionsEngine:
                 f"Stop-Loss Leakage: {sl_count} SL exits cost ₹{abs(sl_losses):,.0f}. Keep 90–180s SL bounce wait + anti-countertrend filter active so PE is not bought in rising markets."
             )
 
+        blocked_hours: List[int] = []
+        golden_hours: List[int] = []
+        for h, hrow in sorted(hour_stats.items()):
+            h_cnt = hrow["trades"]
+            h_wr = round((hrow["wins"] / h_cnt) * 100.0, 1) if h_cnt > 0 else 0.0
+            hrow["win_rate_pct"] = h_wr
+            if h_cnt >= 3 and h_wr <= 25.0 and hrow["net_pnl"] < 0:
+                blocked_hours.append(h)
+            elif h_cnt >= 2 and h_wr >= 65.0 and hrow["net_pnl"] > 0:
+                golden_hours.append(h)
+
+        if blocked_hours:
+            hrs_lbl = ", ".join(f"{h:02d}:00 IST" for h in blocked_hours)
+            recommendations.append(
+                f"Toxic Hour Shield: {hrs_lbl} showed <=25% win rate historically — AutoPilot automatically pauses new entries during those hours."
+            )
+        if golden_hours:
+            gh_lbl = ", ".join(f"{h:02d}:00 IST" for h in golden_hours)
+            recommendations.append(
+                f"Golden Profit Window: {gh_lbl} delivered >=65% historical win rate."
+            )
+
         return {
             "total_trades": total,
             "wins": wins,
@@ -1653,6 +1695,10 @@ class OptionsEngine:
             "learning_adjustments": learning_adjustments,
             "active_penalties": active_penalties,
             "active_boosts": active_boosts,
+            "blocked_hours": blocked_hours,
+            "golden_hours": golden_hours,
+            "direction_dna": dir_stats,
+            "hourly_dna": [hour_stats[h] for h in sorted(hour_stats)],
             "top_winners": top_winners[:5],
             "top_losers": top_losers[:5],
             "recommendations": recommendations,
@@ -1911,6 +1957,12 @@ class OptionsEngine:
 
         # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately with AI learning adjustments
         insights = cls.get_options_ai_insights(db, user_id)
+        if now_ist.hour in (insights.get("blocked_hours") or []):
+            return {
+                "status": "TOXIC_HOUR_SHIELD",
+                "reason": f"AI Win/Loss DNA paused entries during {now_ist.hour:02d}:00 IST (historically <=25% win rate).",
+                "exits": exits,
+            }
         learning_adj = insights.get("learning_adjustments") or {}
         best = None
         cached_pick = cls._prescan_cache
