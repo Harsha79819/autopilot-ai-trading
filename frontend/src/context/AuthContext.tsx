@@ -7,6 +7,8 @@ interface User {
   email: string;
   full_name?: string;
   is_active: boolean;
+  plan_tier?: string;
+  plan_days_left?: number;
 }
 
 interface AuthContextType {

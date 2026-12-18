@@ -1216,6 +1216,50 @@ export const api = {
     }
     return res.json();
   },
+
+  async updateUserPlan(targetUserId: number, plan_tier: string, days: number): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/auth/admin/users/${targetUserId}/plan`, {
+      method: 'POST',
+      body: JSON.stringify({ plan_tier, days }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to update user plan');
+    }
+    return res.json();
+  },
+
+  async getTelegramLinkInfo(): Promise<{
+    bot_username: string;
+    public_user_id: string;
+    deep_link: string;
+    linked: boolean;
+    masked_chat_id: string;
+  }> {
+    const res = await authFetch(`${BASE_URL}/options/telegram/link-info`);
+    if (!res.ok) throw new Error('Failed to load Telegram link info');
+    return res.json();
+  },
+
+  async syncTelegramClientLink(): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/options/telegram/sync-link`, { method: 'POST' });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to verify Telegram link');
+    }
+    return res.json();
+  },
+
+  async runOptionsBacktest(symbol = 'NIFTY', days = 30, riskMode = 'SAFE_GUARD'): Promise<any> {
+    const res = await authFetch(
+      `${BASE_URL}/options/backtest?symbol=${encodeURIComponent(symbol)}&days=${days}&risk_mode=${encodeURIComponent(riskMode)}`
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Backtest failed');
+    }
+    return res.json();
+  },
 };
 
 

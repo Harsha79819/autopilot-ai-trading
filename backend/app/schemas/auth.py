@@ -32,7 +32,14 @@ class UserResponse(BaseModel):
     email: str
     full_name: Optional[str] = None
     is_active: bool
+    plan_tier: Optional[str] = "TRIAL"
+    plan_days_left: Optional[int] = 7
     created_at: datetime
+
+
+class PlanUpdateRequest(BaseModel):
+    plan_tier: str = Field(..., description="TRIAL or PRO")
+    days: int = Field(30, ge=1, le=3650)
 
 
 class SupportAccessEnterRequest(BaseModel):

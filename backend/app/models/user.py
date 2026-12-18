@@ -1,5 +1,5 @@
 """User model for authentication and data isolation."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from backend.app.database import Base
@@ -15,11 +15,22 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     support_code = Column(String(20), nullable=True)
     support_code_expires_at = Column(DateTime, nullable=True)
+    plan_tier = Column(String(20), default="TRIAL", nullable=False)
+    plan_expires_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     @property
     def public_user_id(self) -> str:
         return f"AP-{1000 + int(self.id or 0)}"
+
+    @property
+    def plan_days_left(self) -> int:
+        if (self.email or "").strip().lower() == "demo@autopilot.ai" or (self.plan_tier or "").upper() == "OWNER":
+            return 999
+        exp = self.plan_expires_at or ((self.created_at + timedelta(days=7)) if self.created_at else None)
+        if not exp:
+            return 7
+        return max(0, (exp - datetime.utcnow()).days)
 
     # Relationships for isolated user data
     portfolio = relationship("Portfolio", back_populates="user", uselist=False, cascade="all, delete-orphan")

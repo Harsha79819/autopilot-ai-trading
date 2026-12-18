@@ -77,6 +77,8 @@ def auto_migrate_columns():
         ("options_portfolios", "risk_mode", "VARCHAR(30) DEFAULT 'SAFE_GUARD'"),
         ("users", "support_code", "VARCHAR(20) DEFAULT NULL"),
         ("users", "support_code_expires_at", "DATETIME DEFAULT NULL" if IS_SQLITE else "TIMESTAMP DEFAULT NULL"),
+        ("users", "plan_tier", "VARCHAR(20) DEFAULT 'TRIAL'"),
+        ("users", "plan_expires_at", "DATETIME DEFAULT NULL" if IS_SQLITE else "TIMESTAMP DEFAULT NULL"),
     ]
     inspector = inspect(engine)
     table_names = set(inspector.get_table_names())
@@ -131,6 +133,8 @@ def init_db():
                 ("options_portfolios", "risk_mode"),
                 ("users", "support_code"),
                 ("users", "support_code_expires_at"),
+                ("users", "plan_tier"),
+                ("users", "plan_expires_at"),
             ]
             if expected_tables.issubset(existing_cols.keys()) and all(
                 col in existing_cols.get(tbl, set()) for tbl, col in required_cols

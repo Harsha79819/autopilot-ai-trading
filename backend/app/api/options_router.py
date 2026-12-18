@@ -1120,6 +1120,242 @@ def switch_broker_execution_mode(
     }
 
 
+def _resolve_platform_bot_token(db: Session, user_id: int) -> str:
+    """Resolve the shared @UltronTrading_bot token from env or owner portfolio."""
+    from backend.app.config import settings
+    from backend.app.utils.crypto import decrypt_secret
+
+    tok = (getattr(settings, "TELEGRAM_BOT_TOKEN", None) or "").strip()
+    if tok:
+        return tok
+    opt = (
+        db.query(OptionsPortfolio)
+        .filter(OptionsPortfolio.telegram_bot_token != "", OptionsPortfolio.telegram_bot_token.isnot(None))
+        .order_by((OptionsPortfolio.user_id == user_id).desc(), OptionsPortfolio.id.asc())
+        .first()
+    )
+    if opt and opt.telegram_bot_token:
+        return decrypt_secret(opt.telegram_bot_token)
+    return ""
+
+
+@router.get("/telegram/link-info")
+def get_telegram_link_info(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return 1-click @UltronTrading_bot deep link for this user's AP-XXXX ID."""
+    from backend.app.services.options_engine import OptionsEngine
+
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    chat_id = (getattr(portfolio, "telegram_chat_id", None) or "").strip()
+    pub_id = current_user.public_user_id
+    return {
+        "bot_username": "UltronTrading_bot",
+        "public_user_id": pub_id,
+        "deep_link": f"https://t.me/UltronTrading_bot?start={pub_id}",
+        "linked": bool(chat_id),
+        "masked_chat_id": f"...{chat_id[-4:]}" if len(chat_id) >= 4 else chat_id,
+    }
+
+
+@router.post("/telegram/sync-link")
+def sync_telegram_client_link(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Poll Telegram getUpdates for '/start AP-XXXX' and bind that chat_id to this user."""
+    import json
+    import urllib.request
+    from backend.app.services.options_engine import OptionsEngine
+    from backend.app.services.whatsapp_service import WhatsAppAlertService
+    from backend.app.utils.crypto import encrypt_secret
+
+    bot_token = _resolve_platform_bot_token(db, current_user.id)
+    if not bot_token:
+        raise HTTPException(status_code=503, detail="Platform Telegram Bot is not configured yet.")
+
+    pub_id = current_user.public_user_id.upper()
+    try:
+        url = f"https://api.telegram.org/bot{bot_token}/getUpdates?limit=80"
+        with urllib.request.urlopen(urllib.request.Request(url), timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Could not reach Telegram API: {e}")
+
+    matched_chat_id = None
+    for upd in reversed(data.get("result") or []):
+        msg = upd.get("message") or {}
+        text = str(msg.get("text") or "").strip().upper()
+        if pub_id in text:
+            matched_chat_id = str((msg.get("chat") or {}).get("id") or "").strip()
+            if matched_chat_id:
+                break
+
+    if not matched_chat_id:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No message found yet. Open @UltronTrading_bot and tap Start (or send '{pub_id}'), then click Verify Link.",
+        )
+
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    portfolio.telegram_chat_id = matched_chat_id
+    if not (portfolio.telegram_bot_token or "").strip():
+        portfolio.telegram_bot_token = encrypt_secret(bot_token)
+    portfolio.whatsapp_provider = "TELEGRAM_BOT"
+    portfolio.whatsapp_alerts_enabled = True
+    db.commit()
+
+    WhatsAppAlertService.send_telegram_message(
+        bot_token=bot_token,
+        chat_id=matched_chat_id,
+        message=(
+            f"AutoPilot AI Linked!\n"
+            f"User ID: {pub_id}\n"
+            f"Account: {current_user.email}\n"
+            f"You will now receive your own private Trade, Risk & Weekly PDF alerts here."
+        ),
+    )
+    return {
+        "success": True,
+        "linked": True,
+        "public_user_id": pub_id,
+        "masked_chat_id": f"...{matched_chat_id[-4:]}",
+        "message": f"Telegram linked successfully to {pub_id}!",
+    }
+
+
+@router.get("/backtest")
+def run_options_30day_backtest(
+    symbol: str = Query("NIFTY", description="Underlying index or F&O stock"),
+    days: int = Query(30, ge=7, le=90),
+    risk_mode: str = Query("SAFE_GUARD", description="SAFE_GUARD, BALANCED, or AGGRESSIVE"),
+    starting_capital: float = Query(20000.0, ge=5000.0, le=500000.0),
+    current_user: User = Depends(get_current_user),
+):
+    """Simulate 30-day F&O strategy performance using real NSE historical candles and Risk Presets."""
+    import yfinance as yf
+    from backend.app.services.options_engine import INDEX_YAHOO_TICKERS, RISK_PRESETS, BREAKEVEN_LOCK_PCT
+
+    sym = symbol.strip().upper()
+    mode = risk_mode.strip().upper()
+    preset = RISK_PRESETS.get(mode, RISK_PRESETS["SAFE_GUARD"])
+    ticker = INDEX_YAHOO_TICKERS.get(sym, f"{sym}.NS")
+
+    try:
+        df = yf.Ticker(ticker).history(period=f"{min(days + 15, 120)}d", interval="1d", auto_adjust=True)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Historical candle fetch failed: {e}")
+
+    if df is None or df.empty or len(df) < 5:
+        raise HTTPException(status_code=404, detail=f"Insufficient historical NSE candles for {sym}.")
+
+    rows = df.tail(days + 1)
+    equity = float(starting_capital)
+    peak_eq = equity
+    max_dd = 0.0
+    wins = 0
+    losses = 0
+    gross_win = 0.0
+    gross_loss = 0.0
+    equity_curve = []
+    sample_trades = []
+
+    sl_pct = float(preset["sl_pct"])
+    trail_act = float(preset["trailing_activation"])
+    trail_give = float(preset["trailing_giveback"])
+    cap_pct = float(preset["max_capital_pct"])
+
+    prev_close = None
+    for idx, row in rows.iterrows():
+        o = float(row["Open"])
+        h = float(row["High"])
+        l = float(row["Low"])
+        c = float(row["Close"])
+        date_str = idx.strftime("%d-%b") if hasattr(idx, "strftime") else str(idx)[:10]
+
+        if prev_close is None or prev_close <= 0:
+            prev_close = c
+            equity_curve.append({"date": date_str, "equity": round(equity, 2)})
+            continue
+
+        day_move_pct = (c - o) / max(o, 1.0)
+        intraday_range_pct = (h - l) / max(o, 1.0)
+        prev_close = c
+
+        # Skip dead sideways days (<0.25% move) just like live AI signal filter
+        if abs(day_move_pct) < 0.0025:
+            equity_curve.append({"date": date_str, "equity": round(equity, 2)})
+            continue
+
+        # Approximate option delta leverage (~18x on ATM intraday swing)
+        opt_type = "CE" if day_move_pct > 0 else "PE"
+        favorable_opt_pct = max(0.0, intraday_range_pct * 16.0)
+        adverse_opt_pct = max(0.0, ((o - l) if opt_type == "CE" else (h - o)) / max(o, 1.0) * 16.0)
+
+        deployed = min(max(equity * cap_pct, min(equity, 3500.0)), equity - 40.0)
+        if deployed < 1000.0:
+            break
+
+        if adverse_opt_pct >= sl_pct and favorable_opt_pct < BREAKEVEN_LOCK_PCT:
+            raw_ret = -sl_pct
+            reason = "STOP_LOSS_HIT"
+        elif favorable_opt_pct >= trail_act:
+            raw_ret = min(0.60, max(0.08, favorable_opt_pct * (1.0 - trail_give)))
+            reason = "TRAILING_STOP_HIT"
+        elif favorable_opt_pct >= BREAKEVEN_LOCK_PCT:
+            raw_ret = 0.02
+            reason = "BREAKEVEN_LOCK"
+        else:
+            raw_ret = max(-sl_pct, min(0.35, abs(day_move_pct) * 12.0 - 0.04))
+            reason = "INTRADAY_SQUARE_OFF"
+
+        net_pnl = round(deployed * raw_ret - 48.0, 2)
+        equity = round(equity + net_pnl, 2)
+        if equity > peak_eq:
+            peak_eq = equity
+        dd = ((peak_eq - equity) / peak_eq * 100.0) if peak_eq > 0 else 0.0
+        if dd > max_dd:
+            max_dd = dd
+
+        if net_pnl >= 0:
+            wins += 1
+            gross_win += net_pnl
+        else:
+            losses += 1
+            gross_loss += abs(net_pnl)
+
+        equity_curve.append({"date": date_str, "equity": equity})
+        sample_trades.append({
+            "date": date_str,
+            "symbol": f"{sym} {opt_type}",
+            "deployed": round(deployed, 2),
+            "return_pct": round(raw_ret * 100.0, 1),
+            "net_pnl": net_pnl,
+            "exit_reason": reason,
+        })
+
+    total = wins + losses
+    net_total = round(equity - starting_capital, 2)
+    return {
+        "symbol": sym,
+        "days": days,
+        "risk_mode": mode,
+        "starting_capital": starting_capital,
+        "ending_equity": round(equity, 2),
+        "net_pnl": net_total,
+        "return_pct": round((net_total / starting_capital) * 100.0, 2),
+        "total_trades": total,
+        "wins": wins,
+        "losses": losses,
+        "win_rate_pct": round((wins / total) * 100.0, 1) if total > 0 else 0.0,
+        "max_drawdown_pct": round(max_dd, 2),
+        "profit_factor": round(gross_win / max(gross_loss, 1.0), 2),
+        "equity_curve": equity_curve,
+        "sample_trades": list(reversed(sample_trades[-10:])),
+    }
+
+
 class RiskModeUpdateRequest(BaseModel):
     risk_mode: str = Field(..., description="SAFE_GUARD, BALANCED, or AGGRESSIVE")
     pin: str = Field(..., min_length=4, max_length=20, description="Vault Security PIN required")

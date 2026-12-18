@@ -69,6 +69,63 @@ export const SettingsView: React.FC = () => {
   const [brokerAck, setBrokerAck] = useState(false);
   const [brokerSwitchMsg, setBrokerSwitchMsg] = useState<string | null>(null);
 
+  // Per-Client Telegram Auto-Link
+  const [tgLinkInfo, setTgLinkInfo] = useState<any>(null);
+  const [tgSyncBusy, setTgSyncBusy] = useState(false);
+  const [tgSyncMsg, setTgSyncMsg] = useState<string | null>(null);
+
+  // 30-Day Real Candle Options Backtest
+  const [btSymbol, setBtSymbol] = useState('NIFTY');
+  const [btMode, setBtMode] = useState('SAFE_GUARD');
+  const [btBusy, setBtBusy] = useState(false);
+  const [btResult, setBtResult] = useState<any>(null);
+  const [btError, setBtError] = useState<string | null>(null);
+
+  const loadTgLinkInfo = async () => {
+    try {
+      const info = await api.getTelegramLinkInfo();
+      setTgLinkInfo(info);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSyncTelegramLink = async () => {
+    setTgSyncBusy(true);
+    setTgSyncMsg(null);
+    try {
+      const res = await api.syncTelegramClientLink();
+      setTgSyncMsg(res.message || 'Linked!');
+      await loadTgLinkInfo();
+    } catch (err: any) {
+      setTgSyncMsg(err?.message || 'Link verification failed');
+    } finally {
+      setTgSyncBusy(false);
+    }
+  };
+
+  const handleRunBacktest = async () => {
+    setBtBusy(true);
+    setBtError(null);
+    try {
+      const res = await api.runOptionsBacktest(btSymbol, 30, btMode);
+      setBtResult(res);
+    } catch (err: any) {
+      setBtError(err?.message || 'Backtest failed');
+    } finally {
+      setBtBusy(false);
+    }
+  };
+
+  const handleUpgradeUserPlan = async (targetId: number, tier: 'PRO' | 'TRIAL', days: number) => {
+    try {
+      await api.updateUserPlan(targetId, tier, days);
+      await loadAdminUsers();
+    } catch {
+      // ignore
+    }
+  };
+
   const loadBrokerReadiness = async () => {
     if (!isOwnerDemo) return;
     setReadinessLoading(true);
@@ -220,6 +277,7 @@ export const SettingsView: React.FC = () => {
 
   useEffect(() => {
     loadOptionsPortfolio();
+    loadTgLinkInfo();
     if (isOwnerDemo) {
       loadAdminUsers();
       loadBrokerReadiness();
@@ -504,10 +562,15 @@ export const SettingsView: React.FC = () => {
               {user?.public_user_id || `AP-${1000 + (user?.id || 0)}`}
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <h3 className="text-sm font-bold text-white flex flex-wrap items-center gap-2">
                 {user?.full_name || 'AutoPilot Trader'}
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                   ID: {user?.public_user_id || `AP-${1000 + (user?.id || 0)}`}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                  {isOwnerDemo
+                    ? 'OWNER'
+                    : `${(user?.plan_tier || 'TRIAL').toUpperCase()} • ${user?.plan_days_left ?? 7}d left`}
                 </span>
               </h3>
               <p className="text-xs text-slate-400">{user?.email || 'Isolated Paper Account'}</p>
@@ -533,6 +596,117 @@ export const SettingsView: React.FC = () => {
             )}
           </div>
           {weeklyPdfMsg && <p className="w-full text-xs text-emerald-400">{weeklyPdfMsg}</p>}
+        </div>
+
+        {/* 1-Click Per-Client Telegram Auto-Linking */}
+        <div className="p-5 rounded-2xl bg-slate-900/80 border border-sky-500/25 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                Personal Telegram Alerts (@{tgLinkInfo?.bot_username || 'UltronTrading_bot'})
+                {tgLinkInfo?.linked && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    LINKED ({tgLinkInfo.masked_chat_id})
+                  </span>
+                )}
+              </h3>
+              <p className="text-xs text-slate-400">
+                100% Free unlimited trade, Stop-Loss &amp; Weekly PDF alerts straight to your own Telegram
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={tgLinkInfo?.deep_link || `https://t.me/UltronTrading_bot?start=${user?.public_user_id || ''}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40"
+              >
+                1. Open Bot &amp; Tap Start
+              </a>
+              <button
+                onClick={handleSyncTelegramLink}
+                disabled={tgSyncBusy}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 cursor-pointer disabled:opacity-50"
+              >
+                {tgSyncBusy ? 'Checking...' : '2. Verify & Link'}
+              </button>
+            </div>
+          </div>
+          {tgSyncMsg && <p className="text-xs text-sky-300">{tgSyncMsg}</p>}
+        </div>
+
+        {/* 30-Day Real NSE Candle Options Backtest Simulator */}
+        <div className="p-5 rounded-2xl bg-slate-900/80 border border-purple-500/25 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-white">30-Day Real NSE Candle Backtest Simulator</h3>
+              <p className="text-xs text-slate-400">
+                Test how each Risk Mode performed over the last 30 trading sessions on real NSE historical candles
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value={btSymbol}
+                onChange={(e) => setBtSymbol(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/10 text-white"
+              >
+                <option value="NIFTY">NIFTY</option>
+                <option value="BANKNIFTY">BANKNIFTY</option>
+                <option value="FINNIFTY">FINNIFTY</option>
+                <option value="RELIANCE">RELIANCE</option>
+                <option value="TCS">TCS</option>
+                <option value="INFY">INFY</option>
+              </select>
+              <select
+                value={btMode}
+                onChange={(e) => setBtMode(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/10 text-white"
+              >
+                <option value="SAFE_GUARD">Safe Guard (-12% SL)</option>
+                <option value="BALANCED">Balanced (-15% SL)</option>
+                <option value="AGGRESSIVE">Aggressive (-20% SL)</option>
+              </select>
+              <button
+                onClick={handleRunBacktest}
+                disabled={btBusy}
+                className="px-3 py-1.5 rounded-xl font-bold bg-purple-500/25 hover:bg-purple-500/35 text-purple-200 border border-purple-500/40 cursor-pointer disabled:opacity-50"
+              >
+                {btBusy ? 'Running...' : 'Run 30-Day Test'}
+              </button>
+            </div>
+          </div>
+          {btError && <p className="text-xs text-rose-400">{btError}</p>}
+          {btResult && (
+            <div className="space-y-2 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <span className="text-[10px] text-slate-400 block">Net P&amp;L (₹20k Start)</span>
+                  <span className={`font-bold ${btResult.net_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {btResult.net_pnl >= 0 ? '+' : ''}
+                    {formatINR(btResult.net_pnl)} ({btResult.return_pct}%)
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <span className="text-[10px] text-slate-400 block">Win Rate</span>
+                  <span className="font-bold text-cyan-300">
+                    {btResult.win_rate_pct}% ({btResult.wins}W / {btResult.losses}L)
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <span className="text-[10px] text-slate-400 block">Total Trades</span>
+                  <span className="font-bold text-white">{btResult.total_trades}</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <span className="text-[10px] text-slate-400 block">Max Drawdown</span>
+                  <span className="font-bold text-amber-300">{btResult.max_drawdown_pct}%</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <span className="text-[10px] text-slate-400 block">Profit Factor</span>
+                  <span className="font-bold text-emerald-300">{btResult.profit_factor}x</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Safety & Execution Mode (Owner PIN-Protected Presets) */}
@@ -687,6 +861,7 @@ export const SettingsView: React.FC = () => {
                       <th className="py-2 pr-3">Account</th>
                       <th className="py-2 pr-3">Status</th>
                       <th className="py-2 pr-3">Last Seen (IST)</th>
+                      <th className="py-2 pr-3">Plan</th>
                       <th className="py-2 pr-3 text-right">F&amp;O / Equity Trades</th>
                     </tr>
                   </thead>
@@ -712,6 +887,21 @@ export const SettingsView: React.FC = () => {
                         <td className="py-2 pr-3 text-slate-300">
                           {u.last_seen_ist}
                           {u.last_duration_minutes != null ? ` (${u.last_duration_minutes}m)` : ''}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                              {u.plan_tier || 'TRIAL'} ({u.plan_days_left ?? 7}d)
+                            </span>
+                            {u.plan_tier !== 'OWNER' && (
+                              <button
+                                onClick={() => handleUpgradeUserPlan(u.id, u.plan_tier === 'PRO' ? 'TRIAL' : 'PRO', u.plan_tier === 'PRO' ? 7 : 30)}
+                                className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 cursor-pointer"
+                              >
+                                {u.plan_tier === 'PRO' ? 'Set Trial' : 'Upgrade PRO'}
+                              </button>
+                            )}
+                          </div>
                         </td>
                         <td className="py-2 pr-3 text-right font-mono">
                           {u.options_trades_count} / {u.equity_trades_count}

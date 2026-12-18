@@ -18,7 +18,7 @@ from backend.app.models.portfolio import Portfolio
 from backend.app.models.audit_log import AuditLog
 from backend.app.schemas.auth import (
     UserRegister, SendOTPRequest, UserLogin, GoogleLoginRequest,
-    UserResponse, Token, SupportAccessEnterRequest,
+    UserResponse, Token, SupportAccessEnterRequest, PlanUpdateRequest,
 )
 from backend.app.auth.security import verify_password, get_password_hash, create_access_token
 from backend.app.auth.dependencies import get_current_user
@@ -637,6 +637,8 @@ def list_registered_users_directory(
             "public_user_id": u.public_user_id,
             "email": u.email,
             "full_name": u.full_name or u.email.split("@")[0],
+            "plan_tier": "OWNER" if (u.email or "").lower() == "demo@autopilot.ai" else (u.plan_tier or "TRIAL"),
+            "plan_days_left": u.plan_days_left,
             "created_at_ist": to_ist_datetime(u.created_at).strftime("%d-%b-%Y %I:%M %p IST") if u.created_at else None,
             "last_event": last_sess.event_type if last_sess else "NEVER",
             "last_seen_ist": to_ist_datetime(last_sess.created_at).strftime("%d-%b %I:%M %p IST") if last_sess and last_sess.created_at else "-",
@@ -647,3 +649,42 @@ def list_registered_users_directory(
         })
 
     return {"total_users": len(directory), "users": directory}
+
+
+@router.post("/admin/users/{target_user_id}/plan")
+def update_user_plan(
+    target_user_id: int,
+    payload: PlanUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Owner-only endpoint to upgrade or extend a client's TRIAL / PRO plan."""
+    if (current_user.email or "").strip().lower() != "demo@autopilot.ai":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Owner access required.")
+
+    target = db.query(User).filter(User.id == target_user_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    tier = payload.plan_tier.strip().upper()
+    if tier not in ("TRIAL", "PRO"):
+        raise HTTPException(status_code=400, detail="plan_tier must be TRIAL or PRO.")
+
+    target.plan_tier = tier
+    target.plan_expires_at = datetime.utcnow() + timedelta(days=payload.days)
+    db.add(
+        AuditLog(
+            user_id=target.id,
+            event_type="PLAN_UPDATED",
+            symbol=tier,
+            decision="APPROVED",
+            reason=f"Owner set {target.public_user_id} to {tier} for {payload.days} days",
+        )
+    )
+    db.commit()
+    return {
+        "success": True,
+        "public_user_id": target.public_user_id,
+        "plan_tier": target.plan_tier,
+        "plan_days_left": target.plan_days_left,
+    }
