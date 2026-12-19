@@ -1,16 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
-      <stop offset="0%" stop-color="#22124d" />
+    <radialGradient id="bg" cx="50%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="55%" stop-color="#090d1f" />
       <stop offset="100%" stop-color="#030014" />
     </radialGradient>
-    <linearGradient id="bolt" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#e59cff" />
-      <stop offset="50%" stop-color="#ba9cff" />
-      <stop offset="100%" stop-color="#9cb2ff" />
+    <linearGradient id="wing" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="50%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#a78bfa" />
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#6366f1" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)" />
-  <rect x="16" y="16" width="480" height="480" rx="100" fill="none" stroke="#ba9cff" stroke-opacity="0.28" stroke-width="6" />
-  <path d="M278 96L146 278h104l-16 138 132-182H262l16-138z" fill="url(#bolt)" />
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <rect x="14" y="14" width="484" height="484" rx="104" fill="none" stroke="url(#wing)" stroke-opacity="0.45" stroke-width="6" />
+  <!-- Subtle rising candlesticks -->
+  <rect x="122" y="290" width="32" height="96" rx="8" fill="url(#bar)" opacity="0.55" />
+  <rect x="186" y="236" width="32" height="150" rx="8" fill="url(#bar)" opacity="0.72" />
+  <rect x="250" y="186" width="32" height="200" rx="8" fill="url(#bar)" opacity="0.88" />
+  <!-- AutoPilot A-Wing Rocket Arrow -->
+  <path d="M108 352 L268 156 L362 126 L334 222 L284 202 L152 368 Z" fill="url(#wing)" />
+  <circle cx="378" cy="116" r="18" fill="#34d399" />
+  <circle cx="378" cy="116" r="30" fill="#34d399" opacity="0.25" />
 </svg>

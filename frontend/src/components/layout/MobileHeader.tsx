@@ -20,12 +20,12 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAccount, onOpe
     <header className="md:hidden sticky top-0 z-40 bg-[#0A0F1D]/95 backdrop-blur-xl border-b border-white/10 px-3 py-2 flex items-center justify-between">
       {/* Brand & Market / AI Status */}
       <div className="flex items-center gap-2">
-        <div 
+        <img
+          src="/icon.svg"
+          alt="AutoPilot AI Logo"
           onClick={() => setActiveTab('ai-adviser')}
-          className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-black text-white shadow-md shadow-cyan-500/25 cursor-pointer"
-        >
-          <Zap className="w-4 h-4 fill-white" />
-        </div>
+          className="w-8 h-8 rounded-xl shadow-md shadow-cyan-500/25 border border-white/10 cursor-pointer"
+        />
         <div>
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-black text-white leading-tight tracking-tight">AutoPilot AI</span>

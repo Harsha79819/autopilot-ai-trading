@@ -65,10 +65,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
         <div className="flex items-center justify-between h-16 gap-3">
           {/* Subtle Brand Left */}
           <div className="flex items-center gap-2.5 cursor-pointer shrink-0" onClick={() => setActiveTab('dashboard')}>
-            <div className="w-7 h-7 rounded-lg bg-[#712fff1f] border border-[#cfb8ff3d] flex items-center justify-center">
-              <TrendingUp className="w-3.5 h-3.5 text-[#ba9cff]" />
-            </div>
-            <span className="font-semibold text-sm tracking-tight text-[#f4f0ff]">AutoPilot AI</span>
+            <img src="/icon.svg" alt="AutoPilot AI Logo" className="w-8 h-8 rounded-xl shadow-md shadow-cyan-500/20 border border-white/10" />
+            <span className="font-bold text-sm tracking-tight text-[#f4f0ff]">AutoPilot AI</span>
           </div>
 
           {/* Centered Plain-Text Floating Pill Nav */}
