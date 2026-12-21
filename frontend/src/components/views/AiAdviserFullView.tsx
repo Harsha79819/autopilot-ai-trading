@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   BrainCircuit,
   Send,
-  Sparkles,
   RefreshCw,
   Globe,
   Download,
@@ -20,14 +19,6 @@ interface Message {
   content: string;
   timestamp: string;
 }
-
-const QUICK_ACTIONS = [
-  { label: '📊 Today P&L & Trades', prompt: 'Give me a crisp summary of today\'s Options and Main Desk profit/loss and open positions.' },
-  { label: '🎯 Best Live Setup', prompt: 'Which NSE option or stock setup looks strongest right now based on live candles?' },
-  { label: '⏸️ Pause AutoPilot', prompt: 'Pause AutoPilot trading right now' },
-  { label: '▶️ Resume AutoPilot', prompt: 'Resume AutoPilot trading' },
-  { label: '🔄 Scan NSE Market', prompt: 'Scan NSE market for top momentum setups right now' },
-];
 
 export const AiAdviserFullView: React.FC = () => {
   const { setActiveTab } = useTrading();
@@ -137,21 +128,6 @@ export const AiAdviserFullView: React.FC = () => {
             <span>{isTelugu ? 'తెలుగు' : 'EN'}</span>
           </button>
         </div>
-      </div>
-
-      {/* Focused Live Quick Actions */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {QUICK_ACTIONS.map((qp, idx) => (
-          <button
-            key={idx}
-            onClick={() => handleSend(qp.prompt)}
-            disabled={loading}
-            className="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-white/10 hover:border-cyan-500/40 text-xs text-slate-200 hover:text-white transition-all cursor-pointer flex items-center gap-1.5"
-          >
-            <Sparkles className="w-3 h-3 text-cyan-400" />
-            <span>{qp.label}</span>
-          </button>
-        ))}
       </div>
 
       {/* Chat Transcript Area */}
