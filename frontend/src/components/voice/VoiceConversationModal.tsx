@@ -9,7 +9,9 @@ import {
   Sparkles,
   Square,
   Moon,
-  MessageSquare
+  MessageSquare,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { VoiceState, VoiceConfig } from '../../types/voice';
 import { VoiceEngine } from '../../services/voiceEngine';
@@ -38,6 +40,7 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
   const [language, setLanguage] = useState<'te-IN' | 'en-IN'>('en-IN');
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isOrbMode, setIsOrbMode] = useState<boolean>(true);
 
   const voiceEngineRef = useRef<VoiceEngine | null>(null);
 
@@ -69,7 +72,11 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
           await handleProcessVoiceQuery(fullText);
         },
         onError: (err) => {
-          setErrorMessage(err);
+          if (String(err).toLowerCase().includes('not-allowed')) {
+            setErrorMessage('Mic blocked: Allow Microphone in browser URL bar (🔒), then tap Orb.');
+          } else {
+            setErrorMessage(err);
+          }
         },
       },
       {
@@ -101,35 +108,32 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
     if (!queryText.trim()) return;
     const q = queryText.toLowerCase();
 
-    const speakAndClose = (msg: string, closeDelayMs = 0) => {
+    const speakAndClose = (msg: string) => {
       setAiResponse(msg);
       if (voiceEngineRef.current && !isMuted) {
         voiceEngineRef.current.speak(msg);
       } else {
         setVoiceState('IDLE');
       }
-      if (closeDelayMs > 0) {
-        setTimeout(() => onClose(), closeDelayMs);
-      }
     };
 
     try {
       setVoiceState('THINKING');
 
-      // 1. Navigation Voice Commands
+      // 1. Navigation Voice Commands (Orb stays active in background across tabs!)
       if (q.includes('open options') || q.includes('options desk') || q.includes('ఆప్షన్స్')) {
         setActiveTab('options');
-        speakAndClose('Opening Options Trading Desk.', 1200);
+        speakAndClose('Opening Options Trading Desk.');
         return;
       }
       if (q.includes('open main') || q.includes('main desk') || q.includes('dashboard') || q.includes('మెయిన్ డెస్క్')) {
         setActiveTab('dashboard');
-        speakAndClose('Opening Main Equity Desk.', 1200);
+        speakAndClose('Opening Main Equity Desk.');
         return;
       }
       if (q.includes('open settings') || q.includes('profile') || q.includes('సెట్టింగ్స్')) {
         setActiveTab('settings');
-        speakAndClose('Opening Profile and Settings.', 1200);
+        speakAndClose('Opening Profile and Settings.');
         return;
       }
 
@@ -193,8 +197,19 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
     }
   };
 
-  const handleToggleListening = () => {
+  const handleToggleListening = async () => {
     if (!voiceEngineRef.current) return;
+
+    if (errorMessage && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        setErrorMessage(null);
+      } catch {
+        setErrorMessage('Mic blocked: Click 🔒 in your browser address bar → Allow Microphone.');
+        return;
+      }
+    }
 
     if (voiceState === 'SPEAKING') {
       voiceEngineRef.current.stopSpeaking();
@@ -231,6 +246,71 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
   };
 
   if (!isOpen) return null;
+
+  // Floating Gemini/ChatGPT-style Voice Ball (non-blocking background listener!)
+  if (isOrbMode) {
+    const orbColor =
+      voiceState === 'LISTENING'
+        ? 'from-cyan-400 via-blue-500 to-indigo-600 shadow-cyan-500/50 ring-2 ring-cyan-300/70'
+        : voiceState === 'SPEAKING'
+        ? 'from-pink-500 via-purple-500 to-indigo-600 shadow-pink-500/50 ring-2 ring-pink-300/70'
+        : voiceState === 'THINKING'
+        ? 'from-violet-500 via-indigo-500 to-cyan-500 shadow-violet-500/50 animate-pulse'
+        : 'from-slate-700 via-indigo-800 to-slate-900 shadow-indigo-500/30 border border-white/20';
+
+    const statusCaption = errorMessage
+      ? errorMessage
+      : voiceState === 'LISTENING'
+      ? userTranscript || 'Listening... Speak a command'
+      : voiceState === 'THINKING'
+      ? 'Executing command...'
+      : voiceState === 'SPEAKING'
+      ? aiResponse
+      : 'Tap Orb to Speak';
+
+    return (
+      <div className="fixed bottom-20 md:bottom-6 right-16 md:right-20 z-50 flex flex-col items-end gap-2 pointer-events-none">
+        {/* Compact live status/transcript bubble */}
+        <div className="pointer-events-auto max-w-[260px] px-3 py-2 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/15 shadow-2xl text-[11px] text-slate-200 flex items-start gap-2">
+          <span className="flex-1 line-clamp-2 leading-snug">{statusCaption}</span>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => setIsOrbMode(false)}
+              title="Expand Voice Panel"
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3" />
+            </button>
+            <button
+              onClick={onClose}
+              title="Close Voice Mode"
+              className="p-1 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+
+        {/* Glowing Voice Orb Ball */}
+        <button
+          onClick={() => void handleToggleListening()}
+          title={voiceState === 'LISTENING' ? 'Listening (Tap to pause)' : 'Tap to Speak Command'}
+          className={`pointer-events-auto w-14 h-14 rounded-full bg-gradient-to-tr ${orbColor} shadow-2xl flex items-center justify-center text-white transition-all hover:scale-105 active:scale-95 cursor-pointer relative`}
+        >
+          {(voiceState === 'LISTENING' || voiceState === 'SPEAKING') && (
+            <span className="absolute inset-0 rounded-full bg-cyan-400/30 animate-ping" />
+          )}
+          {voiceState === 'LISTENING' ? (
+            <Mic className="w-6 h-6 relative z-10" />
+          ) : voiceState === 'SPEAKING' ? (
+            <Volume2 className="w-6 h-6 relative z-10" />
+          ) : (
+            <MicOff className="w-5 h-5 relative z-10 opacity-90" />
+          )}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -273,6 +353,15 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
             >
               <Globe className="w-3.5 h-3.5" />
               <span>{language === 'te-IN' ? 'తెలుగు' : 'English'}</span>
+            </button>
+
+            {/* Minimize to Floating Ball */}
+            <button
+              onClick={() => setIsOrbMode(true)}
+              className="p-1.5 rounded-xl text-cyan-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+              title="Minimize to Floating Voice Ball"
+            >
+              <Minimize2 className="w-4 h-4" />
             </button>
 
             {/* Close Button */}
