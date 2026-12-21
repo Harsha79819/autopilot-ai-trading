@@ -50,27 +50,19 @@ export const AiChatModal: React.FC<AiChatModalProps> = ({ isOpen, onClose, onOpe
   const [isTelugu, setIsTelugu] = useState(false);
   const [isProModalOpen, setIsProModalOpen] = useState(false);
   const [proFeatureTrigger, setProFeatureTrigger] = useState<string | undefined>(undefined);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [showGoldenRatio, setShowGoldenRatio] = useState(false);
+  const [grHigh, setGrHigh] = useState('25000');
+  const [grLow, setGrLow] = useState('24600');
 
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      content: `Hello! I am your **AutoPilot Quantitative Market Copilot & Financial AI**.
+      content: `Hello! I am **AutoPilot AI** (powered by Groq).
 
-I manage **real-time algorithmic trading** (1:2 Risk-Reward, stop-loss guards, auto-execution) and **wealth planning** (SIP, risk models, portfolio stress testing).
-
-How may I assist your trading decisions today?
-- 📊 **What are the Bullish vs. Bearish odds for our active holdings?**
-- 💰 **What is our stock-by-stock P&L breakdown?**
-- 💡 **How will the strategy scale with ₹50,000 capital?**
-- 🎯 **How was the initial drawdown recovered into net profit?**`,
+Ask me anything directly — live Options & Main Desk P&L, market setups, Golden Ratio levels, or any general question just like ChatGPT.`,
       timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-      follow_up_suggestions: [
-        "📊 3 Stocks Bullish/Bearish Odds %",
-        "💰 Stock-by-Stock P&L Breakdown",
-        "💡 Scale to ₹50k Capital Plan",
-        "⭐ Pro: Live Prediction Signals"
-      ]
     }
   ]);
   const [inputText, setInputText] = useState('');
@@ -155,7 +147,6 @@ How may I assist your trading decisions today?
         content: res.reply,
         timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
         warnings: res.warnings,
-        follow_up_suggestions: res.follow_up_suggestions || []
       };
 
       setMessages((prev) => [...prev, aiMsg]);
@@ -168,7 +159,9 @@ How may I assist your trading decisions today?
         {
           id: `ai-err-${Date.now()}`,
           role: 'assistant',
-          content: `⚠️ క్షమించండి, AI సర్వర్ నుండి స్పందన పొందడంలో సమస్య వచ్చింది: ${err.message || 'Unknown error'}. దయచేసి మళ్లీ ప్రయత్నించండి.`,
+          content: isTelugu
+            ? `⚠️ AI సర్వర్ నుండి స్పందన పొందడంలో సమస్య వచ్చింది: ${err.message || 'Unknown error'}`
+            : `⚠️ Could not reach AI server: ${err.message || 'Unknown error'}. Please try again.`,
           timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
         }
       ]);
@@ -180,7 +173,11 @@ How may I assist your trading decisions today?
   const handleRefreshUpdates = async () => {
     setIsLoading(true);
     await Promise.allSettled([refreshPortfolio(), refreshAutoPilot()]);
-    await sendMessage("ఈరోజు జరిగిన తాజా మార్కెట్ అప్‌డేట్స్, పోర్ట్‌ఫోలియో స్థితి మరియు ఎర్రర్లు ఏమైనా ఉంటే చెప్పు (Refresh updates)");
+    await sendMessage(
+      isTelugu
+        ? 'ఈరోజు జరిగిన తాజా మార్కెట్ అప్‌డేట్స్, పోర్ట్‌ఫోలియో స్థితి మరియు ఎర్రర్లు ఏమైనా ఉంటే చెప్పు'
+        : "Give me today's latest market updates, portfolio status, and any system alerts."
+    );
   };
 
   const handleOpenFullScreen = () => {
@@ -201,7 +198,9 @@ How may I assist your trading decisions today?
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="liquid-glass max-w-2xl w-full h-[90vh] max-h-[780px] flex flex-col relative border border-white/20 shadow-2xl overflow-hidden rounded-2xl"
+        className={`liquid-glass w-full flex flex-col relative border border-white/20 shadow-2xl overflow-hidden transition-all ${
+          isFullScreen ? 'max-w-none h-[96vh] rounded-2xl' : 'max-w-2xl h-[90vh] max-h-[780px] rounded-2xl'
+        }`}
       >
         {/* Chat Header */}
         <div className="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between gap-3 bg-slate-900/90">
@@ -239,6 +238,19 @@ How may I assist your trading decisions today?
               <span className="hidden sm:inline">Pro VIP</span>
             </button>
 
+            {/* Golden Ratio (1.618) Toggle */}
+            <button
+              onClick={() => setShowGoldenRatio((prev) => !prev)}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                showGoldenRatio
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/20'
+              }`}
+              title="Golden Ratio (0.618 / 1.618) Levels"
+            >
+              <span>Φ 1.618</span>
+            </button>
+
             {/* Voice Mode Button */}
             {onOpenVoice && (
               <button
@@ -247,10 +259,10 @@ How may I assist your trading decisions today?
                   onOpenVoice();
                 }}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-pink-300 bg-pink-950/40 hover:bg-pink-900/50 border border-pink-500/30 transition-all cursor-pointer"
-                title="Open Voice Mode (Hey Darling)"
+                title="Open Voice Mode"
               >
                 <Mic className="w-3.5 h-3.5 text-pink-400 animate-pulse" />
-                <span className="hidden sm:inline">వాయిస్ మోడ్</span>
+                <span className="hidden sm:inline">{isTelugu ? 'వాయిస్ మోడ్' : 'Voice Mode'}</span>
               </button>
             )}
 
@@ -269,14 +281,14 @@ How may I assist your trading decisions today?
               <span className="hidden sm:inline">{isTelugu ? 'తెలుగు' : 'English'}</span>
             </button>
 
-            {/* Expand to Full View Button */}
+            {/* Expand to Full Screen Toggle */}
             <button
-              onClick={handleOpenFullScreen}
+              onClick={() => setIsFullScreen((prev) => !prev)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-violet-300 bg-violet-950/40 hover:bg-violet-900/50 border border-violet-500/30 transition-all cursor-pointer"
-              title="Open full-screen AI Adviser view"
+              title="Toggle Full Screen"
             >
               <Maximize2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">ఫుల్ స్క్రీన్</span>
+              <span className="hidden sm:inline">{isFullScreen ? 'Exit Full' : isTelugu ? 'ఫుల్ స్క్రీన్' : 'Full Screen'}</span>
             </button>
 
             {/* Instant Refresh Button */}
@@ -301,6 +313,48 @@ How may I assist your trading decisions today?
         </div>
 
         {/* Highlighted Warning / Error Banner (if any) */}
+        {showGoldenRatio && (() => {
+          const hi = parseFloat(grHigh) || 0;
+          const lo = parseFloat(grLow) || 0;
+          const diff = Math.max(0, hi - lo);
+          return (
+            <div className="px-4 py-3 bg-slate-950/90 border-b border-amber-500/30 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-amber-300">Φ Golden Ratio (Fibonacci 0.618 &amp; 1.618) Levels</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={grHigh}
+                    onChange={(e) => setGrHigh(e.target.value)}
+                    placeholder="Day High"
+                    className="w-24 px-2 py-1 rounded bg-slate-900 border border-white/10 text-white"
+                  />
+                  <input
+                    type="number"
+                    value={grLow}
+                    onChange={(e) => setGrLow(e.target.value)}
+                    placeholder="Day Low"
+                    className="w-24 px-2 py-1 rounded bg-slate-900 border border-white/10 text-white"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div className="p-2 rounded-lg bg-slate-900 border border-white/10">
+                  <span className="text-slate-400">0.382 Pullback:</span> <b className="text-cyan-300">₹{(hi - diff * 0.382).toFixed(2)}</b>
+                </div>
+                <div className="p-2 rounded-lg bg-slate-900 border border-white/10">
+                  <span className="text-slate-400">0.500 Mid:</span> <b className="text-white">₹{(hi - diff * 0.5).toFixed(2)}</b>
+                </div>
+                <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                  <span className="text-amber-300">0.618 Golden Dip:</span> <b className="text-amber-200">₹{(hi - diff * 0.618).toFixed(2)}</b>
+                </div>
+                <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+                  <span className="text-emerald-300">1.618 Golden Target:</span> <b className="text-emerald-200">₹{(lo + diff * 1.618).toFixed(2)}</b>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         {activeWarnings.length > 0 && (
           <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/25 flex items-center justify-between text-xs text-amber-300 gap-2 flex-wrap">
             <div className="flex items-center gap-2">

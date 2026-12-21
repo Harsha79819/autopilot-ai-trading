@@ -58,7 +58,7 @@ export const AiAdviserFullView: React.FC = () => {
         content: m.content,
       }));
 
-      const res = await api.chatWithAi(history);
+      const res = await api.chatWithAi(history, isTelugu ? 'te' : 'en');
 
       setMessages((prev) => [
         ...prev,
