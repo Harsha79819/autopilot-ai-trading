@@ -22,11 +22,11 @@ logger = logging.getLogger("autopilot.options_engine")
 MAX_POSITION_MARGIN = 100000.0  # Full capital utilization (deploy up to 100% of available cash balance; no artificial cash reserve or cap)
 FLAT_BROKERAGE_PER_ORDER = 20.0  # ₹20 flat brokerage per F&O order
 SL_PERCENTAGE = 0.12  # Default -12% Hard Stop Loss (SAFE_GUARD)
-TP1_PERCENTAGE = 0.40  # +40% Target 1
-TP2_PERCENTAGE = 0.60  # +60% Realistic Exchange Upper Circuit Target Cap
-TRAILING_ACTIVATION_PCT = 0.15  # Activate trailing SL at +15% profit
-TRAILING_GIVEBACK_PCT = 0.05  # 5% trailing distance (locks +10% at +15%)
-BREAKEVEN_LOCK_PCT = 0.10  # Lock +3% profit floor once trade reaches +10% profit (avoids fee-loss exits)
+TP1_PERCENTAGE = 0.18  # +18% Realistic Target 1
+TP2_PERCENTAGE = 0.25  # +25% Auto Profit-Book Target
+TRAILING_ACTIVATION_PCT = 0.12  # Activate trailing SL at +12% profit
+TRAILING_GIVEBACK_PCT = 0.035  # 3.5% trailing distance (locks +8.5% at +12%)
+BREAKEVEN_LOCK_PCT = 0.08  # Lock +3% profit floor once trade reaches +8% profit (covers fees + net profit)
 STAGNATION_EXIT_MINUTES = 30  # Exit sideways/stalled options after 30m to avoid theta decay
 VAULT_AUTO_SWEEP_THRESHOLD = 20000.0  # Auto-sweep any idle cash above ₹20,000 into Capital Safety Vault
 DAILY_MAX_LOSS_PCT = 0.08  # Pause AutoPilot for the day if realized loss exceeds 8% of capital
@@ -36,10 +36,10 @@ RISK_PRESETS: Dict[str, Dict[str, Any]] = {
         "mode": "SAFE_GUARD",
         "label": "Safe Guard (Recommended)",
         "sl_pct": 0.12,
-        "trailing_activation": 0.15,
-        "trailing_giveback": 0.05,
+        "trailing_activation": 0.12,
+        "trailing_giveback": 0.035,
         "max_capital_pct": 0.40,
-        "description": "-12% Stop Loss | +15% Trailing Lock | Max 40% Capital per Trade",
+        "description": "-12% Stop Loss | +8% Profit Lock | +12% Trailing | +25% Auto-Book",
     },
     "BALANCED": {
         "mode": "BALANCED",
