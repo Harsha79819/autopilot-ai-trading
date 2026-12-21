@@ -1903,7 +1903,8 @@ class OptionsEngine:
             .all()
         )
         today_realized = sum(float(t.realized_pnl or 0.0) for t in today_trades)
-        max_daily_loss_inr = max(portfolio.cash_balance * DAILY_MAX_LOSS_PCT, 800.0)
+        loss_cap_pct = DAILY_MAX_LOSS_PCT if getattr(portfolio, "is_live_broker_routing", False) else 0.25
+        max_daily_loss_inr = max(portfolio.cash_balance * loss_cap_pct, 800.0)
         if today_realized <= -max_daily_loss_inr:
             return {
                 "status": "DAILY_LOSS_GUARD",
