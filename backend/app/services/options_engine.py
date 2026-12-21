@@ -26,7 +26,7 @@ TP1_PERCENTAGE = 0.40  # +40% Target 1
 TP2_PERCENTAGE = 0.60  # +60% Realistic Exchange Upper Circuit Target Cap
 TRAILING_ACTIVATION_PCT = 0.15  # Activate trailing SL at +15% profit
 TRAILING_GIVEBACK_PCT = 0.05  # 5% trailing distance (locks +10% at +15%)
-BREAKEVEN_LOCK_PCT = 0.06  # Lock breakeven (+1% above entry) once trade reaches +6% profit
+BREAKEVEN_LOCK_PCT = 0.10  # Lock +3% profit floor once trade reaches +10% profit (avoids fee-loss exits)
 STAGNATION_EXIT_MINUTES = 30  # Exit sideways/stalled options after 30m to avoid theta decay
 VAULT_AUTO_SWEEP_THRESHOLD = 20000.0  # Auto-sweep any idle cash above ₹20,000 into Capital Safety Vault
 DAILY_MAX_LOSS_PCT = 0.08  # Pause AutoPilot for the day if realized loss exceeds 8% of capital
@@ -1167,7 +1167,7 @@ class OptionsEngine:
             if pos.trailing_activated and cur_price <= pos.trailing_stop_premium:
                 cls._consecutive_spike_counts.pop(pos.id, None)
                 cls._sl_breach_state.pop(pos.id, None)
-                simulated_trail_exit = max(cur_price, round(pos.trailing_stop_premium * 0.98, 2))
+                simulated_trail_exit = max(cur_price, round(pos.trailing_stop_premium * 0.995, 2))
                 res = cls.square_off_position(db, pos.id, exit_reason="TRAILING_STOP_HIT", force_exit_premium=simulated_trail_exit)
                 actions_taken.append({
                     "symbol": pos.symbol,
@@ -1243,10 +1243,10 @@ class OptionsEngine:
                 pos.peak_premium = cur_price
 
             profit_pct = (pos.peak_premium - pos.entry_premium) / pos.entry_premium
-            # Breakeven Safety Lock: at +8% profit, raise SL to +1% above entry so winners never turn into losses
+            # Profit Floor Lock: at +10% profit, raise SL to +3% above entry (always covers brokerage & taxes)
             if profit_pct >= BREAKEVEN_LOCK_PCT:
                 pos.trailing_activated = True
-                breakeven_floor = round(pos.entry_premium * 1.01, 2)
+                breakeven_floor = round(pos.entry_premium * 1.03, 2)
                 if breakeven_floor > pos.trailing_stop_premium:
                     pos.trailing_stop_premium = breakeven_floor
                     logger.info(f"Breakeven SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+1% above entry)")
