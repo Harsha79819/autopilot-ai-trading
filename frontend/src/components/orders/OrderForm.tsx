@@ -58,29 +58,29 @@ export const OrderForm: React.FC = () => {
 
   return (
     <GlassCard glow="cyan">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 border-b border-white/5 pb-3">
+      <div className="flex flex-col gap-2 mb-4 border-b border-white/5 pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-accent-cyan/10 border border-accent-cyan/20 flex items-center justify-center text-accent-cyan">
+          <div className="w-8 h-8 rounded-lg bg-accent-cyan/10 border border-accent-cyan/20 flex items-center justify-center text-accent-cyan shrink-0">
             <ShoppingCart className="w-4 h-4" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white">
-                {t('పేపర్ ఆర్డర్ ఎగ్జిక్యూషన్', 'Manual Paper Order Execution')}
-              </h3>
-              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                {t('సిమ్యులేటర్', 'Virtual Simulator')}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">
-              {t('వర్చువల్ సిమ్యులేటర్ (మొత్తం షేర్ల నిబంధన)', 'Virtual execution simulator with whole-share enforcement')}
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-white leading-snug">
+              {t('పేపర్ ఆర్డర్ ఎగ్జిక్యూషన్', 'Manual Paper Order')}
+            </h3>
+            <p className="text-[11px] text-slate-400 truncate">
+              {t('వర్చువల్ సిమ్యులేటర్ (రిస్క్ ఫ్రీ)', 'Virtual simulator (100% risk-free)')}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-          <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-          <span>{t('స్ట్రిక్ట్ పేపర్ ట్రేడింగ్ (రిస్క్ ఫ్రీ)', 'Strict Paper Trading (100% Risk-Free)')}</span>
+        <div className="flex items-center justify-between gap-2 text-[10px]">
+          <span className="px-2 py-0.5 rounded-full font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            {t('సిమ్యులేటర్', 'Virtual Simulator')}
+          </span>
+          <span className="flex items-center gap-1 text-slate-400">
+            <ShieldCheck className="w-3 h-3 text-cyan-400 shrink-0" />
+            <span>{t('రిస్క్ ఫ్రీ', 'Risk-Free')}</span>
+          </span>
         </div>
       </div>
 

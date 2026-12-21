@@ -75,12 +75,12 @@ export const HeroPortfolioCard: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex items-baseline gap-3 mt-0.5">
-              <div className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight reflect-heading leading-tight">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-0.5">
+              <div className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight reflect-heading leading-tight whitespace-nowrap">
                 {formatINR(metrics.total_portfolio_value)}
               </div>
 
-              <div className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <div className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold whitespace-nowrap ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
                 <span>
                   {isPositive ? '+' : ''}
                   {formatINR(netPnL)} {t('నికర లాభం', 'net')}

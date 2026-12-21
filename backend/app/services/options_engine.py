@@ -852,12 +852,20 @@ class OptionsEngine:
         """
         Liquidate an open option position at current theoretical premium (or forced premium for simulation).
         """
-        position = db.query(OptionPosition).filter(
-            OptionPosition.id == position_id,
-            OptionPosition.is_open == True
-        ).first()
+        # Atomic row claim prevents concurrent EOD scheduler + AutoPilot loop from double-closing the same position
+        claimed = (
+            db.query(OptionPosition)
+            .filter(OptionPosition.id == position_id, OptionPosition.is_open == True)
+            .update({"is_open": False}, synchronize_session=False)
+        )
+        if claimed == 0:
+            db.rollback()
+            raise ValueError("Active position not found or already closed.")
+        db.flush()
 
+        position = db.query(OptionPosition).filter(OptionPosition.id == position_id).first()
         if not position:
+            db.rollback()
             raise ValueError("Active position not found or already closed.")
 
         portfolio = position.portfolio
@@ -2796,7 +2804,9 @@ class OptionsEngine:
             if opt_portfolio.cash_balance < amount:
                 raise ValueError(f"ఆప్షన్స్ డెస్క్‌లో తగినంత నగదు లేదు. అందుబాటులో: ₹{opt_portfolio.cash_balance:,.2f}")
             opt_portfolio.cash_balance -= amount
+            opt_portfolio.initial_capital = max(0.0, round(opt_portfolio.initial_capital - amount, 2))
             equity_portfolio.cash_balance += amount
+            equity_portfolio.initial_cash = round(equity_portfolio.initial_cash + amount, 2)
             action_desc = f"Transferred ₹{amount:,.2f} from Options Desk into Main Equity"
 
         # 6. EQUITY -> OPTIONS (Direct)
@@ -2804,7 +2814,9 @@ class OptionsEngine:
             if equity_portfolio.cash_balance < amount:
                 raise ValueError(f"మెయిన్ ఈక్విటీలో తగినంత నగదు లేదు. అందుబాటులో: ₹{equity_portfolio.cash_balance:,.2f}")
             equity_portfolio.cash_balance -= amount
+            equity_portfolio.initial_cash = max(0.0, round(equity_portfolio.initial_cash - amount, 2))
             opt_portfolio.cash_balance += amount
+            opt_portfolio.initial_capital = round(opt_portfolio.initial_capital + amount, 2)
             action_desc = f"Transferred ₹{amount:,.2f} from Main Equity into Options Desk"
         else:
             raise ValueError(f"Unsupported transfer path: {from_d} to {to_d}")
