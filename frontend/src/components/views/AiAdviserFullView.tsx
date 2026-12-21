@@ -5,18 +5,12 @@ import {
   Sparkles,
   RefreshCw,
   Globe,
-  TrendingUp,
-  ShieldAlert,
-  Calculator,
-  Newspaper,
-  Landmark,
-  Layers,
   Download,
-  Compass,
   FileSpreadsheet,
   PauseCircle,
   PlayCircle,
-  Search
+  Search,
+  Mic
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useTrading } from '../../context/TradingContext';
@@ -27,47 +21,20 @@ interface Message {
   timestamp: string;
 }
 
-type CopilotMode = 'all' | 'market' | 'wealth';
-
-const PROMPTS_BY_MODE = {
-  all: [
-    { label: '🎮 AI Control & Live Brain', prompt: 'AI ప్రస్తుతం ఏం చేస్తోంది, నియంత్రణ వివరాలు చెప్పు (AI control & live thoughts)' },
-    { label: '🔄 Scan 38 Stocks Now', prompt: 'మొత్తం 38 స్టాక్స్‌ను ఇప్పుడే స్కాన్ చేయి (Scan all 38 stocks now)' },
-    { label: '📈 +1% Daily Compounding Formula', prompt: 'డైలీ కాంపౌండింగ్ ఫార్ములా (+1% Daily Compound) ప్రోగ్రెస్ మరియు టార్గెట్స్ చూపించు' },
-    { label: '📥 Day 1-to-Future Excel Ledger', prompt: 'Day 1 నుండి నేటి వరకు రోజువారీ ఎక్సెల్ డేటా చూపించు (Show daily Excel ledger data)' },
-    { label: '🎓 Website Features Tour', prompt: 'ఈ వెబ్‌సైట్ ఫీచర్లు ఏంటి? ఎక్కడ ఉన్నాయో గైడ్ చేయి (Platform features tour)' },
-    { label: '📊 Analyze My Portfolio', prompt: 'Analyze my current portfolio and explain my risk exposure.' },
-    { label: '💡 ₹5,000 SIP Wealth Plan', prompt: 'Calculate ₹5,000 monthly SIP returns for 10 years with inflation adjustment.' },
-    { label: '📉 What If Market Crashes 10%?', prompt: 'Simulate a -10% market drop on my holdings and show projected drawdown.' },
-    { label: '🏢 Compare INFY vs TCS', prompt: 'Compare fundamentals of INFY and TCS including debt and return on equity.' },
-    { label: '⚠️ System Error Diagnostics', prompt: 'సిస్టమ్‌లో ఏదైనా ఎర్రర్ లేదా ఇష్యూ ఉందా చెక్ చేయి (Check issues & errors)' }
-  ],
-  market: [
-    { label: '⏸️ Pause AutoPilot', prompt: 'AutoPilot trading pause cheyu (Pause AutoPilot)' },
-    { label: '▶️ Resume AutoPilot', prompt: 'AutoPilot start cheyu (Resume AutoPilot)' },
-    { label: '🔄 Scan 38 Stocks', prompt: 'మొత్తం 38 స్టాక్స్‌ను ఇప్పుడే స్కాన్ చేయి (Scan all 38 stocks now)' },
-    { label: '📊 Today\'s Trades & PnL', prompt: 'ఈరోజు ట్రేడింగ్ సమ్మరీ ఏంటి? బాట్ ఏం చేసింది? (Today\'s summary)' },
-    { label: '📈 Top Nifty 50 Candidates', prompt: 'మార్కెట్ ఎలా ఉంది? బెస్ట్ స్టాక్స్ ఏవి? (Market analysis)' },
-    { label: '🎯 1:2 RR & Stop-Loss Check', prompt: 'Explain how our 1:2 Risk-Reward ratio and Stop-Loss (1.5%) are currently performing.' },
-    { label: '⚠️ System Diagnostics', prompt: 'Check if there are any stale quotes or risk warnings.' },
-    { label: '🤖 AutoPilot Engine State', prompt: 'What is the current state of the AutoPilot autonomous trading loop?' }
-  ],
-  wealth: [
-    { label: '💡 ₹5,000 SIP (Inflation-Adjusted)', prompt: 'Calculate ₹5,000 monthly SIP returns for 10 years with 6% inflation adjustment.' },
-    { label: '📉 -10% Market Crash Stress Test', prompt: 'Simulate a -10% market crash on my holdings and show projected drawdown.' },
-    { label: '🏠 ₹25L Home Loan EMI Plan', prompt: 'Calculate EMI for ₹25,00,000 home loan at 8.5% interest for 20 years.' },
-    { label: '🛡️ 6-Month Emergency Fund Rule', prompt: 'Explain the 6-month emergency fund rule and how much I need for ₹30,000 monthly expenses.' },
-    { label: '🏢 INFY vs TCS Fundamentals', prompt: 'Compare fundamentals of INFY and TCS including debt and ROE.' }
-  ]
-};
+const QUICK_ACTIONS = [
+  { label: '📊 Today P&L & Trades', prompt: 'Give me a crisp summary of today\'s Options and Main Desk profit/loss and open positions.' },
+  { label: '🎯 Best Live Setup', prompt: 'Which NSE option or stock setup looks strongest right now based on live candles?' },
+  { label: '⏸️ Pause AutoPilot', prompt: 'Pause AutoPilot trading right now' },
+  { label: '▶️ Resume AutoPilot', prompt: 'Resume AutoPilot trading' },
+  { label: '🔄 Scan NSE Market', prompt: 'Scan NSE market for top momentum setups right now' },
+];
 
 export const AiAdviserFullView: React.FC = () => {
-  const { portfolio, setActiveTab } = useTrading();
-  const [mode, setMode] = useState<CopilotMode>('all');
+  const { setActiveTab } = useTrading();
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: 'Hello! I am your **AutoPilot Unified AI Financial & Market Copilot**.\n\nI can analyze your portfolio, calculate SIP & retirement compounding, run what-if stress tests, track live Nifty 50 trades, and provide advice in English or Telugu.\n\nHow can I assist your financial journey today?',
+      content: 'Hi! I am **AutoPilot AI** (powered by Groq).\n\nAsk me anything — live Options & Main Desk P&L, market setups, risk rules, or any general question just like ChatGPT. You can also use **Voice Mode** to control the app hands-free!',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -134,82 +101,52 @@ export const AiAdviserFullView: React.FC = () => {
           </div>
           <div>
             <h2 className="text-xl font-bold text-white tracking-wide flex items-center gap-2">
-              AutoPilot Unified AI Copilot
+              AutoPilot AI Command Center
               <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Market & Wealth Intelligence
+                Groq Live AI
               </span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Live NSE market execution, portfolio analytics, and deterministic personal wealth planning in English & Telugu
+              Natural ChatGPT-style assistant + live market &amp; voice control
             </p>
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            const next = !isTelugu;
-            setIsTelugu(next);
-            handleSend(next ? 'తెలుగులో వివరణ ఇవ్వండి' : 'Provide responses in English');
-          }}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-            isTelugu
-              ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-              : 'bg-slate-800 text-slate-300 border-white/10 hover:border-white/20'
-          }`}
-        >
-          <Globe className="w-3.5 h-3.5" />
-          <span>{isTelugu ? 'భాష: తెలుగు (Telugu)' : 'Language: English'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('open-voice-modal'))}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 hover:from-cyan-500/30 hover:to-indigo-500/30 text-cyan-200 border border-cyan-500/40 cursor-pointer"
+          >
+            <Mic className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Voice Mode</span>
+          </button>
+          <button
+            onClick={() => {
+              const next = !isTelugu;
+              setIsTelugu(next);
+              handleSend(next ? 'తెలుగులో మాట్లాడు' : 'Reply in English');
+            }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+              isTelugu
+                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                : 'bg-slate-800 text-slate-300 border-white/10 hover:border-white/20'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>{isTelugu ? 'తెలుగు' : 'EN'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Mode Switcher Tabs */}
-      <div className="flex items-center gap-2 p-1.5 rounded-xl bg-slate-900/90 border border-white/10 overflow-x-auto text-xs">
-        <span className="text-[11px] text-slate-400 px-2 flex items-center gap-1">
-          <Layers className="w-3.5 h-3.5 text-cyan-400" />
-          <span>Mode:</span>
-        </span>
-        <button
-          onClick={() => setMode('all')}
-          className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-            mode === 'all'
-              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <span>🌐 All-in-One (అన్నీ)</span>
-        </button>
-        <button
-          onClick={() => setMode('market')}
-          className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-            mode === 'market'
-              ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <TrendingUp className="w-3.5 h-3.5" />
-          <span>📈 Market & Trades</span>
-        </button>
-        <button
-          onClick={() => setMode('wealth')}
-          className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-            mode === 'wealth'
-              ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <Landmark className="w-3.5 h-3.5" />
-          <span>🏛️ Wealth & Planning</span>
-        </button>
-      </div>
-
-      {/* Dynamic Quick Prompts Bar */}
+      {/* Focused Live Quick Actions */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {PROMPTS_BY_MODE[mode].map((qp, idx) => (
+        {QUICK_ACTIONS.map((qp, idx) => (
           <button
             key={idx}
             onClick={() => handleSend(qp.prompt)}
             disabled={loading}
-            className="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-white/5 hover:border-cyan-500/30 text-xs text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5"
+            className="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-white/10 hover:border-cyan-500/40 text-xs text-slate-200 hover:text-white transition-all cursor-pointer flex items-center gap-1.5"
           >
             <Sparkles className="w-3 h-3 text-cyan-400" />
             <span>{qp.label}</span>

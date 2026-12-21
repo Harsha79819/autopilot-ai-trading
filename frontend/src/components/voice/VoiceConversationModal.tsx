@@ -15,6 +15,7 @@ import { VoiceState, VoiceConfig } from '../../types/voice';
 import { VoiceEngine } from '../../services/voiceEngine';
 import { VoiceVisualizerOrb } from './VoiceVisualizerOrb';
 import { api } from '../../services/api';
+import { useTrading } from '../../context/TradingContext';
 
 interface VoiceConversationModalProps {
   isOpen: boolean;
@@ -27,13 +28,14 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
   onClose,
   onOpenTextChat,
 }) => {
+  const { setActiveTab, toggleKillSwitch, refreshScanner, refreshPortfolio } = useTrading();
   const [voiceState, setVoiceState] = useState<VoiceState>('IDLE');
   const [userTranscript, setUserTranscript] = useState<string>('');
   const [aiResponse, setAiResponse] = useState<string>(
-    'హలో! నేను మీ AutoPilot వాయిస్ అసిస్టెంట్‌ని. నన్ను ఏమైనా అడగండి లేదా "Hey Darling" అని పిలవండి!'
+    'Hello! I am your AutoPilot Voice Assistant. Say commands like "Open Options", "Start AutoPilot", "Pause AutoPilot", "Check Profit", or ask me anything!'
   );
-  const [wakeWordEnabled, setWakeWordEnabled] = useState<boolean>(true);
-  const [language, setLanguage] = useState<'te-IN' | 'en-IN'>('te-IN');
+  const [wakeWordEnabled, setWakeWordEnabled] = useState<boolean>(false);
+  const [language, setLanguage] = useState<'te-IN' | 'en-IN'>('en-IN');
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -94,31 +96,100 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
     };
   }, [isOpen, wakeWordEnabled, language]);
 
-  // Process voice query with backend AI Copilot
+  // Execute hands-free Voice Action Commands or fall back to Groq AI Copilot
   const handleProcessVoiceQuery = async (queryText: string) => {
     if (!queryText.trim()) return;
+    const q = queryText.toLowerCase();
+
+    const speakAndClose = (msg: string, closeDelayMs = 0) => {
+      setAiResponse(msg);
+      if (voiceEngineRef.current && !isMuted) {
+        voiceEngineRef.current.speak(msg);
+      } else {
+        setVoiceState('IDLE');
+      }
+      if (closeDelayMs > 0) {
+        setTimeout(() => onClose(), closeDelayMs);
+      }
+    };
 
     try {
       setVoiceState('THINKING');
+
+      // 1. Navigation Voice Commands
+      if (q.includes('open options') || q.includes('options desk') || q.includes('ఆప్షన్స్')) {
+        setActiveTab('options');
+        speakAndClose('Opening Options Trading Desk.', 1200);
+        return;
+      }
+      if (q.includes('open main') || q.includes('main desk') || q.includes('dashboard') || q.includes('మెయిన్ డెస్క్')) {
+        setActiveTab('dashboard');
+        speakAndClose('Opening Main Equity Desk.', 1200);
+        return;
+      }
+      if (q.includes('open settings') || q.includes('profile') || q.includes('సెట్టింగ్స్')) {
+        setActiveTab('settings');
+        speakAndClose('Opening Profile and Settings.', 1200);
+        return;
+      }
+
+      // 2. Trading Control Voice Commands
+      if (q.includes('pause autopilot') || q.includes('stop autopilot') || q.includes('stop trading') || q.includes('ఆపు')) {
+        await toggleKillSwitch(true);
+        const opt = await api.getOptionsPortfolio().catch(() => null);
+        if (opt?.is_autopilot_enabled) {
+          await api.toggleOptionsAutopilot().catch(() => null);
+        }
+        await refreshPortfolio();
+        speakAndClose('AutoPilot trading is now paused safely.');
+        return;
+      }
+      if (q.includes('start autopilot') || q.includes('resume autopilot') || q.includes('start trading') || q.includes('స్టార్ట్')) {
+        await toggleKillSwitch(false);
+        const opt = await api.getOptionsPortfolio().catch(() => null);
+        if (opt && !opt.is_autopilot_enabled) {
+          await api.toggleOptionsAutopilot().catch(() => null);
+        }
+        await refreshPortfolio();
+        speakAndClose('AutoPilot trading is now active and scanning.');
+        return;
+      }
+      if (q.includes('scan market') || q.includes('scan stocks') || q.includes('స్కాన్')) {
+        await refreshScanner();
+        speakAndClose('Live NSE market scan completed.');
+        return;
+      }
+      if (q.includes('exit position') || q.includes('square off') || q.includes('ఎగ్జిట్')) {
+        const opt = await api.getOptionsPortfolio().catch(() => null);
+        const openPos = opt?.open_positions?.[0];
+        if (!openPos) {
+          speakAndClose('You have no open option positions right now.');
+          return;
+        }
+        await api.squareOffOption(openPos.id);
+        await refreshPortfolio();
+        speakAndClose(`Exited ${openPos.symbol} successfully.`);
+        return;
+      }
+      if (q.includes('profit') || q.includes('loss') || q.includes('balance') || q.includes('status') || q.includes('లాభం') || q.includes('నష్టం')) {
+        const opt = await api.getOptionsPortfolio().catch(() => null);
+        if (opt) {
+          const cash = Math.round(opt.cash_balance || 0);
+          const openCount = opt.open_positions?.length || 0;
+          const realized = Math.round(opt.realized_pnl || 0);
+          speakAndClose(
+            `Options Desk cash is ${cash} rupees. Open positions: ${openCount}. Total realized P and L is ${realized >= 0 ? 'plus' : 'minus'} ${Math.abs(realized)} rupees.`
+          );
+          return;
+        }
+      }
+
+      // 3. General Conversation via Groq AI Copilot
       const res = await api.chatWithAi([{ role: 'user', content: queryText }]);
-
-      const cleanReply = res.reply || 'క్షమించండి, సమాధానం రాలేదు.';
-      setAiResponse(cleanReply);
-
-      // Speak reply in natural female voice
-      if (voiceEngineRef.current && !isMuted) {
-        voiceEngineRef.current.speak(cleanReply);
-      } else {
-        setVoiceState('IDLE');
-      }
+      const cleanReply = res.reply || 'Sorry, I did not catch that.';
+      speakAndClose(cleanReply);
     } catch (err: any) {
-      const errTxt = 'క్షమించండి, సర్వర్ స్పందనలో సమస్య వచ్చింది. దయచేసి మళ్లీ మాట్లాడండి.';
-      setAiResponse(errTxt);
-      if (voiceEngineRef.current && !isMuted) {
-        voiceEngineRef.current.speak(errTxt);
-      } else {
-        setVoiceState('IDLE');
-      }
+      speakAndClose('Sorry, there was a network issue. Please try again.');
     }
   };
 

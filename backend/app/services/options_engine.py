@@ -26,8 +26,9 @@ TP1_PERCENTAGE = 0.18  # +18% Realistic Target 1
 TP2_PERCENTAGE = 0.25  # +25% Auto Profit-Book Target
 TRAILING_ACTIVATION_PCT = 0.12  # Activate trailing SL at +12% profit
 TRAILING_GIVEBACK_PCT = 0.035  # 3.5% trailing distance (locks +8.5% at +12%)
-BREAKEVEN_LOCK_PCT = 0.08  # Lock +3% profit floor once trade reaches +8% profit (covers fees + net profit)
-STAGNATION_EXIT_MINUTES = 30  # Exit sideways/stalled options after 30m to avoid theta decay
+BREAKEVEN_LOCK_PCT = 0.055  # Lock +2.5% profit floor once trade reaches +5.5% profit
+STAGNATION_EXIT_MINUTES = 25  # Exit sideways/stalled options after 25m
+LOSS_STAGNATION_EXIT_MINUTES = 15  # Exit losing options (-3% to -11%) after 15m instead of wasting time
 VAULT_AUTO_SWEEP_THRESHOLD = 20000.0  # Auto-sweep any idle cash above ₹20,000 into Capital Safety Vault
 DAILY_MAX_LOSS_PCT = 0.08  # Pause AutoPilot for the day if realized loss exceeds 8% of capital
 
@@ -1202,17 +1203,19 @@ class OptionsEngine:
 
             pos.current_premium = cur_price
 
-            # 30-Min Stagnation / Time-Decay Exit: free capital if option stalls sideways (-3% to +5%) for 30+ mins
+            # Fast Time-Cut: 15m if stuck in loss (<-3%), or 25m if stalled sideways (-3% to +5%)
             if pos.created_at and not pos.trailing_activated and pos.entry_premium > 0:
                 held_mins = (datetime.utcnow() - pos.created_at).total_seconds() / 60.0
                 cur_ret = (cur_price - pos.entry_premium) / pos.entry_premium
-                if held_mins >= STAGNATION_EXIT_MINUTES and -0.03 <= cur_ret <= 0.05:
+                losing_stall = held_mins >= LOSS_STAGNATION_EXIT_MINUTES and cur_ret <= -0.03
+                flat_stall = held_mins >= STAGNATION_EXIT_MINUTES and -0.03 < cur_ret <= 0.05
+                if losing_stall or flat_stall:
                     cls._consecutive_spike_counts.pop(pos.id, None)
                     res = cls.square_off_position(db, pos.id, exit_reason="TIME_DECAY_EXIT", force_exit_premium=cur_price)
                     actions_taken.append({
                         "symbol": pos.symbol,
                         "action": "TIME_DECAY_EXIT",
-                        "reason": f"Stalled {held_mins:.0f}m ({cur_ret*100:+.1f}%) — freed capital to avoid theta decay",
+                        "reason": f"{'Cut losing drift' if losing_stall else 'Stalled'} {held_mins:.0f}m ({cur_ret*100:+.1f}%) — freed capital",
                         "result": res,
                     })
                     continue
@@ -1243,10 +1246,10 @@ class OptionsEngine:
                 pos.peak_premium = cur_price
 
             profit_pct = (pos.peak_premium - pos.entry_premium) / pos.entry_premium
-            # Profit Floor Lock: at +10% profit, raise SL to +3% above entry (always covers brokerage & taxes)
+            # Profit Floor Lock: at +5.5% profit, raise SL to +2.5% above entry (always covers brokerage & taxes)
             if profit_pct >= BREAKEVEN_LOCK_PCT:
                 pos.trailing_activated = True
-                breakeven_floor = round(pos.entry_premium * 1.03, 2)
+                breakeven_floor = round(pos.entry_premium * 1.025, 2)
                 if breakeven_floor > pos.trailing_stop_premium:
                     pos.trailing_stop_premium = breakeven_floor
                     logger.info(f"Breakeven SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+1% above entry)")

@@ -137,6 +137,12 @@ const MainContent: React.FC = () => {
   const [showDiagnosticsModal, setShowDiagnosticsModal] = useState(false);
   const [showAiChatModal, setShowAiChatModal] = useState(false);
   const [showVoiceModal, setShowVoiceModal] = useState(false);
+
+  useEffect(() => {
+    const openVoice = () => setShowVoiceModal(true);
+    window.addEventListener('open-voice-modal', openVoice);
+    return () => window.removeEventListener('open-voice-modal', openVoice);
+  }, []);
   const [showJournalModal, setShowJournalModal] = useState(false);
   const [showTourModal, setShowTourModal] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
