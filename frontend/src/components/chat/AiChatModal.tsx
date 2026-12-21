@@ -51,9 +51,6 @@ export const AiChatModal: React.FC<AiChatModalProps> = ({ isOpen, onClose, onOpe
   const [isProModalOpen, setIsProModalOpen] = useState(false);
   const [proFeatureTrigger, setProFeatureTrigger] = useState<string | undefined>(undefined);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const [showGoldenRatio, setShowGoldenRatio] = useState(false);
-  const [grHigh, setGrHigh] = useState('25000');
-  const [grLow, setGrLow] = useState('24600');
 
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -199,7 +196,9 @@ Ask me anything directly — live Options & Main Desk P&L, market setups, Golden
       <div
         onClick={(e) => e.stopPropagation()}
         className={`liquid-glass w-full flex flex-col relative border border-white/20 shadow-2xl overflow-hidden transition-all ${
-          isFullScreen ? 'max-w-none h-[96vh] rounded-2xl' : 'max-w-2xl h-[90vh] max-h-[780px] rounded-2xl'
+          isFullScreen
+            ? 'max-w-none h-[96vh] rounded-2xl'
+            : 'max-w-[920px] h-[90vh] md:h-[min(86vh,568px)] rounded-2xl'
         }`}
       >
         {/* Chat Header */}
@@ -236,19 +235,6 @@ Ask me anything directly — live Options & Main Desk P&L, market setups, Golden
             >
               <Crown className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
               <span className="hidden sm:inline">Pro VIP</span>
-            </button>
-
-            {/* Golden Ratio (1.618) Toggle */}
-            <button
-              onClick={() => setShowGoldenRatio((prev) => !prev)}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                showGoldenRatio
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                  : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/20'
-              }`}
-              title="Golden Ratio (0.618 / 1.618) Levels"
-            >
-              <span>Φ 1.618</span>
             </button>
 
             {/* Voice Mode Button */}
@@ -313,48 +299,6 @@ Ask me anything directly — live Options & Main Desk P&L, market setups, Golden
         </div>
 
         {/* Highlighted Warning / Error Banner (if any) */}
-        {showGoldenRatio && (() => {
-          const hi = parseFloat(grHigh) || 0;
-          const lo = parseFloat(grLow) || 0;
-          const diff = Math.max(0, hi - lo);
-          return (
-            <div className="px-4 py-3 bg-slate-950/90 border-b border-amber-500/30 text-xs space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-amber-300">Φ Golden Ratio (Fibonacci 0.618 &amp; 1.618) Levels</span>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    value={grHigh}
-                    onChange={(e) => setGrHigh(e.target.value)}
-                    placeholder="Day High"
-                    className="w-24 px-2 py-1 rounded bg-slate-900 border border-white/10 text-white"
-                  />
-                  <input
-                    type="number"
-                    value={grLow}
-                    onChange={(e) => setGrLow(e.target.value)}
-                    placeholder="Day Low"
-                    className="w-24 px-2 py-1 rounded bg-slate-900 border border-white/10 text-white"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                <div className="p-2 rounded-lg bg-slate-900 border border-white/10">
-                  <span className="text-slate-400">0.382 Pullback:</span> <b className="text-cyan-300">₹{(hi - diff * 0.382).toFixed(2)}</b>
-                </div>
-                <div className="p-2 rounded-lg bg-slate-900 border border-white/10">
-                  <span className="text-slate-400">0.500 Mid:</span> <b className="text-white">₹{(hi - diff * 0.5).toFixed(2)}</b>
-                </div>
-                <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30">
-                  <span className="text-amber-300">0.618 Golden Dip:</span> <b className="text-amber-200">₹{(hi - diff * 0.618).toFixed(2)}</b>
-                </div>
-                <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
-                  <span className="text-emerald-300">1.618 Golden Target:</span> <b className="text-emerald-200">₹{(lo + diff * 1.618).toFixed(2)}</b>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
         {activeWarnings.length > 0 && (
           <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/25 flex items-center justify-between text-xs text-amber-300 gap-2 flex-wrap">
             <div className="flex items-center gap-2">
