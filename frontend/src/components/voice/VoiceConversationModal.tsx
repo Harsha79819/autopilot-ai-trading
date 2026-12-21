@@ -327,7 +327,7 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
           {userTranscript && (
             <div className="flex flex-col items-end">
               <span className="text-[10px] text-cyan-400 font-semibold mb-1 flex items-center gap-1">
-                <Mic className="w-3 h-3" /> మీరు మాట్లాడినది (User Speech):
+                <Mic className="w-3 h-3" /> {language === 'te-IN' ? 'మీరు మాట్లాడినది:' : 'You said:'}
               </span>
               <div className="p-3 rounded-2xl rounded-tr-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs sm:text-sm shadow-md max-w-[90%] leading-relaxed">
                 {userTranscript}
@@ -348,31 +348,31 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
           )}
         </div>
 
-        {/* Quick Suggestion Chips */}
+        {/* Quick Voice Action Chips */}
         <div className="px-5 py-2.5 flex items-center gap-2 overflow-x-auto text-[11px] bg-slate-950/40 scrollbar-none">
           <button
-            onClick={() => handleProcessVoiceQuery("ఈరోజు ట్రేడింగ్ సమ్మరీ చెప్పు (Today's summary)")}
+            onClick={() => handleProcessVoiceQuery("Open Options Desk")}
             className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 shrink-0 transition-all cursor-pointer whitespace-nowrap"
           >
-            📊 ఈరోజు సమ్మరీ
+            Open Options
           </button>
           <button
-            onClick={() => handleProcessVoiceQuery("₹5,000 SIP ప్లాన్ 10 సంవత్సరాలకు లెక్కించు")}
-            className="px-2.5 py-1 rounded-full bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 border border-violet-500/20 shrink-0 transition-all cursor-pointer whitespace-nowrap"
+            onClick={() => handleProcessVoiceQuery("Check Profit")}
+            className="px-2.5 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 shrink-0 transition-all cursor-pointer whitespace-nowrap"
           >
-            💡 ₹5,000 SIP ప్లాన్
+            Check Profit
           </button>
           <button
-            onClick={() => handleProcessVoiceQuery("మార్కెట్ -10% పడిపోతే నా నష్టం ఎంత?")}
-            className="px-2.5 py-1 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 shrink-0 transition-all cursor-pointer whitespace-nowrap"
-          >
-            📉 మార్కెట్ క్రాష్ టెస్ట్
-          </button>
-          <button
-            onClick={() => handleProcessVoiceQuery("నా క్యాష్ మరియు పోర్ట్‌ఫోలియో చెప్పు")}
+            onClick={() => handleProcessVoiceQuery("Start AutoPilot")}
             className="px-2.5 py-1 rounded-full bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/20 shrink-0 transition-all cursor-pointer whitespace-nowrap"
           >
-            💰 క్యాష్ బ్యాలెన్స్
+            Start AutoPilot
+          </button>
+          <button
+            onClick={() => handleProcessVoiceQuery("Pause AutoPilot")}
+            className="px-2.5 py-1 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 shrink-0 transition-all cursor-pointer whitespace-nowrap"
+          >
+            Pause AutoPilot
           </button>
         </div>
 
@@ -403,7 +403,7 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
                 title="Switch to Text Chat Modal"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">టెక్స్ట్ చాట్</span>
+                <span className="hidden sm:inline">{language === 'te-IN' ? 'టెక్స్ట్ చాట్' : 'Text Chat'}</span>
               </button>
             )}
           </div>
@@ -417,7 +417,7 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
                 title="Stop AI speech"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
-                <span>ఆపు (Stop)</span>
+                <span>{language === 'te-IN' ? 'ఆపు' : 'Stop'}</span>
               </button>
             )}
 
@@ -433,12 +433,12 @@ export const VoiceConversationModal: React.FC<VoiceConversationModalProps> = ({
               {voiceState === 'LISTENING' ? (
                 <>
                   <MicOff className="w-4 h-4 animate-spin" />
-                  <span>వినడం ఆపు</span>
+                  <span>{language === 'te-IN' ? 'వినడం ఆపు' : 'Stop Listening'}</span>
                 </>
               ) : (
                 <>
                   <Mic className="w-4 h-4" />
-                  <span>మాట్లాడండి (Speak)</span>
+                  <span>{language === 'te-IN' ? 'మాట్లాడండి' : 'Speak'}</span>
                 </>
               )}
             </button>

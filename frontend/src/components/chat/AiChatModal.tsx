@@ -437,7 +437,7 @@ Ask me anything directly — live Options & Main Desk P&L, market setups, Golden
                           className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-200 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 shadow-md transition-all cursor-pointer"
                         >
                           <Compass className="w-3.5 h-3.5 text-amber-400" />
-                          <span>🎓 Start Interactive Tour (టూర్ ప్రారంభించు)</span>
+                          <span>🎓 Start Interactive Tour</span>
                         </button>
                       </div>
                     )}
@@ -498,7 +498,7 @@ Ask me anything directly — live Options & Main Desk P&L, market setups, Golden
                     {isAi && m.follow_up_suggestions && m.follow_up_suggestions.length > 0 && (
                       <div className="pt-3 mt-3 border-t border-white/10 space-y-1.5">
                         <span className="text-[10px] text-amber-300/80 font-bold uppercase tracking-wider block">
-                          ⚡ సూచించిన తదుపరి ఆప్షన్లు (Suggestions):
+                          {isTelugu ? '⚡ సూచించిన తదుపరి ఆప్షన్లు:' : '⚡ Suggestions:'}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {m.follow_up_suggestions.map((chip, idx) => {
@@ -537,7 +537,7 @@ Ask me anything directly — live Options & Main Desk P&L, market setups, Golden
               </div>
               <div className="p-3 rounded-2xl bg-slate-900/80 border border-white/10 text-slate-300 text-xs flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-                <span>AI లైవ్ డేటా మరియు పోర్ట్‌ఫోలియోను విశ్లేషిస్తోంది...</span>
+                <span>{isTelugu ? 'AI లైవ్ డేటా మరియు పోర్ట్‌ఫోలియోను విశ్లేషిస్తోంది...' : 'AI is analyzing live data and portfolio...'}</span>
               </div>
             </div>
           )}
