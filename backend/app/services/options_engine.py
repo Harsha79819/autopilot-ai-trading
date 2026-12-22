@@ -1978,6 +1978,23 @@ class OptionsEngine:
                 "reason": f"Daily loss guard active (Today P&L: ₹{today_realized:,.2f} <= -₹{max_daily_loss_inr:,.0f}). Protecting capital until tomorrow.",
                 "exits": exits,
             }
+        # Daily Profit-Peak Lock Guard: once intraday realized profit reaches >= ₹1,000,
+        # if it drops below 55% of the day's peak profit (45% giveback), lock the green day!
+        running_pnl = 0.0
+        day_peak_pnl = 0.0
+        for t_item in reversed(today_trades):  # chronological ascending
+            running_pnl += float(t_item.realized_pnl or 0.0)
+            if running_pnl > day_peak_pnl:
+                day_peak_pnl = running_pnl
+        if day_peak_pnl >= 1000.0 and today_realized <= day_peak_pnl * 0.55:
+            return {
+                "status": "PROFIT_LOCK_GUARD",
+                "reason": (
+                    f"Locked green day! Peak profit today was +₹{day_peak_pnl:,.2f}; "
+                    f"current +₹{today_realized:,.2f} (<=55% of peak) — stopping to protect gains."
+                ),
+                "exits": exits,
+            }
         if (
             len(today_trades) >= 2
             and "STOP_LOSS" in str(today_trades[0].exit_reason or "")
