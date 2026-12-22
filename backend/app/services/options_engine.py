@@ -339,9 +339,9 @@ class OptionsEngine:
     _prescan_cache: Optional[Dict[str, Any]] = None
     _prescan_ts: float = 0.0
     PRE_SCAN_TTL_SECONDS: float = 60.0
-    POST_EXIT_COOLDOWN_SECONDS: int = 15
-    POST_SL_COOLDOWN_SECONDS: int = 90
-    SAME_UNDERLYING_COOLDOWN_MINUTES: int = 5
+    POST_EXIT_COOLDOWN_SECONDS: int = 180  # 3-minute cooldown after profit/manual exit (prevents fee-bleed churn)
+    POST_SL_COOLDOWN_SECONDS: int = 600  # 10-minute global pause after any Stop-Loss (prevents revenge re-entry)
+    SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30  # Never revisit the same stock within 30 minutes
     MIN_AUTOPILOT_PREMIUM: float = 3.00
 
     @classmethod
@@ -1948,7 +1948,7 @@ class OptionsEngine:
                 }
 
         # 2. Anti-churn / Re-entry Cooldown Guard:
-        # Fast 45s cooldown after Profit/Manual exit; 3-minute (180s) cooldown after Stop-Loss.
+        # 3-minute cooldown after Profit/Manual exit; 10-minute global cooldown after Stop-Loss.
         cooldown_cutoff = now_utc - timedelta(minutes=cls.SAME_UNDERLYING_COOLDOWN_MINUTES)
         recent_exits = (
             db.query(OptionTrade)
@@ -1976,7 +1976,17 @@ class OptionsEngine:
                     "exits": exits,
                 }
 
-        excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying}
+        # Block recently exited stocks (30m) AND ban any underlying that already lost via SL/TIME_DECAY today
+        same_day_banned = {
+            t.underlying.upper()
+            for t in today_trades
+            if t.underlying
+            and (
+                "STOP_LOSS" in str(t.exit_reason or "")
+                or (str(t.exit_reason or "") == "TIME_DECAY_EXIT" and float(t.realized_pnl or 0.0) < 0)
+            )
+        }
+        excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying} | same_day_banned
 
         # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately with AI learning adjustments
         insights = cls.get_options_ai_insights(db, user_id)
