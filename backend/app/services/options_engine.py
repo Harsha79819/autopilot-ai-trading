@@ -21,7 +21,7 @@ logger = logging.getLogger("autopilot.options_engine")
 
 MAX_POSITION_MARGIN = 100000.0  # Full capital utilization (deploy up to 100% of available cash balance; no artificial cash reserve or cap)
 FLAT_BROKERAGE_PER_ORDER = 20.0  # ₹20 flat brokerage per F&O order
-SL_PERCENTAGE = 0.12  # Default -12% Hard Stop Loss (SAFE_GUARD)
+SL_PERCENTAGE = 0.08  # Tight -8% Hard Stop Loss (SAFE_GUARD — cuts max loss ~33% vs -12%)
 TP1_PERCENTAGE = 0.18  # +18% Realistic Target 1
 TP2_PERCENTAGE = 0.25  # +25% Auto Profit-Book Target
 TRAILING_ACTIVATION_PCT = 0.08  # Activate tight trailing SL at +8% profit
@@ -36,11 +36,11 @@ RISK_PRESETS: Dict[str, Dict[str, Any]] = {
     "SAFE_GUARD": {
         "mode": "SAFE_GUARD",
         "label": "Safe Guard (Recommended)",
-        "sl_pct": 0.12,
+        "sl_pct": 0.08,
         "trailing_activation": 0.08,
         "trailing_giveback": 0.02,
         "max_capital_pct": 0.40,
-        "description": "-12% Stop Loss | +5.5%→+4.0% Floor | +8% Tight Trail (2%) | +25% Auto-Book",
+        "description": "-8% Stop Loss | +5.5%→+4.0% Floor | +8% Tight Trail (2%) | +25% Auto-Book",
     },
     "BALANCED": {
         "mode": "BALANCED",
@@ -1803,7 +1803,7 @@ class OptionsEngine:
                     recent_spot_bullish = (c_now - c_prev) / c_prev > 0.001
                     recent_spot_bearish = (c_now - c_prev) / c_prev < -0.001
 
-            if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 72.0:
+            if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 78.0:
                 if _is_eligible_contract(
                     signal["spot_price"],
                     signal["recommended_strike"],
@@ -1913,9 +1913,9 @@ class OptionsEngine:
 
         now_utc = datetime.utcnow()
         now_ist = to_ist_datetime(now_utc)
-        # Entry Window: Allow afternoon breakouts up to 14:55 IST (15-min safety buffer before 15:10 IST EOD square-off)
-        if now_ist.hour > 14 or (now_ist.hour == 14 and now_ist.minute >= 55):
-            return {"status": "CUTOFF_PASSED", "reason": "No new entries after 14:55 IST (pre-EOD 15:10 buffer)", "exits": exits}
+        # Entry Window: Block new entries from 14:00 IST onward to avoid late-day whipsaws & theta crush
+        if now_ist.hour >= 14:
+            return {"status": "CUTOFF_PASSED", "reason": "No new entries after 14:00 IST (afternoon whipsaw & theta shield)", "exits": exits}
 
         # Check if already holding an open position
         open_pos = db.query(OptionPosition).filter(
