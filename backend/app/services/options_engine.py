@@ -1211,19 +1211,45 @@ class OptionsEngine:
 
             pos.current_premium = cur_price
 
-            # Fast Time-Cut: 15m if stuck in loss (<-3%), or 25m if stalled sideways (-3% to +5%)
+            # Smart Recovery-Aware Time Exit:
+            # At 15m in loss (<-3%), check live 5m chart/prediction before cutting!
+            # If the graph shows a bounce or >=60% recovery chance, wait (grace up to 30m max, Hard SL -12% still protects).
+            # Flat sideways stalls (-3% to +5%) exit after 25m.
             if pos.created_at and not pos.trailing_activated and pos.entry_premium > 0:
                 held_mins = (datetime.utcnow() - pos.created_at).total_seconds() / 60.0
                 cur_ret = (cur_price - pos.entry_premium) / pos.entry_premium
                 losing_stall = held_mins >= LOSS_STAGNATION_EXIT_MINUTES and cur_ret <= -0.03
                 flat_stall = held_mins >= STAGNATION_EXIT_MINUTES and -0.03 < cur_ret <= 0.05
+                if losing_stall and held_mins < 30.0:
+                    try:
+                        rec_chart = cls.get_options_chart_data(
+                            underlying=pos.underlying,
+                            timeframe="5m",
+                            strike_price=int(pos.strike_price) if pos.strike_price else None,
+                        )
+                        if rec_chart and not rec_chart.get("is_synthetic", False):
+                            rec_dip = cls._analyze_contract_dip(
+                                rec_chart,
+                                str(pos.option_type or "CE"),
+                                float(rec_chart.get("spot_change_pct", 0.0)),
+                            )
+                            rec_bouncing = bool(rec_dip.get("is_bouncing", False))
+                            rec_chance = float(rec_dip.get("rise_chance_pct", 0.0))
+                            if rec_bouncing or rec_chance >= 60.0:
+                                logger.info(
+                                    f"Recovery grace active for {pos.symbol} ({held_mins:.0f}m, {cur_ret*100:+.1f}%): "
+                                    f"chart bouncing={rec_bouncing}, rise_chance={rec_chance:.0f}% — holding for recovery up to 30m"
+                                )
+                                losing_stall = False
+                    except Exception as rec_err:
+                        logger.debug(f"Recovery chart check skipped for {pos.symbol}: {rec_err}")
                 if losing_stall or flat_stall:
                     cls._consecutive_spike_counts.pop(pos.id, None)
                     res = cls.square_off_position(db, pos.id, exit_reason="TIME_DECAY_EXIT", force_exit_premium=cur_price)
                     actions_taken.append({
                         "symbol": pos.symbol,
                         "action": "TIME_DECAY_EXIT",
-                        "reason": f"{'Cut losing drift' if losing_stall else 'Stalled'} {held_mins:.0f}m ({cur_ret*100:+.1f}%) — freed capital",
+                        "reason": f"{'Cut losing drift (no recovery signal)' if losing_stall else 'Stalled'} {held_mins:.0f}m ({cur_ret*100:+.1f}%) — freed capital",
                         "result": res,
                     })
                     continue
