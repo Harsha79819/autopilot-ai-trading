@@ -1757,6 +1757,8 @@ class OptionsEngine:
         """
         best_candidate: Optional[Dict[str, Any]] = None
         highest_score = 0.0
+        fallback_candidate: Optional[Dict[str, Any]] = None
+        fallback_score = 0.0
         blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
         _, t_years = cls.get_upcoming_expiry()
 
@@ -1803,7 +1805,7 @@ class OptionsEngine:
                     recent_spot_bullish = (c_now - c_prev) / c_prev > 0.001
                     recent_spot_bearish = (c_now - c_prev) / c_prev < -0.001
 
-            if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 78.0:
+            if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 72.0:
                 if _is_eligible_contract(
                     signal["spot_price"],
                     signal["recommended_strike"],
@@ -1839,13 +1841,22 @@ class OptionsEngine:
                     else:
                         dip_bonus = (100.0 - range_pct) * 0.25 if range_pct <= 45.0 else 0.0
                         entry_score = float(signal["confidence_pct"]) + dip_bonus + adj_pts
-                        if entry_score > highest_score:
-                            highest_score = entry_score
-                            best_candidate = {
+                        if signal["confidence_pct"] >= 78.0:
+                            if entry_score > highest_score:
+                                highest_score = entry_score
+                                best_candidate = {
+                                    **signal,
+                                    "dip_zone": dip_info["dip_zone"] if dip_info else "MID_MOMENTUM",
+                                    "range_pct": range_pct,
+                                    "entry_strategy": "TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM",
+                                }
+                        elif entry_score > fallback_score:
+                            fallback_score = entry_score
+                            fallback_candidate = {
                                 **signal,
                                 "dip_zone": dip_info["dip_zone"] if dip_info else "MID_MOMENTUM",
                                 "range_pct": range_pct,
-                                "entry_strategy": "TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM",
+                                "entry_strategy": "ADAPTIVE_FALLBACK",
                             }
 
             # Candidate B: Least-Price Dip Bounce setup (ONLY on real intraday candles, never synthetic fallback!)
@@ -1892,7 +1903,15 @@ class OptionsEngine:
                                 "entry_strategy": "LEAST_DIP_BUY",
                             }
 
-        return best_candidate
+        if best_candidate:
+            return best_candidate
+        if fallback_candidate:
+            logger.info(
+                f"Adaptive Fallback selected {fallback_candidate.get('recommended_symbol')} "
+                f"(confidence={fallback_candidate.get('confidence_pct')}% — all safety shields passed)"
+            )
+            return fallback_candidate
+        return None
 
     @classmethod
     def autonomous_options_cycle(cls, db: Session, user_id: int) -> Dict[str, Any]:
