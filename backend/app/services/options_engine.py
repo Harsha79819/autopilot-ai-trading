@@ -24,8 +24,8 @@ FLAT_BROKERAGE_PER_ORDER = 20.0  # ₹20 flat brokerage per F&O order
 SL_PERCENTAGE = 0.12  # Default -12% Hard Stop Loss (SAFE_GUARD)
 TP1_PERCENTAGE = 0.18  # +18% Realistic Target 1
 TP2_PERCENTAGE = 0.25  # +25% Auto Profit-Book Target
-TRAILING_ACTIVATION_PCT = 0.12  # Activate trailing SL at +12% profit
-TRAILING_GIVEBACK_PCT = 0.035  # 3.5% trailing distance (locks +8.5% at +12%)
+TRAILING_ACTIVATION_PCT = 0.08  # Activate trailing SL at +8% profit
+TRAILING_GIVEBACK_PCT = 0.03  # 3.0% trailing distance (locks +5.0% at +8%, +7.0% at +10%)
 BREAKEVEN_LOCK_PCT = 0.055  # Lock +2.5% profit floor once trade reaches +5.5% profit
 STAGNATION_EXIT_MINUTES = 25  # Exit sideways/stalled options after 25m
 LOSS_STAGNATION_EXIT_MINUTES = 15  # Exit losing options (-3% to -11%) after 15m instead of wasting time
@@ -37,10 +37,10 @@ RISK_PRESETS: Dict[str, Dict[str, Any]] = {
         "mode": "SAFE_GUARD",
         "label": "Safe Guard (Recommended)",
         "sl_pct": 0.12,
-        "trailing_activation": 0.12,
-        "trailing_giveback": 0.035,
+        "trailing_activation": 0.08,
+        "trailing_giveback": 0.03,
         "max_capital_pct": 0.40,
-        "description": "-12% Stop Loss | +8% Profit Lock | +12% Trailing | +25% Auto-Book",
+        "description": "-12% Stop Loss | +5.5% Profit Lock | +8% Trailing | +25% Auto-Book",
     },
     "BALANCED": {
         "mode": "BALANCED",
@@ -1235,14 +1235,14 @@ class OptionsEngine:
                 )
                 continue
 
-            # Check Multibagger Target (+100%)
+            # Check Auto Profit-Book Target (TP2 = +25%)
             if cur_price >= pos.entry_premium * (1.0 + TP2_PERCENTAGE):
                 cls._consecutive_spike_counts.pop(pos.id, None)
                 res = cls.square_off_position(db, pos.id, exit_reason="TARGET_HIT", force_exit_premium=cur_price)
                 actions_taken.append({
                     "symbol": pos.symbol,
                     "action": "TARGET_HIT",
-                    "reason": f"Hit 100% Target at ₹{cur_price:.2f}",
+                    "reason": f"Hit +{TP2_PERCENTAGE*100:.0f}% Target at ₹{cur_price:.2f}",
                     "result": res
                 })
                 continue
@@ -1260,14 +1260,14 @@ class OptionsEngine:
                 breakeven_floor = round(pos.entry_premium * 1.025, 2)
                 if breakeven_floor > pos.trailing_stop_premium:
                     pos.trailing_stop_premium = breakeven_floor
-                    logger.info(f"Breakeven SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+1% above entry)")
+                    logger.info(f"Breakeven SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+2.5% above entry)")
                     if cls._alerts_enabled(portfolio):
                         try:
                             WhatsAppAlertService.dispatch_alert(
                                 db=db,
                                 user_id=user_id,
                                 phone=getattr(portfolio, "whatsapp_phone", "") or "",
-                                message=f"🛡️ BREAKEVEN LOCKED: {pos.symbol}\nSL moved to ₹{breakeven_floor:.2f} (+1% safe floor) | Current: ₹{cur_price:.2f}",
+                                message=f"🛡️ BREAKEVEN LOCKED: {pos.symbol}\nSL moved to ₹{breakeven_floor:.2f} (+2.5% safe floor) | Current: ₹{cur_price:.2f}",
                                 category="TRAILING_SL",
                             )
                         except Exception:
@@ -1791,9 +1791,19 @@ class OptionsEngine:
                         (signal["recommended_type"] == "PE" and recent_spot_bullish)
                         or (signal["recommended_type"] == "CE" and recent_spot_bearish)
                     )
+                    falling_knife = bool(
+                        dip_info
+                        and float(dip_info.get("day_open") or 0.0) > 0
+                        and float(dip_info.get("current_premium") or 0.0) < float(dip_info["day_open"]) * 0.55
+                        and not dip_info.get("is_bouncing", False)
+                    )
                     if range_pct > 65.0:
                         logger.info(
                             f"Skipping {signal.get('recommended_symbol')} (near Day High at {range_pct:.1f}% of intraday range — waiting for dip)"
+                        )
+                    elif falling_knife:
+                        logger.info(
+                            f"Skipping {signal.get('recommended_symbol')} (Falling-Knife Shield: ₹{dip_info['current_premium']:.2f} is >45% below open ₹{dip_info['day_open']:.2f} with no bounce confirmation)"
                         )
                     elif counter_momentum:
                         logger.info(

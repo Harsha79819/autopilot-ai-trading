@@ -464,7 +464,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
             </div>
             <div className="bg-slate-900/90 rounded-lg p-2 border border-slate-800">
               <div className="text-[10px] text-slate-400 uppercase">
-                {seriesMode === 'SPOT' ? t('ఈ రోజు గరిష్టం (High)', 'Day High') : t('గరిష్ట అంచనా (+40%)', 'Day High / Target')}
+                {seriesMode === 'SPOT' ? t('ఈ రోజు గరిష్టం (High)', 'Day High') : t('గరిష్ట అంచనా (+18%)', 'Day High / Target (+18%)')}
               </div>
               <div className="text-xs sm:text-sm font-mono font-bold text-emerald-300">
                 ₹{activeRange.dayHigh.toLocaleString('en-IN', { minimumFractionDigits: 2 })}

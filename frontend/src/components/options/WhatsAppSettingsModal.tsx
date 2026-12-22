@@ -486,11 +486,11 @@ export const WhatsAppSettingsModal: React.FC<WhatsAppSettingsModalProps> = ({
             </div>
             <div className="flex items-center gap-2">
               <span className="text-rose-400 font-mono">🛑</span>
-              <span>{t('-20% హార్డ్ స్టాప్ లాస్ క్యాపిటల్ షీల్డ్ ఎగ్జిట్', '-20% Hard Stop-Loss Capital Shield exit')}</span>
+              <span>{t('-12% హార్డ్ స్టాప్ లాస్ క్యాపిటల్ షీల్డ్ ఎగ్జిట్', '-12% Hard Stop-Loss Capital Shield exit')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-amber-400 font-mono">🎯</span>
-              <span>{t('+40% టార్గెట్ 1 & మల్టీబ్యాగర్ ప్రాఫిట్ బుకింగ్', '+40% Target 1 & Multibagger Profit Booking')}</span>
+              <span>{t('+18% టార్గెట్ 1 & +25% ఆటో ప్రాఫిట్ బుకింగ్', '+18% Target 1 & +25% Auto Profit Booking')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-indigo-400 font-mono">🟡</span>
@@ -559,7 +559,7 @@ export const WhatsAppSettingsModal: React.FC<WhatsAppSettingsModalProps> = ({
                         {t('🌅 మార్నింగ్ ప్రీ-మార్కెట్ బ్రీఫింగ్', 'Morning Pre-Market Briefing')}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {t('నిఫ్టీ అవుట్‌లుక్, ₹5,000 క్యాపిటల్ రెడీనెస్, -20% SL & +40% టార్గెట్ చెక్', 'Nifty levels, ₹5k capital check, active guardrails verification')}
+                        {t('నిఫ్టీ అవుట్‌లుక్, క్యాపిటల్ రెడీనెస్, -12% SL & +18% టార్గెట్ చెక్', 'Nifty levels, capital check, -12% SL & +18% target guardrails')}
                       </div>
                     </div>
                     <button
@@ -587,7 +587,7 @@ export const WhatsAppSettingsModal: React.FC<WhatsAppSettingsModalProps> = ({
                         {t('⚡ తక్షణ లైవ్ ట్రేడ్ అలర్ట్స్ (Real-Time)', 'Instant Real-Time Trade Alerts')}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {t('ప్రతి BUY, SELL, -20% స్టాప్ లాస్, +40% టార్గెట్, ట్రైలింగ్ SL హిట్ అయిన క్షణమే వస్తుంది', 'Instant WhatsApp push on every Buy, Sell, Stop-Loss, or Target')}
+                        {t('ప్రతి BUY, SELL, -12% స్టాప్ లాస్, +18%/+25% టార్గెట్, ట్రైలింగ్ SL హిట్ అయిన క్షణమే వస్తుంది', 'Instant alert on every Buy, Sell, -12% Stop-Loss, +18%/+25% Target, or Trailing SL')}
                       </div>
                     </div>
                     <span className="text-[10px] font-bold px-2 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">

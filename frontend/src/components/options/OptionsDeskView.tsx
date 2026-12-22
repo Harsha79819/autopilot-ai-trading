@@ -723,13 +723,13 @@ export const OptionsDeskView: React.FC = () => {
             </div>
 
             <div className="bg-slate-950/60 p-3 rounded-xl border border-rose-900/40">
-              <div className="text-rose-400 font-medium">{t('హార్డ్ స్టాప్ లాస్ (-20%)', 'Hard Stop Loss (-20%)')}</div>
+              <div className="text-rose-400 font-medium">{t('హార్డ్ స్టాప్ లాస్ (-12%)', 'Hard Stop Loss (-12%)')}</div>
               <div className="text-rose-300 font-mono font-bold text-sm mt-0.5">₹{activePosition.stop_loss_premium.toFixed(2)}</div>
               <div className="text-[11px] text-slate-500">{t('ఆటోమేటిక్ ఎగ్జిట్ గ్యారంటీ', 'Guaranteed Exit')}</div>
             </div>
 
             <div className="bg-slate-950/60 p-3 rounded-xl border border-emerald-900/40">
-              <div className="text-emerald-400 font-medium">{t('టార్గెట్ 1 (+40%)', 'Target 1 (+40%)')}</div>
+              <div className="text-emerald-400 font-medium">{t('టార్గెట్ 1 (+18%)', 'Target 1 (+18%)')}</div>
               <div className="text-emerald-300 font-mono font-bold text-sm mt-0.5">₹{activePosition.target_premium.toFixed(2)}</div>
               <div className="text-[11px] text-slate-500">
                 {t('ట్రెయిలింగ్ SL:', 'Trailing SL:')} {activePosition.trailing_activated ? t('యాక్టివ్', 'Active') : t('వెయిటింగ్', 'Waiting')}
@@ -1554,9 +1554,9 @@ export const OptionsDeskView: React.FC = () => {
                     </td>
                     <td className="py-2 px-3 text-slate-400 text-[11px] font-sans">
                       {tItem.exit_reason === 'STOP_LOSS_HIT' ? (
-                        <span className="text-rose-400 font-medium">🔴 {t('స్టాప్-లాస్ (-20%)', 'Stop-Loss (-20%)')}</span>
+                        <span className="text-rose-400 font-medium">🔴 {t('స్టాప్-లాస్ (-12%)', 'Stop-Loss (-12%)')}</span>
                       ) : tItem.exit_reason === 'TARGET_HIT' ? (
-                        <span className="text-emerald-400 font-medium">🟢 {t('టార్గెట్ (+40% / +100%)', 'Target (+40% / +100%)')}</span>
+                        <span className="text-emerald-400 font-medium">🟢 {t('టార్గెట్ (+18% / +25%)', 'Target (+18% / +25%)')}</span>
                       ) : tItem.exit_reason === 'TRAILING_STOP_HIT' ? (
                         <span className="text-amber-400 font-medium">🟡 {t('ట్రెయిలింగ్ స్టాప్ హిట్', 'Trailing Stop Hit')}</span>
                       ) : tItem.exit_reason === 'MANUAL_EXIT' ? (
