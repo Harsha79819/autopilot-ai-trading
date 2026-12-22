@@ -1218,6 +1218,21 @@ class OptionsEngine:
             if pos.created_at and not pos.trailing_activated and pos.entry_premium > 0:
                 held_mins = (datetime.utcnow() - pos.created_at).total_seconds() / 60.0
                 cur_ret = (cur_price - pos.entry_premium) / pos.entry_premium
+                peak_val = max(float(pos.peak_premium or 0.0), float(pos.entry_premium), float(cur_price))
+                peak_ret = (peak_val - pos.entry_premium) / pos.entry_premium
+                # Self-Thinking 5m Early Dead-Momentum Cut:
+                # If after 5+ mins a trade NEVER moved above +1.5% and is already <= -4.5%,
+                # cut it early (~-4.5% vs letting it bleed to -8% SL). Winners that bounce >+1.5% keep running!
+                if held_mins >= 5.0 and peak_ret <= 0.015 and cur_ret <= -0.045:
+                    cls._consecutive_spike_counts.pop(pos.id, None)
+                    res = cls.square_off_position(db, pos.id, exit_reason="TIME_DECAY_EXIT", force_exit_premium=cur_price)
+                    actions_taken.append({
+                        "symbol": pos.symbol,
+                        "action": "TIME_DECAY_EXIT",
+                        "reason": f"Early dead-momentum cut {held_mins:.0f}m (peak +{peak_ret*100:.1f}%, cur {cur_ret*100:+.1f}%) — saved capital",
+                        "result": res,
+                    })
+                    continue
                 losing_stall = held_mins >= LOSS_STAGNATION_EXIT_MINUTES and cur_ret <= -0.03
                 flat_stall = held_mins >= STAGNATION_EXIT_MINUTES and -0.03 < cur_ret <= 0.05
                 if losing_stall and held_mins < 30.0:
@@ -1748,18 +1763,20 @@ class OptionsEngine:
         excluded_underlyings: Optional[set] = None,
         max_lot_cost: Optional[float] = None,
         learning_adjustments: Optional[Dict[str, float]] = None,
+        excluded_option_types: Optional[set] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Scan all supported underlyings and return the best affordable option setup combining:
-        1. Anti-Peak Guard: rejects contracts already stretched near Day High (>75% of day range).
-        2. Trend Pullback: directional AI conviction >= 72% with reasonable range position.
-        3. Least-Price Dip Bounce: ATM contracts near intraday Day Low (<=35% range) confirming bounce.
+        1. Anti-Peak Guard: rejects contracts already stretched near Day High (>65% of day range).
+        2. Trend Pullback: directional AI conviction >= 78% primary / 72% adaptive fallback.
+        3. Least-Price Dip Bounce: ATM contracts near intraday Day Low (<=45% range) confirming bounce.
         """
         best_candidate: Optional[Dict[str, Any]] = None
         highest_score = 0.0
         fallback_candidate: Optional[Dict[str, Any]] = None
         fallback_score = 0.0
         blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
+        blocked_types = {str(t).upper() for t in excluded_option_types} if excluded_option_types else set()
         _, t_years = cls.get_upcoming_expiry()
 
         def _is_eligible_contract(spot_val: float, strike_val: float, iv_val: float, lot_sz: int, opt_t: str, label: str) -> bool:
@@ -1805,7 +1822,11 @@ class OptionsEngine:
                     recent_spot_bullish = (c_now - c_prev) / c_prev > 0.001
                     recent_spot_bearish = (c_now - c_prev) / c_prev < -0.001
 
-            if signal["bias"] in ("BULLISH", "BEARISH") and signal["confidence_pct"] >= 72.0:
+            if (
+                signal["bias"] in ("BULLISH", "BEARISH")
+                and signal["confidence_pct"] >= 72.0
+                and str(signal.get("recommended_type", "")).upper() not in blocked_types
+            ):
                 if _is_eligible_contract(
                     signal["spot_price"],
                     signal["recommended_strike"],
@@ -1863,6 +1884,8 @@ class OptionsEngine:
             if chart and not chart.get("is_synthetic", False):
                 spot_chg = float(chart.get("spot_change_pct", 0.0))
                 for opt_type in ("CE", "PE"):
+                    if opt_type in blocked_types:
+                        continue
                     dip_info = cls._analyze_contract_dip(chart, opt_type, spot_chg)
                     if not _is_eligible_contract(
                         dip_info["spot_price"],
@@ -2032,6 +2055,19 @@ class OptionsEngine:
             )
         }
         excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying} | same_day_banned
+        # Direction-Flip Shield: if a losing exit (SL/TIME_DECAY) happened in the last 15m,
+        # pause ONLY that failing direction (CE or PE) so the system flips with the market instead of repeating losses.
+        excluded_option_types = {
+            str(t.option_type).upper()
+            for t in today_trades
+            if t.option_type
+            and t.exit_time
+            and (now_utc - t.exit_time).total_seconds() < 900
+            and (
+                "STOP_LOSS" in str(t.exit_reason or "")
+                or (str(t.exit_reason or "") == "TIME_DECAY_EXIT" and float(t.realized_pnl or 0.0) < 0)
+            )
+        }
 
         # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately with AI learning adjustments
         insights = cls.get_options_ai_insights(db, user_id)
@@ -2048,6 +2084,7 @@ class OptionsEngine:
             cached_pick
             and (_time.time() - cls._prescan_ts) < cls.PRE_SCAN_TTL_SECONDS
             and str(cached_pick.get("underlying", "")).upper() not in excluded_underlyings
+            and str(cached_pick.get("recommended_type", "")).upper() not in excluded_option_types
             and float(learning_adj.get(str(cached_pick.get("underlying", "")).upper(), 0.0)) > -18.0
         ):
             best = cached_pick
@@ -2056,6 +2093,7 @@ class OptionsEngine:
                 excluded_underlyings=excluded_underlyings,
                 max_lot_cost=max_affordable,
                 learning_adjustments=learning_adj,
+                excluded_option_types=excluded_option_types,
             )
             cls._prescan_cache = best
             cls._prescan_ts = _time.time()
