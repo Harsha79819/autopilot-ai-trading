@@ -24,9 +24,9 @@ FLAT_BROKERAGE_PER_ORDER = 20.0  # ₹20 flat brokerage per F&O order
 SL_PERCENTAGE = 0.12  # Default -12% Hard Stop Loss (SAFE_GUARD)
 TP1_PERCENTAGE = 0.18  # +18% Realistic Target 1
 TP2_PERCENTAGE = 0.25  # +25% Auto Profit-Book Target
-TRAILING_ACTIVATION_PCT = 0.08  # Activate trailing SL at +8% profit
-TRAILING_GIVEBACK_PCT = 0.03  # 3.0% trailing distance (locks +5.0% at +8%, +7.0% at +10%)
-BREAKEVEN_LOCK_PCT = 0.055  # Lock +2.5% profit floor once trade reaches +5.5% profit
+TRAILING_ACTIVATION_PCT = 0.08  # Activate tight trailing SL at +8% profit
+TRAILING_GIVEBACK_PCT = 0.02  # 2.0% tight trailing distance (matches user's +6.2% manual-exit sweet spot)
+BREAKEVEN_LOCK_PCT = 0.055  # Once trade reaches +5.5%, lock +4.0% floor (~₹180+ net after fees, never ₹24/₹43/₹79)
 STAGNATION_EXIT_MINUTES = 25  # Exit sideways/stalled options after 25m
 LOSS_STAGNATION_EXIT_MINUTES = 15  # Exit losing options (-3% to -11%) after 15m instead of wasting time
 VAULT_AUTO_SWEEP_THRESHOLD = 20000.0  # Auto-sweep any idle cash above ₹20,000 into Capital Safety Vault
@@ -38,9 +38,9 @@ RISK_PRESETS: Dict[str, Dict[str, Any]] = {
         "label": "Safe Guard (Recommended)",
         "sl_pct": 0.12,
         "trailing_activation": 0.08,
-        "trailing_giveback": 0.03,
+        "trailing_giveback": 0.02,
         "max_capital_pct": 0.40,
-        "description": "-12% Stop Loss | +5.5% Profit Lock | +8% Trailing | +25% Auto-Book",
+        "description": "-12% Stop Loss | +5.5%→+4.0% Floor | +8% Tight Trail (2%) | +25% Auto-Book",
     },
     "BALANCED": {
         "mode": "BALANCED",
@@ -1254,20 +1254,21 @@ class OptionsEngine:
                 pos.peak_premium = cur_price
 
             profit_pct = (pos.peak_premium - pos.entry_premium) / pos.entry_premium
-            # Profit Floor Lock: at +5.5% profit, raise SL to +2.5% above entry (always covers brokerage & taxes)
+            # Stage 1 Profit Floor Lock: at +5.5% peak, raise SL to +4.0% above entry
+            # Guarantees ~+3.5% after exit slippage (~₹180+ net after ₹58 fees — eliminates ₹24/₹43/₹79 exits)
             if profit_pct >= BREAKEVEN_LOCK_PCT:
                 pos.trailing_activated = True
-                breakeven_floor = round(pos.entry_premium * 1.025, 2)
+                breakeven_floor = round(pos.entry_premium * 1.04, 2)
                 if breakeven_floor > pos.trailing_stop_premium:
                     pos.trailing_stop_premium = breakeven_floor
-                    logger.info(f"Breakeven SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+2.5% above entry)")
+                    logger.info(f"Profit floor SL locked for {pos.symbol} at ₹{breakeven_floor:.2f} (+4.0% above entry)")
                     if cls._alerts_enabled(portfolio):
                         try:
                             WhatsAppAlertService.dispatch_alert(
                                 db=db,
                                 user_id=user_id,
                                 phone=getattr(portfolio, "whatsapp_phone", "") or "",
-                                message=f"🛡️ BREAKEVEN LOCKED: {pos.symbol}\nSL moved to ₹{breakeven_floor:.2f} (+2.5% safe floor) | Current: ₹{cur_price:.2f}",
+                                message=f"🛡️ PROFIT FLOOR LOCKED: {pos.symbol}\nSL moved to ₹{breakeven_floor:.2f} (+4.0% safe floor) | Current: ₹{cur_price:.2f}",
                                 category="TRAILING_SL",
                             )
                         except Exception:
