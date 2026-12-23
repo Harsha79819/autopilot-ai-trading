@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Zap,
   ShieldCheck,
@@ -60,6 +60,36 @@ import { CollapsibleSection } from '../common/CollapsibleSection';
 const OPT_PORTFOLIO_CACHE_KEY = 'autopilot_options_portfolio_cache';
 const OPT_COMPARISON_CACHE_KEY = 'autopilot_options_comparison_cache';
 const OPT_CHAIN_CACHE_KEY = 'autopilot_options_chain_cache';
+const OPT_TAB_ORDER_KEY = 'autopilot_options_desk_tab_order_v1';
+
+type DeskTabId = 'chart' | 'scanner' | 'chain' | 'trades' | 'vault' | 'pcr' | 'spreads' | 'challenge' | 'telemetry';
+const DEFAULT_DESK_TAB_ORDER: DeskTabId[] = [
+  'chart',
+  'scanner',
+  'chain',
+  'trades',
+  'vault',
+  'pcr',
+  'spreads',
+  'challenge',
+  'telemetry',
+];
+
+function readSavedTabOrder(): DeskTabId[] {
+  const saved = readCachedJson<string[]>(OPT_TAB_ORDER_KEY);
+  if (!Array.isArray(saved)) return DEFAULT_DESK_TAB_ORDER;
+  const valid = new Set<string>(DEFAULT_DESK_TAB_ORDER);
+  const deduped: DeskTabId[] = [];
+  for (const id of saved) {
+    if (valid.has(id) && !deduped.includes(id as DeskTabId)) {
+      deduped.push(id as DeskTabId);
+    }
+  }
+  for (const id of DEFAULT_DESK_TAB_ORDER) {
+    if (!deduped.includes(id)) deduped.push(id);
+  }
+  return deduped;
+}
 
 function readCachedJson<T>(key: string): T | null {
   try {
@@ -84,9 +114,21 @@ export const OptionsDeskView: React.FC = () => {
   const isOwnerDemo = user?.email === 'demo@autopilot.ai';
   const { language, t } = useLanguage();
   const [selectedUnderlying, setSelectedUnderlying] = useState<string>('NIFTY');
-  const [activeDeskTab, setActiveDeskTab] = useState<
-    'chart' | 'scanner' | 'chain' | 'trades' | 'vault' | 'pcr' | 'spreads' | 'challenge' | 'telemetry'
-  >('chart');
+  const [deskTabOrder, setDeskTabOrder] = useState<DeskTabId[]>(() => readSavedTabOrder());
+  const [activeDeskTab, setActiveDeskTab] = useState<DeskTabId>(() => readSavedTabOrder()[0] ?? 'chart');
+  const deskTabBarRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSelectDeskTab = useCallback((tabId: DeskTabId) => {
+    setActiveDeskTab(tabId);
+    setDeskTabOrder((prev) => {
+      const next = [tabId, ...prev.filter((id) => id !== tabId)];
+      writeCachedJson(OPT_TAB_ORDER_KEY, next);
+      return next;
+    });
+    if (deskTabBarRef.current) {
+      deskTabBarRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+  }, []);
   const [tradeSearch, setTradeSearch] = useState<string>('');
   const [tradeOutcomeFilter, setTradeOutcomeFilter] = useState<'ALL' | 'PROFIT' | 'LOSS'>('ALL');
   const [tradeDateFilter, setTradeDateFilter] = useState<string>('');
@@ -800,46 +842,53 @@ export const OptionsDeskView: React.FC = () => {
         </div>
       </div>
 
-      {/* Horizontal 1-Row Section Tabs (Tap any tab to open cleanly without vertical dropdown clutter) */}
-      <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {[
-          { id: 'chart' as const, label: t('📊 క్యాండిల్ చార్ట్', '📊 Candle Chart'), badge: 'LIVE' },
-          { id: 'scanner' as const, label: t('✨ డిప్ స్కానర్', '✨ Dip Scanner') },
-          { id: 'chain' as const, label: t('📈 ఆప్షన్ చైన్', '📈 Option Chain') },
-          {
-            id: 'trades' as const,
-            label: t('🕒 ట్రేడ్ హిస్టరీ', '🕒 Trades'),
-            badge: portfolio?.recent_trades?.length ? String(portfolio.recent_trades.length) : undefined,
-          },
-          { id: 'vault' as const, label: t('🔐 సేఫ్టీ వాల్ట్', '🔐 Vault') },
-          { id: 'pcr' as const, label: t('⚓ PCR / Max Pain', '⚓ PCR') },
-          { id: 'spreads' as const, label: t('🛡️ స్ప్రెడ్స్', '🛡️ Spreads') },
-          { id: 'challenge' as const, label: t('🏆 30D ఛాలెంజ్', '🏆 Challenge') },
-          { id: 'telemetry' as const, label: t('⚖️ టెలిమెట్రీ', '⚖️ Telemetry') },
-        ].map((tab) => {
-          const isActive = activeDeskTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveDeskTab(tab.id)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition cursor-pointer ${
-                isActive
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/70 border border-transparent'
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.badge && (
-                <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
-                  isActive ? 'bg-cyan-500/30 text-cyan-100' : 'bg-slate-800 text-slate-300'
-                }`}>
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* Horizontal 1-Row Section Tabs — MRU ordered: last opened tab moves to 1st place */}
+      <div
+        ref={deskTabBarRef}
+        className="bg-slate-950/90 border border-slate-800 rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+      >
+        {(() => {
+          const tabMeta: Record<DeskTabId, { id: DeskTabId; label: string; badge?: string }> = {
+            chart: { id: 'chart', label: t('📊 క్యాండిల్ చార్ట్', '📊 Candle Chart'), badge: 'LIVE' },
+            scanner: { id: 'scanner', label: t('✨ డిప్ స్కానర్', '✨ Dip Scanner') },
+            chain: { id: 'chain', label: t('📈 ఆప్షన్ చైన్', '📈 Option Chain') },
+            trades: {
+              id: 'trades',
+              label: t('🕒 ట్రేడ్ హిస్టరీ', '🕒 Trades'),
+              badge: portfolio?.recent_trades?.length ? String(portfolio.recent_trades.length) : undefined,
+            },
+            vault: { id: 'vault', label: t('🔐 సేఫ్టీ వాల్ట్', '🔐 Vault') },
+            pcr: { id: 'pcr', label: t('⚓ PCR / Max Pain', '⚓ PCR') },
+            spreads: { id: 'spreads', label: t('🛡️ స్ప్రెడ్స్', '🛡️ Spreads') },
+            challenge: { id: 'challenge', label: t('🏆 30D ఛాలెంజ్', '🏆 Challenge') },
+            telemetry: { id: 'telemetry', label: t('⚖️ టెలిమెట్రీ', '⚖️ Telemetry') },
+          };
+          return deskTabOrder.map((tabId) => {
+            const tab = tabMeta[tabId];
+            const isActive = activeDeskTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleSelectDeskTab(tab.id)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition cursor-pointer ${
+                  isActive
+                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70 border border-transparent'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge && (
+                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
+                    isActive ? 'bg-cyan-500/30 text-cyan-100' : 'bg-slate-800 text-slate-300'
+                  }`}>
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          });
+        })()}
       </div>
 
       {/* 3b. Live Candlestick Chart & Intraday Low/High */}
