@@ -407,6 +407,50 @@ export const OptionsDeskView: React.FC = () => {
     });
   };
 
+  const [holdNowTs, setHoldNowTs] = useState<number>(() => Date.now());
+  const [holdLoading, setHoldLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    const heldPos = (portfolio?.open_positions || []).find((p) => p.hold_until);
+    if (!heldPos?.hold_until) return;
+    const timer = window.setInterval(() => setHoldNowTs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [portfolio?.open_positions]);
+
+  const handleToggleHold = async (positionId: number, currentlyHeld: boolean) => {
+    setHoldLoading(true);
+    setOrderFeedback(null);
+    try {
+      const res = await api.holdOptionPosition(positionId, currentlyHeld ? 0 : 5);
+      setHoldNowTs(Date.now());
+      setPortfolio((prev) =>
+        prev
+          ? {
+              ...prev,
+              open_positions: (prev.open_positions || []).map((p) =>
+                p.id === positionId
+                  ? { ...p, hold_until: res.hold_until, hold_remaining_seconds: res.hold_remaining_seconds }
+                  : p
+              ),
+            }
+          : prev
+      );
+      setOrderFeedback({
+        type: 'success',
+        message: currentlyHeld
+          ? t('హోల్డ్ రద్దు చేయబడింది — ఆటో-ప్రొటెక్షన్ మళ్ళీ ఆన్ అయింది.', 'Hold released — auto-exit protection resumed.')
+          : t('5 నిమిషాలు హోల్డ్‌లో పెట్టబడింది (ఆటో-SL తాత్కాలికంగా ఆగింది).', 'Position held for 5 minutes (auto-exit paused; 15:10 EOD still active).'),
+      });
+    } catch (err: any) {
+      setOrderFeedback({
+        type: 'error',
+        message: err.message || t('హోల్డ్ చేయడం సాధ్యం కాలేదు.', 'Failed to update hold state.'),
+      });
+    } finally {
+      setHoldLoading(false);
+    }
+  };
+
   const handleSquareOff = async (positionId: number) => {
     setActionLoading(true);
     setOrderFeedback(null);
@@ -739,6 +783,33 @@ export const OptionsDeskView: React.FC = () => {
                   {t('చార్ట్ చూడండి', 'View Graph')}
                 </button>
               )}
+
+              {(() => {
+                const holdMs = activePosition.hold_until ? new Date(activePosition.hold_until).getTime() - holdNowTs : 0;
+                const holdSecs = holdMs > 0 ? Math.ceil(holdMs / 1000) : 0;
+                const isHeld = holdSecs > 0;
+                const mm = Math.floor(holdSecs / 60);
+                const ss = String(holdSecs % 60).padStart(2, '0');
+                return (
+                  <button
+                    type="button"
+                    disabled={holdLoading || actionLoading}
+                    onClick={() => handleToggleHold(activePosition.id, isHeld)}
+                    title={
+                      isHeld
+                        ? t('హోల్డ్ ఆపడానికి క్లిక్ చేయండి', 'Click to release hold & resume auto-SL')
+                        : t('ఆటో-SL ఎగ్జిట్ కాకుండా 5 నిమిషాలు హోల్డ్ చేయండి', 'Pause auto-exit (SL / TIME_DECAY) for 5 minutes')
+                    }
+                    className={`px-3.5 py-2 text-xs font-bold rounded-xl shadow-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border ${
+                      isHeld
+                        ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/60 text-amber-200 animate-pulse'
+                        : 'bg-indigo-600/25 hover:bg-indigo-600/40 border-indigo-400/50 text-indigo-200'
+                    }`}
+                  >
+                    {isHeld ? `⏸ ${t('హోల్డ్', 'Held')} ${mm}:${ss}` : `⏸ ${t('హోల్డ్ 5m', 'Hold 5m')}`}
+                  </button>
+                );
+              })()}
 
               <button
                 disabled={actionLoading}

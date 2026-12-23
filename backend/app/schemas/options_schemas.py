@@ -65,6 +65,8 @@ class OptionPositionSchema(BaseModel):
     unrealized_pnl_pct: float
     invested_margin: float
     created_at: datetime
+    hold_until: Optional[str] = None
+    hold_remaining_seconds: int = 0
 
 
 class OptionTradeSchema(BaseModel):

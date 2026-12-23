@@ -338,11 +338,38 @@ class OptionsEngine:
     _prescan_running: bool = False
     _prescan_cache: Optional[Dict[str, Any]] = None
     _prescan_ts: float = 0.0
+    _position_hold_until: Dict[int, datetime] = {}  # User-triggered Hold 5m guard (pauses auto-exit except 15:10 EOD)
     PRE_SCAN_TTL_SECONDS: float = 60.0
     POST_EXIT_COOLDOWN_SECONDS: int = 180  # 3-minute cooldown after profit/manual exit (prevents fee-bleed churn)
     POST_SL_COOLDOWN_SECONDS: int = 600  # 10-minute global pause after any Stop-Loss (prevents revenge re-entry)
     SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30  # Never revisit the same stock within 30 minutes
     MIN_AUTOPILOT_PREMIUM: float = 3.00
+
+    @classmethod
+    def get_hold_status(cls, position_id: int) -> Dict[str, Any]:
+        hold_until = cls._position_hold_until.get(position_id)
+        if not hold_until:
+            return {"hold_until": None, "hold_remaining_seconds": 0}
+        rem = int((hold_until - datetime.utcnow()).total_seconds())
+        if rem <= 0:
+            cls._position_hold_until.pop(position_id, None)
+            return {"hold_until": None, "hold_remaining_seconds": 0}
+        return {"hold_until": hold_until.isoformat() + "Z", "hold_remaining_seconds": rem}
+
+    @classmethod
+    def set_position_hold(cls, position_id: int, minutes: int = 5) -> Dict[str, Any]:
+        if minutes <= 0:
+            cls._position_hold_until.pop(position_id, None)
+            return {"position_id": position_id, "hold_until": None, "hold_remaining_seconds": 0, "message": "Hold released — auto-protection resumed."}
+        mins = max(1, min(int(minutes), 15))
+        hold_until = datetime.utcnow() + timedelta(minutes=mins)
+        cls._position_hold_until[position_id] = hold_until
+        return {
+            "position_id": position_id,
+            "hold_until": hold_until.isoformat() + "Z",
+            "hold_remaining_seconds": mins * 60,
+            "message": f"Auto-exit paused for {mins} minute(s). Mandatory 15:10 IST EOD square-off still active.",
+        }
 
     @classmethod
     def _refresh_prescan_bg(cls, max_lot_cost: Optional[float] = None) -> None:
@@ -867,6 +894,7 @@ class OptionsEngine:
         if not position:
             db.rollback()
             raise ValueError("Active position not found or already closed.")
+        cls._position_hold_until.pop(position_id, None)
 
         portfolio = position.portfolio
         cfg = SUPPORTED_UNDERLYINGS.get(position.underlying, SUPPORTED_UNDERLYINGS["NIFTY"])
@@ -1112,10 +1140,11 @@ class OptionsEngine:
             spot, change_pct = cls.get_underlying_spot(pos.underlying)
             cur_price = black_scholes_price(spot, pos.strike_price, t_years, 0.07, cfg["iv_base"], pos.option_type)
 
-            # Check Mandatory 15:10 IST Intraday Square-off FIRST (bypasses sanity filter)
+            # Check Mandatory 15:10 IST Intraday Square-off FIRST (bypasses sanity filter & manual Hold)
             if is_eod_squareoff_time:
                 cls._consecutive_spike_counts.pop(pos.id, None)
                 cls._sl_breach_state.pop(pos.id, None)
+                cls._position_hold_until.pop(pos.id, None)
                 res = cls.square_off_position(db, pos.id, exit_reason="INTRADAY_SQUARE_OFF", force_exit_premium=cur_price)
                 actions_taken.append({
                     "symbol": pos.symbol,
@@ -1123,6 +1152,19 @@ class OptionsEngine:
                     "reason": "15:10 IST Intraday Square-off (Theta decay avoidance)",
                     "result": res
                 })
+                continue
+
+            # Manual Hold 5m Guard: pause auto-exit (SL / 5m cut / TIME_DECAY / Trailing) while user holds
+            hold_info = cls.get_hold_status(pos.id)
+            if hold_info["hold_remaining_seconds"] > 0:
+                pos.current_premium = cur_price
+                if pos.peak_premium is None or pos.peak_premium <= 0:
+                    pos.peak_premium = max(pos.entry_premium, cur_price)
+                elif cur_price > pos.peak_premium:
+                    pos.peak_premium = cur_price
+                logger.info(
+                    f"Manual HOLD active for {pos.symbol}: {hold_info['hold_remaining_seconds']}s left (auto-exit paused, LTP ₹{cur_price:.2f})"
+                )
                 continue
 
             # Adaptive Market-Aware Stop-Loss Protection:

@@ -411,6 +411,8 @@ export interface OptionPosition {
   unrealized_pnl_pct: number;
   invested_margin: number;
   created_at: string;
+  hold_until?: string | null;
+  hold_remaining_seconds?: number;
 }
 
 export interface OptionTrade {

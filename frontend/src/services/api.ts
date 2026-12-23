@@ -643,6 +643,17 @@ export const api = {
     return res.json();
   },
 
+  async holdOptionPosition(positionId: number, minutes: number = 5): Promise<{ position_id: number; hold_until: string | null; hold_remaining_seconds: number; message: string }> {
+    const res = await authFetch(`${BASE_URL}/options/positions/${positionId}/hold?minutes=${minutes}`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to hold option position');
+    }
+    return res.json();
+  },
+
   async toggleOptionsAutopilot(): Promise<{ status: string; is_autopilot_enabled: boolean; message: string }> {
     const res = await authFetch(`${BASE_URL}/options/autopilot/toggle`, {
       method: 'POST',

@@ -146,7 +146,8 @@ def get_options_portfolio(
             unrealized_pnl=round(pos_pnl, 2),
             unrealized_pnl_pct=round(pos_pnl_pct, 2),
             invested_margin=round(margin_inv, 2),
-            created_at=pos.created_at
+            created_at=pos.created_at,
+            **OptionsEngine.get_hold_status(pos.id),
         ))
 
     # 4. Fetch closed trades stats in one SQL query (Windowed to 20 recent rows)
@@ -262,6 +263,30 @@ def square_off_position(
         return res
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/positions/{position_id}/hold")
+def hold_option_position(
+    position_id: int,
+    minutes: int = 5,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Pause auto-exit (SL / TIME_DECAY / Trailing) on an active option position for up to 15 minutes (default 5m)."""
+    from backend.app.models.options_models import OptionPosition, OptionsPortfolio
+    owned = (
+        db.query(OptionPosition)
+        .join(OptionsPortfolio, OptionPosition.portfolio_id == OptionsPortfolio.id)
+        .filter(
+            OptionPosition.id == position_id,
+            OptionsPortfolio.user_id == current_user.id,
+            OptionPosition.is_open == True,
+        )
+        .first()
+    )
+    if not owned:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active option position not found.")
+    return OptionsEngine.set_position_hold(position_id=position_id, minutes=minutes)
 
 
 @router.post("/autopilot/toggle")
