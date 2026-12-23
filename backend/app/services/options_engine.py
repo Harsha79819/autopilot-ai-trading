@@ -1845,7 +1845,6 @@ class OptionsEngine:
                         dip_info
                         and float(dip_info.get("day_open") or 0.0) > 0
                         and float(dip_info.get("current_premium") or 0.0) < float(dip_info["day_open"]) * 0.55
-                        and not dip_info.get("is_bouncing", False)
                     )
                     if range_pct > 65.0:
                         logger.info(
@@ -1895,6 +1894,15 @@ class OptionsEngine:
                         opt_type,
                         dip_info["symbol"],
                     ):
+                        continue
+                    # Hard Falling-Knife Shield on Candidate B too (no dead-cat-bounce buys on crashed options!)
+                    if (
+                        float(dip_info.get("day_open") or 0.0) > 0
+                        and float(dip_info.get("current_premium") or 0.0) < float(dip_info["day_open"]) * 0.55
+                    ):
+                        logger.info(
+                            f"Skipping Candidate B {dip_info.get('symbol')} (Hard Falling-Knife Shield: ₹{dip_info['current_premium']:.2f} is >45% below open ₹{dip_info['day_open']:.2f})"
+                        )
                         continue
                     # Never buy counter-trend PE into a green market or CE into a red market
                     if (opt_type == "CE" and (spot_chg < -0.15 or recent_spot_bearish)) or (
