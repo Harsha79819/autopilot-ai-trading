@@ -528,3 +528,186 @@ class AngelOneSmartApiProvider(MarketDataProvider):
             timestamp=quote.timestamp,
             is_demo=False
         )
+
+    # ── Live Angel One NFO Option LTP Resolver (Real Exchange Option Prices) ──
+    NFO_SCRIP_MASTER_URL = "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json"
+    _NFO_UNDERLYINGS = {
+        "NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY",
+        "RELIANCE", "TCS", "INFY", "HDFCBANK", "ICICIBANK",
+        "SBIN", "KOTAKBANK", "AXISBANK", "BHARTIARTL", "SUNPHARMA",
+        "MARUTI", "HCLTECH", "WIPRO", "POWERGRID", "ITC", "LT",
+    }
+
+    def _init_nfo_caches(self) -> None:
+        if not hasattr(self, "_nfo_lock"):
+            self._nfo_lock = threading.Lock()
+        if not hasattr(self, "_nfo_loading"):
+            self._nfo_loading = False
+        if not hasattr(self, "_nfo_master_date"):
+            self._nfo_master_date = ""
+        if not hasattr(self, "_nfo_tokens"):
+            # (underlying, expiry_DDMMMYYYY, int_strike, CE/PE) -> (token, symbol)
+            self._nfo_tokens: Dict[tuple, tuple] = {}
+        if not hasattr(self, "_nfo_ltp_cache"):
+            # (underlying, expiry_DDMMMYYYY, int_strike, CE/PE) -> (ts, ltp)
+            self._nfo_ltp_cache: Dict[tuple, tuple] = {}
+        if not hasattr(self, "_nfo_last_error"):
+            self._nfo_last_error = ""
+
+    def _load_nfo_master_bg(self) -> None:
+        """Download & filter Angel One OpenAPIScripMaster.json once per day into a compact NFO option token map."""
+        self._init_nfo_caches()
+        today_str = time.strftime("%Y-%m-%d")
+        with self._nfo_lock:
+            if self._nfo_loading or self._nfo_master_date == today_str:
+                return
+            self._nfo_loading = True
+
+        def _worker() -> None:
+            try:
+                resp = httpx.get(self.NFO_SCRIP_MASTER_URL, timeout=30.0)
+                if resp.status_code != 200:
+                    self._nfo_last_error = f"HTTP {resp.status_code}"
+                    return
+                raw_items = resp.json()
+                new_map: Dict[tuple, tuple] = {}
+                for item in raw_items:
+                    if item.get("exch_seg") != "NFO":
+                        continue
+                    inst = item.get("instrumenttype")
+                    if inst not in ("OPTIDX", "OPTSTK"):
+                        continue
+                    name = str(item.get("name") or "").upper()
+                    if name not in self._NFO_UNDERLYINGS:
+                        continue
+                    sym = str(item.get("symbol") or "").upper()
+                    if sym.endswith("CE"):
+                        opt_type = "CE"
+                    elif sym.endswith("PE"):
+                        opt_type = "PE"
+                    else:
+                        continue
+                    expiry = str(item.get("expiry") or "").upper().replace("-", "").strip()
+                    token = str(item.get("token") or "").strip()
+                    if not expiry or not token:
+                        continue
+                    try:
+                        # Angel One Scrip Master stores option strike multiplied by 100
+                        strike_int = int(round(float(item.get("strike", 0)) / 100.0))
+                    except Exception:
+                        continue
+                    new_map[(name, expiry, strike_int, opt_type)] = (token, sym)
+                if new_map:
+                    with self._nfo_lock:
+                        self._nfo_tokens = new_map
+                        self._nfo_master_date = today_str
+                        self._nfo_last_error = ""
+                    logger.info(f"Loaded {len(new_map)} live NFO option tokens from Angel One Scrip Master.")
+            except Exception as exc:
+                self._nfo_last_error = str(exc)[:200]
+                logger.warning(f"NFO Scrip Master load failed: {exc}")
+            finally:
+                with self._nfo_lock:
+                    self._nfo_loading = False
+
+        threading.Thread(target=_worker, daemon=True, name="nfo-master-loader").start()
+
+    def _resolve_nfo_token(self, underlying: str, strike_price: float, option_type: str, expiry_date: Optional[str] = None) -> Optional[tuple]:
+        self._init_nfo_caches()
+        today_str = time.strftime("%Y-%m-%d")
+        if self._nfo_master_date != today_str:
+            self._load_nfo_master_bg()
+        with self._nfo_lock:
+            if not self._nfo_tokens:
+                return None
+            u = underlying.upper().strip()
+            ot = option_type.upper().strip()
+            st = int(round(float(strike_price)))
+            exp_clean = str(expiry_date or "").upper().replace("-", "").strip()
+            if exp_clean and (u, exp_clean, st, ot) in self._nfo_tokens:
+                return self._nfo_tokens[(u, exp_clean, st, ot)]
+            # Fallback: pick nearest upcoming expiry matching (underlying, strike, CE/PE)
+            from datetime import datetime as _dt
+            now_d = _dt.utcnow().date()
+            best_key = None
+            best_exp = None
+            for (k_u, k_exp, k_st, k_ot), val in self._nfo_tokens.items():
+                if k_u != u or k_st != st or k_ot != ot:
+                    continue
+                try:
+                    exp_d = _dt.strptime(k_exp, "%d%b%Y").date()
+                except Exception:
+                    continue
+                if exp_d >= now_d and (best_exp is None or exp_d < best_exp):
+                    best_exp = exp_d
+                    best_key = val
+            return best_key
+
+    def get_nfo_option_ltp(
+        self,
+        underlying: str,
+        strike_price: float,
+        option_type: str,
+        expiry_date: Optional[str] = None,
+    ) -> Optional[float]:
+        """
+        Fetch REAL live NSE NFO option LTP from Angel One SmartAPI.
+        Returns None cleanly if unconfigured, token not yet loaded, or API fails (safe fallback to Black-Scholes).
+        """
+        self._init_nfo_caches()
+        if not self.is_configured():
+            return None
+        resolved = self._resolve_nfo_token(underlying, strike_price, option_type, expiry_date)
+        if not resolved:
+            return None
+        token, _tr_sym = resolved
+        cache_key = (
+            underlying.upper().strip(),
+            str(expiry_date or "").upper().replace("-", "").strip(),
+            int(round(float(strike_price))),
+            option_type.upper().strip(),
+        )
+        now_t = time.time()
+        with self._nfo_lock:
+            cached = self._nfo_ltp_cache.get(cache_key)
+            if cached and (now_t - cached[0]) < 3.0:
+                return cached[1]
+        try:
+            headers = {
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "X-UserType": "USER",
+                "X-SourceID": "WEB",
+                "X-ClientLocalIP": "127.0.0.1",
+                "X-ClientPublicIP": "127.0.0.1",
+                "X-MACAddress": "fe80::1",
+                "X-PrivateKey": self._api_key,
+                "Authorization": f"Bearer {self._jwt_token}",
+            }
+            payload = {"mode": "LTP", "exchangeTokens": {"NFO": [token]}}
+            resp = httpx.post(
+                f"{self.BASE_URL}/rest/secure/angelbroking/market/v1/quote",
+                headers=headers,
+                json=payload,
+                timeout=3.0,
+            )
+            data = resp.json()
+            fetched = (data.get("data") or {}).get("fetched") or []
+            if data.get("status") is True and fetched:
+                ltp = round(float(fetched[0].get("ltp") or 0.0), 2)
+                if ltp > 0:
+                    with self._nfo_lock:
+                        self._nfo_ltp_cache[cache_key] = (now_t, ltp)
+                    return ltp
+        except Exception as exc:
+            logger.debug(f"SmartAPI NFO LTP fetch failed for {underlying} {strike_price}{option_type}: {exc}")
+        return None
+
+    def get_nfo_status(self) -> Dict[str, Any]:
+        self._init_nfo_caches()
+        return {
+            "loaded_tokens": len(self._nfo_tokens),
+            "master_date": self._nfo_master_date or None,
+            "loading": self._nfo_loading,
+            "last_error": self._nfo_last_error or None,
+        }

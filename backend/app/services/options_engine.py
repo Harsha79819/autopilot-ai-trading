@@ -346,6 +346,32 @@ class OptionsEngine:
     MIN_AUTOPILOT_PREMIUM: float = 3.00
 
     @classmethod
+    def get_option_premium(
+        cls,
+        underlying: str,
+        strike_price: float,
+        option_type: str,
+        spot: float,
+        t_years: float,
+        iv: float,
+        expiry_date: Optional[str] = None,
+    ) -> tuple:
+        """
+        Prefer REAL live Angel One SmartAPI NFO option LTP (exact exchange price, real gamma/theta/IV).
+        Cleanly falls back to theoretical Black-Scholes only if live NFO token/quote is unavailable.
+        Returns (premium: float, source: 'LIVE_NFO' | 'BLACK_SCHOLES').
+        """
+        try:
+            getter = getattr(market_provider, "get_nfo_option_ltp", None)
+            if callable(getter):
+                live_ltp = getter(underlying, strike_price, option_type, expiry_date)
+                if live_ltp is not None and float(live_ltp) > 0:
+                    return round(float(live_ltp), 2), "LIVE_NFO"
+        except Exception as exc:
+            logger.debug(f"Live NFO LTP fallback for {underlying} {strike_price}{option_type}: {exc}")
+        return black_scholes_price(spot, strike_price, t_years, 0.07, iv, option_type), "BLACK_SCHOLES"
+
+    @classmethod
     def get_hold_status(cls, position_id: int) -> Dict[str, Any]:
         hold_until = cls._position_hold_until.get(position_id)
         if not hold_until:
@@ -740,8 +766,12 @@ class OptionsEngine:
             strike_price = float(atm_strike)
             symbol = f"{sym_underlying}{int(strike_price)}{option_type.upper()}"
 
-        _, t_years = cls.get_upcoming_expiry()
-        current_premium = black_scholes_price(spot, strike_price, t_years, 0.07, cfg["iv_base"], option_type)
+        exp_dt, t_years = cls.get_upcoming_expiry()
+        exp_str = exp_dt.strftime("%d-%b-%Y").upper()
+        current_premium, price_source = cls.get_option_premium(
+            sym_underlying, strike_price, option_type, spot, t_years, cfg["iv_base"], expiry_date=exp_str
+        )
+        logger.info(f"Option BUY pricing {symbol}: ₹{current_premium:.2f} (source={price_source})")
 
         # Determine effective trade quantity (strict sizing: NEVER force 1 lot if cash is insufficient)
         lot_cost = current_premium * base_lot
@@ -902,16 +932,27 @@ class OptionsEngine:
         if force_exit_premium is not None:
             exit_premium = force_exit_premium
         else:
-            # Current exit price
+            # Current exit price (REAL live Angel One NFO LTP when available, else Black-Scholes fallback)
             spot, _ = cls.get_underlying_spot(position.underlying)
-            _, t_years = cls.get_upcoming_expiry()
-            raw_exit_premium = black_scholes_price(spot, position.strike_price, t_years, 0.07, cfg["iv_base"], position.option_type)
+            exp_dt, t_years = cls.get_upcoming_expiry()
+            raw_exit_premium, exit_src = cls.get_option_premium(
+                position.underlying,
+                position.strike_price,
+                position.option_type,
+                spot,
+                t_years,
+                cfg["iv_base"],
+                expiry_date=position.expiry_date or exp_dt.strftime("%d-%b-%Y").upper(),
+            )
+            logger.info(f"Option EXIT pricing {position.symbol}: ₹{raw_exit_premium:.2f} (source={exit_src})")
 
-            # Enforce realistic exchange price band / circuit limit (max +60% or min ₹0.50)
-            # Prevents Deep-ITM simulation bugs from generating impossible 3,000% single-day jumps
-            max_realistic_exit = round(position.entry_premium * (1.0 + TP2_PERCENTAGE), 2)
-            min_realistic_exit = 0.50
-            exit_premium = max(min(raw_exit_premium, max_realistic_exit), min_realistic_exit)
+            # Enforce realistic exchange price band only on synthetic Black-Scholes fallback (never cap real NFO LTP!)
+            if exit_src == "LIVE_NFO":
+                exit_premium = max(raw_exit_premium, 0.05)
+            else:
+                max_realistic_exit = round(position.entry_premium * (1.0 + TP2_PERCENTAGE), 2)
+                min_realistic_exit = 0.50
+                exit_premium = max(min(raw_exit_premium, max_realistic_exit), min_realistic_exit)
 
         # Compute exact statutory Indian F&O taxes & brokerage (STT, GST, NSE turnover, Stamp, SEBI)
         charges = cls.calculate_trade_statutory_charges(
@@ -1138,7 +1179,15 @@ class OptionsEngine:
         for pos in open_positions:
             cfg = SUPPORTED_UNDERLYINGS.get(pos.underlying, SUPPORTED_UNDERLYINGS["NIFTY"])
             spot, change_pct = cls.get_underlying_spot(pos.underlying)
-            cur_price = black_scholes_price(spot, pos.strike_price, t_years, 0.07, cfg["iv_base"], pos.option_type)
+            cur_price, _price_src = cls.get_option_premium(
+                pos.underlying,
+                pos.strike_price,
+                pos.option_type,
+                spot,
+                t_years,
+                cfg["iv_base"],
+                expiry_date=pos.expiry_date,
+            )
 
             # Check Mandatory 15:10 IST Intraday Square-off FIRST (bypasses sanity filter & manual Hold)
             if is_eod_squareoff_time:

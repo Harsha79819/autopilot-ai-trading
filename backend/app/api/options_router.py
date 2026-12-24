@@ -289,6 +289,22 @@ def hold_option_position(
     return OptionsEngine.set_position_hold(position_id=position_id, minutes=minutes)
 
 
+@router.get("/nfo-status")
+def get_nfo_pricing_status():
+    """Verify Angel One SmartAPI live NFO option token index status and test sample NIFTY LTP."""
+    from backend.app.market_data import market_provider
+    fn = getattr(market_provider, "get_nfo_status", None)
+    status_info = fn() if callable(fn) else {"loaded_tokens": 0, "note": "Provider has no NFO resolver"}
+    # Kick off lazy load if not yet loaded
+    if status_info.get("loaded_tokens", 0) == 0 and callable(getattr(market_provider, "_load_nfo_master_bg", None)):
+        market_provider._load_nfo_master_bg()
+    return {
+        "pricing_mode": "LIVE_NFO_PRIMARY_BS_FALLBACK",
+        "smartapi_configured": bool(market_provider.is_configured()) if hasattr(market_provider, "is_configured") else False,
+        **status_info,
+    }
+
+
 @router.post("/autopilot/toggle")
 def toggle_autopilot(
     current_user: User = Depends(get_current_user),
