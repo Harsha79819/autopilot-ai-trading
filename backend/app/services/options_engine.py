@@ -799,6 +799,16 @@ class OptionsEngine:
         current_premium, price_source = cls.get_option_premium(
             sym_underlying, strike_price, option_type, spot, t_years, cfg["iv_base"], expiry_date=exp_str
         )
+        # Safety Guard: if Angel One SmartAPI is configured & active, NEVER open a position on a stale
+        # Black-Scholes fallback price (prevents fake +267% BS-entry vs LIVE_NFO-exit mismatches!).
+        if price_source != "LIVE_NFO" and getattr(market_provider, "is_configured", lambda: False)():
+            nfo_status = market_provider.get_nfo_status() if hasattr(market_provider, "get_nfo_status") else {}
+            if nfo_status.get("loading") or nfo_status.get("loaded_tokens", 0) == 0:
+                if hasattr(market_provider, "_load_nfo_master_bg"):
+                    market_provider._load_nfo_master_bg()
+                raise ValueError(
+                    f"Live Angel One NFO option tokens are still loading — skipped {symbol} to avoid fake Black-Scholes entry price."
+                )
         logger.info(f"Option BUY pricing {symbol}: ₹{current_premium:.2f} (source={price_source})")
 
         # Determine effective trade quantity (strict sizing: NEVER force 1 lot if cash is insufficient)
@@ -975,8 +985,19 @@ class OptionsEngine:
             logger.info(f"Option EXIT pricing {position.symbol}: ₹{raw_exit_premium:.2f} (source={exit_src})")
 
             # Enforce realistic exchange price band only on synthetic Black-Scholes fallback (never cap real NFO LTP!)
+            # Also protect against mixed BS-entry vs LIVE_NFO-exit distortion (>2.2x jump with no matching spot move)
             if exit_src == "LIVE_NFO":
-                exit_premium = max(raw_exit_premium, 0.05)
+                if (
+                    exit_reason == "MANUAL_EXIT"
+                    and position.entry_premium > 0
+                    and raw_exit_premium > position.entry_premium * 2.2
+                ):
+                    logger.warning(
+                        f"Detected mixed BS-entry (₹{position.entry_premium:.2f}) vs LIVE_NFO-exit (₹{raw_exit_premium:.2f}) on {position.symbol} — capping manual exit to avoid fake profit."
+                    )
+                    exit_premium = round(position.entry_premium, 2)
+                else:
+                    exit_premium = max(raw_exit_premium, 0.05)
             else:
                 max_realistic_exit = round(position.entry_premium * (1.0 + TP2_PERCENTAGE), 2)
                 min_realistic_exit = 0.50
