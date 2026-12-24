@@ -676,6 +676,7 @@ class OptionsEngine:
         portfolio.cash_balance = VAULT_AUTO_SWEEP_THRESHOLD
         portfolio.profit_vault_locked = round(getattr(portfolio, "profit_vault_locked", 0.0) + excess, 2)
         try:
+            import json as _json
             from backend.app.models.audit_log import AuditLog
             db.add(
                 AuditLog(
@@ -684,6 +685,12 @@ class OptionsEngine:
                     symbol="VAULT",
                     decision="EXECUTED",
                     reason=f"Auto-swept ₹{excess:,.2f} above ₹{VAULT_AUTO_SWEEP_THRESHOLD:,.0f} into Capital Safety Vault (Vault Total: ₹{portfolio.profit_vault_locked:,.2f})",
+                    details_json=_json.dumps({
+                        "amount": excess,
+                        "from_desk": "OPTIONS",
+                        "to_desk": "VAULT",
+                        "vault_total": portfolio.profit_vault_locked,
+                    }),
                 )
             )
         except Exception:

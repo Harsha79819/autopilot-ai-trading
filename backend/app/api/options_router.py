@@ -577,21 +577,29 @@ def get_vault_status(
     ).first()
     is_bluechip_active = s_bluechip.is_active if s_bluechip else False
 
-    # Build recent transfers list (newest first)
+    # Build recent transfers list (newest first) — includes manual transfers, undos, AND auto-vault sweeps
     recent_transfer_audits = db.query(AuditLog).filter(
         AuditLog.user_id == current_user.id,
-        AuditLog.event_type.in_(["FUNDS_TRANSFER", "FUNDS_TRANSFER_UNDO"])
-    ).order_by(AuditLog.id.desc()).limit(15).all()
+        AuditLog.event_type.in_(["FUNDS_TRANSFER", "FUNDS_TRANSFER_UNDO", "AUTO_VAULT_SWEEP"])
+    ).order_by(AuditLog.id.desc()).limit(30).all()
 
+    import re as _re
     recent_transfers = []
     for a in recent_transfer_audits:
         try:
             d = json.loads(a.details_json) if a.details_json else {}
+            amt = float(d.get("amount", 0.0))
+            from_desk = d.get("from_desk", "OPTIONS")
+            to_desk = d.get("to_desk", "VAULT" if a.event_type == "AUTO_VAULT_SWEEP" else "EQUITY")
+            if a.event_type == "AUTO_VAULT_SWEEP" and amt <= 0 and a.reason:
+                m = _re.search(r"₹([\d,]+(?:\.\d+)?)", a.reason)
+                if m:
+                    amt = float(m.group(1).replace(",", ""))
             recent_transfers.append({
                 "id": a.id,
-                "amount": float(d.get("amount", 0.0)),
-                "from_desk": d.get("from_desk", "OPTIONS"),
-                "to_desk": d.get("to_desk", "EQUITY"),
+                "amount": round(amt, 2),
+                "from_desk": from_desk,
+                "to_desk": to_desk,
                 "event_type": a.event_type,
                 "timestamp": a.timestamp.strftime("%Y-%m-%d %H:%M:%S") if a.timestamp else "",
                 "reason": a.reason
