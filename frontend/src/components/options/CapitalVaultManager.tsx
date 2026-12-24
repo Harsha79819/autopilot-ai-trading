@@ -103,7 +103,7 @@ export const CapitalVaultManager: React.FC<CapitalVaultManagerProps> = ({ onTran
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchVault();
-    }, 10000);
+    }, 60000);
     return () => clearInterval(interval);
   }, []);
 

@@ -87,7 +87,7 @@ export const OptionsLiveChartCard: React.FC<OptionsLiveChartCardProps> = ({
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       loadChart(underlying, timeframe, effectiveStrike);
-    }, 3000);
+    }, 10000);
     return () => clearInterval(id);
   }, [underlying, timeframe, effectiveStrike]);
 

@@ -262,7 +262,7 @@ export const OptionsDeskView: React.FC = () => {
         portfolioInFlightRef.current = false;
       }
     };
-    const fastMs = hasOpenPosition ? 3000 : 10000;
+    const fastMs = hasOpenPosition ? 6000 : 20000;
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       pollFast();
@@ -318,7 +318,7 @@ export const OptionsDeskView: React.FC = () => {
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       computePred();
-    }, 5000);
+    }, 20000);
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -343,7 +343,7 @@ export const OptionsDeskView: React.FC = () => {
   useEffect(() => {
     activeUnderlyingRef.current = selectedUnderlying;
     fetchData(selectedUnderlying, true);
-    const pollMs = hasOpenPosition ? 5000 : 15000;
+    const pollMs = hasOpenPosition ? 20000 : 45000;
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchData(selectedUnderlying, false);

@@ -47,7 +47,7 @@ export const DipBuyScannerCard: React.FC<DipBuyScannerCardProps> = ({
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       loadPicks();
-    }, 25000);
+    }, 60000);
     return () => clearInterval(id);
   }, []);
 

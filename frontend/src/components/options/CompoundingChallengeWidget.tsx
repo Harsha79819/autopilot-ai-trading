@@ -22,7 +22,7 @@ export const CompoundingChallengeWidget: React.FC = () => {
 
   useEffect(() => {
     fetchChallenge();
-    const interval = setInterval(fetchChallenge, 10000);
+    const interval = setInterval(fetchChallenge, 60000);
     return () => clearInterval(interval);
   }, []);
 
