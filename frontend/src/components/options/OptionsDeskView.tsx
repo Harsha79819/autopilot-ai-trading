@@ -417,11 +417,11 @@ export const OptionsDeskView: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [portfolio?.open_positions]);
 
-  const handleToggleHold = async (positionId: number, currentlyHeld: boolean) => {
+  const handleToggleHold = async (positionId: number, currentlyHeld: boolean, addOneMin: boolean = false) => {
     setHoldLoading(true);
     setOrderFeedback(null);
     try {
-      const res = await api.holdOptionPosition(positionId, currentlyHeld ? 0 : 5);
+      const res = await api.holdOptionPosition(positionId, addOneMin ? 1 : currentlyHeld ? 0 : 5, addOneMin);
       setHoldNowTs(Date.now());
       setPortfolio((prev) =>
         prev
@@ -437,7 +437,9 @@ export const OptionsDeskView: React.FC = () => {
       );
       setOrderFeedback({
         type: 'success',
-        message: currentlyHeld
+        message: addOneMin
+          ? t('+1 నిమిషం హోల్డ్ పెంచబడింది (గరిష్టం 15m).', 'Added +1 min to hold (max 15m).')
+          : currentlyHeld
           ? t('హోల్డ్ రద్దు చేయబడింది — ఆటో-ప్రొటెక్షన్ మళ్ళీ ఆన్ అయింది.', 'Hold released — auto-exit protection resumed.')
           : t('5 నిమిషాలు హోల్డ్‌లో పెట్టబడింది (ఆటో-SL తాత్కాలికంగా ఆగింది).', 'Position held for 5 minutes (auto-exit paused; 15:10 EOD still active).'),
       });
@@ -791,23 +793,36 @@ export const OptionsDeskView: React.FC = () => {
                 const mm = Math.floor(holdSecs / 60);
                 const ss = String(holdSecs % 60).padStart(2, '0');
                 return (
-                  <button
-                    type="button"
-                    disabled={holdLoading || actionLoading}
-                    onClick={() => handleToggleHold(activePosition.id, isHeld)}
-                    title={
-                      isHeld
-                        ? t('హోల్డ్ ఆపడానికి క్లిక్ చేయండి', 'Click to release hold & resume auto-SL')
-                        : t('ఆటో-SL ఎగ్జిట్ కాకుండా 5 నిమిషాలు హోల్డ్ చేయండి', 'Pause auto-exit (SL / TIME_DECAY) for 5 minutes')
-                    }
-                    className={`px-3.5 py-2 text-xs font-bold rounded-xl shadow-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border ${
-                      isHeld
-                        ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/60 text-amber-200 animate-pulse'
-                        : 'bg-indigo-600/25 hover:bg-indigo-600/40 border-indigo-400/50 text-indigo-200'
-                    }`}
-                  >
-                    {isHeld ? `⏸ ${t('హోల్డ్', 'Held')} ${mm}:${ss}` : `⏸ ${t('హోల్డ్ 5m', 'Hold 5m')}`}
-                  </button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={holdLoading || actionLoading}
+                      onClick={() => handleToggleHold(activePosition.id, isHeld)}
+                      title={
+                        isHeld
+                          ? t('హోల్డ్ ఆపడానికి క్లిక్ చేయండి', 'Click to release hold & resume auto-SL')
+                          : t('ఆటో-SL ఎగ్జిట్ కాకుండా 5 నిమిషాలు హోల్డ్ చేయండి', 'Pause auto-exit (SL / TIME_DECAY) for 5 minutes')
+                      }
+                      className={`px-3.5 py-2 text-xs font-bold rounded-xl shadow-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border ${
+                        isHeld
+                          ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/60 text-amber-200 animate-pulse'
+                          : 'bg-indigo-600/25 hover:bg-indigo-600/40 border-indigo-400/50 text-indigo-200'
+                      }`}
+                    >
+                      {isHeld ? `⏸ ${t('హోల్డ్', 'Held')} ${mm}:${ss}` : `⏸ ${t('హోల్డ్ 5m', 'Hold 5m')}`}
+                    </button>
+                    {isHeld && (
+                      <button
+                        type="button"
+                        disabled={holdLoading || actionLoading}
+                        onClick={() => handleToggleHold(activePosition.id, true, true)}
+                        title={t('మరో 1 నిమిషం హోల్డ్ పెంచండి (గరిష్టం 15m)', 'Add +1 minute to current hold (max 15m)')}
+                        className="px-2.5 py-2 text-xs font-bold rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 transition cursor-pointer disabled:opacity-50"
+                      >
+                        +1m
+                      </button>
+                    )}
+                  </div>
                 );
               })()}
 
@@ -861,14 +876,29 @@ export const OptionsDeskView: React.FC = () => {
               <div className="text-xs font-bold text-white flex items-center gap-1.5">
                 {t('స్టాండ్‌బై మోడ్: ఓపెన్ రిస్క్ లేదు (0 కాంట్రాక్ట్‌లు)', 'Standby Mode: Zero Open Risk (0 Contracts Active)')}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
-                {t('AI స్కానర్ నిరంతరం పర్యవేక్షిస్తోంది • కన్విక్షన్ ≥72% రాగానే లైవ్ మానిటరింగ్ ఆటోమేటిక్‌గా మొదలవుతుంది', 'AI actively scanning • Live monitoring activates instantly when high-conviction (≥72%) setup is filled')}
+              <div className="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                {portfolio?.autopilot_live_status ? (
+                  <>
+                    <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-mono text-[10px] font-bold">
+                      {portfolio.autopilot_live_status.status}
+                    </span>
+                    <span className="text-slate-200 font-medium">{portfolio.autopilot_live_status.message}</span>
+                    <span className="text-slate-500 font-mono text-[10px]">({portfolio.autopilot_live_status.updated_at})</span>
+                  </>
+                ) : (
+                  <span>
+                    {t(
+                      'AI స్కానర్ నిరంతరం పర్యవేక్షిస్తోంది • మంచి setup రాగానే లైవ్ మానిటరింగ్ ఆటోమేటిక్‌గా మొదలవుతుంది',
+                      'AI actively scanning live NFO options • Live monitoring activates immediately when a clean setup triggers'
+                    )}
+                  </span>
+                )}
               </div>
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs shrink-0">
             <span className="px-2.5 py-1 bg-slate-950/70 border border-slate-800 text-slate-300 rounded-lg text-[11px] font-mono">
-              🛡️ {t('రక్షణ: -20% SL • 15:10 కట్‌ఆఫ్', 'Guard: -20% Hard SL • 15:10 EOD Cutoff')}
+              🛡️ {t('రక్షణ: -8% SL • 14:55 / 15:10 EOD', 'Guard: -8% Hard SL • 14:55 Entry / 15:10 EOD')}
             </span>
           </div>
         </div>

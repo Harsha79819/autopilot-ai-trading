@@ -209,7 +209,8 @@ def get_options_portfolio(
         win_rate_pct=win_rate,
         total_trades=total_trades,
         winning_trades=winning_trades,
-        losing_trades=losing_trades
+        losing_trades=losing_trades,
+        autopilot_live_status=OptionsEngine.get_live_status(current_user.id),
     )
 
 
@@ -269,10 +270,11 @@ def square_off_position(
 def hold_option_position(
     position_id: int,
     minutes: int = 5,
+    extend: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Pause auto-exit (SL / TIME_DECAY / Trailing) on an active option position for up to 15 minutes (default 5m)."""
+    """Pause auto-exit (SL / TIME_DECAY / Trailing) on an active option position for up to 15 minutes (default 5m). Pass extend=true to add minutes onto current hold."""
     from backend.app.models.options_models import OptionPosition, OptionsPortfolio
     owned = (
         db.query(OptionPosition)
@@ -286,7 +288,7 @@ def hold_option_position(
     )
     if not owned:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active option position not found.")
-    return OptionsEngine.set_position_hold(position_id=position_id, minutes=minutes)
+    return OptionsEngine.set_position_hold(position_id=position_id, minutes=minutes, extend=extend)
 
 
 @router.get("/nfo-status")

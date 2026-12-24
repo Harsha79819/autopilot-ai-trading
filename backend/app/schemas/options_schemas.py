@@ -118,6 +118,7 @@ class OptionsPortfolioResponse(BaseModel):
     total_trades: int
     winning_trades: int
     losing_trades: int
+    autopilot_live_status: Optional[Dict[str, Any]] = None
 
 
 class OptionsComparisonResponse(BaseModel):

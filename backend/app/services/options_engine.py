@@ -339,6 +339,7 @@ class OptionsEngine:
     _prescan_cache: Optional[Dict[str, Any]] = None
     _prescan_ts: float = 0.0
     _position_hold_until: Dict[int, datetime] = {}  # User-triggered Hold 5m guard (pauses auto-exit except 15:10 EOD)
+    _last_cycle_status: Dict[int, Dict[str, Any]] = {}  # Live AI activity message per user_id
     PRE_SCAN_TTL_SECONDS: float = 60.0
     POST_EXIT_COOLDOWN_SECONDS: int = 180  # 3-minute cooldown after profit/manual exit (prevents fee-bleed churn)
     POST_SL_COOLDOWN_SECONDS: int = 600  # 10-minute global pause after any Stop-Loss (prevents revenge re-entry)
@@ -383,18 +384,38 @@ class OptionsEngine:
         return {"hold_until": hold_until.isoformat() + "Z", "hold_remaining_seconds": rem}
 
     @classmethod
-    def set_position_hold(cls, position_id: int, minutes: int = 5) -> Dict[str, Any]:
+    def _set_live_status(cls, user_id: int, status: str, message: str, symbol: Optional[str] = None) -> None:
+        now_ist = to_ist_datetime(datetime.utcnow())
+        cls._last_cycle_status[user_id] = {
+            "status": status,
+            "message": message,
+            "symbol": symbol,
+            "updated_at": now_ist.strftime("%H:%M:%S IST"),
+        }
+
+    @classmethod
+    def get_live_status(cls, user_id: int) -> Optional[Dict[str, Any]]:
+        return cls._last_cycle_status.get(user_id)
+
+    @classmethod
+    def set_position_hold(cls, position_id: int, minutes: int = 5, extend: bool = False) -> Dict[str, Any]:
         if minutes <= 0:
             cls._position_hold_until.pop(position_id, None)
             return {"position_id": position_id, "hold_until": None, "hold_remaining_seconds": 0, "message": "Hold released — auto-protection resumed."}
-        mins = max(1, min(int(minutes), 15))
-        hold_until = datetime.utcnow() + timedelta(minutes=mins)
+        now_u = datetime.utcnow()
+        add_mins = max(1, min(int(minutes), 15))
+        max_until = now_u + timedelta(minutes=15)
+        if extend and position_id in cls._position_hold_until and cls._position_hold_until[position_id] > now_u:
+            hold_until = min(cls._position_hold_until[position_id] + timedelta(minutes=add_mins), max_until)
+        else:
+            hold_until = min(now_u + timedelta(minutes=add_mins), max_until)
         cls._position_hold_until[position_id] = hold_until
+        rem_secs = max(0, int((hold_until - now_u).total_seconds()))
         return {
             "position_id": position_id,
             "hold_until": hold_until.isoformat() + "Z",
-            "hold_remaining_seconds": mins * 60,
-            "message": f"Auto-exit paused for {mins} minute(s). Mandatory 15:10 IST EOD square-off still active.",
+            "hold_remaining_seconds": rem_secs,
+            "message": f"Auto-exit paused ({rem_secs // 60}m {rem_secs % 60:02d}s left). Mandatory 15:10 IST EOD square-off still active.",
         }
 
     @classmethod
@@ -2057,13 +2078,16 @@ class OptionsEngine:
         exits = cls.update_positions_and_check_risk(db, user_id)
 
         if not portfolio.is_autopilot_enabled:
+            cls._set_live_status(user_id, "DISABLED", "AutoPilot is paused (manual mode).")
             return {"status": "DISABLED", "exits": exits}
 
         now_utc = datetime.utcnow()
         now_ist = to_ist_datetime(now_utc)
-        # Entry Window: Block new entries from 14:00 IST onward to avoid late-day whipsaws & theta crush
-        if now_ist.hour >= 14:
-            return {"status": "CUTOFF_PASSED", "reason": "No new entries after 14:00 IST (afternoon whipsaw & theta shield)", "exits": exits}
+        # Entry Window: Run all day until 14:55 IST (15-min safety buffer before 15:10 IST EOD square-off)
+        if now_ist.hour > 14 or (now_ist.hour == 14 and now_ist.minute >= 55):
+            msg = "No new entries after 14:55 IST (15:10 IST EOD buffer)."
+            cls._set_live_status(user_id, "CUTOFF_PASSED", msg)
+            return {"status": "CUTOFF_PASSED", "reason": msg, "exits": exits}
 
         # Check if already holding an open position
         open_pos = db.query(OptionPosition).filter(
@@ -2082,6 +2106,7 @@ class OptionsEngine:
         if open_pos:
             # Pre-scan next setup every 3 minutes in background while holding so post-exit re-entry is instant
             cls._refresh_prescan_bg(max_lot_cost=max_affordable)
+            cls._set_live_status(user_id, "POSITION_HELD", f"Monitoring {open_pos.symbol} (LTP ₹{open_pos.current_premium:.2f})", open_pos.symbol)
             return {"status": "POSITION_HELD", "symbol": open_pos.symbol, "exits": exits}
 
         # Auto-sweep idle cash above ₹20,000 into Capital Safety Vault before sizing next entry
@@ -2102,9 +2127,11 @@ class OptionsEngine:
         loss_cap_pct = DAILY_MAX_LOSS_PCT if getattr(portfolio, "is_live_broker_routing", False) else 0.25
         max_daily_loss_inr = max(portfolio.cash_balance * loss_cap_pct, 800.0)
         if today_realized <= -max_daily_loss_inr:
+            msg = f"Daily loss guard active (Today P&L: ₹{today_realized:,.2f} <= -₹{max_daily_loss_inr:,.0f}). Protecting capital until tomorrow."
+            cls._set_live_status(user_id, "DAILY_LOSS_GUARD", msg)
             return {
                 "status": "DAILY_LOSS_GUARD",
-                "reason": f"Daily loss guard active (Today P&L: ₹{today_realized:,.2f} <= -₹{max_daily_loss_inr:,.0f}). Protecting capital until tomorrow.",
+                "reason": msg,
                 "exits": exits,
             }
         if (
@@ -2115,9 +2142,11 @@ class OptionsEngine:
             secs_since_second_sl = (now_utc - today_trades[0].exit_time).total_seconds()
             if secs_since_second_sl < 1800:  # 30-minute choppy-market cooldown
                 rem_mins = max(1, int((1800 - secs_since_second_sl) // 60))
+                msg = f"2 consecutive Stop-Losses — pausing {rem_mins}m to avoid choppy whipsaws."
+                cls._set_live_status(user_id, "CHOPPY_MARKET_PAUSE", msg)
                 return {
                     "status": "CHOPPY_MARKET_PAUSE",
-                    "reason": f"2 consecutive Stop-Losses today — pausing {rem_mins}m to avoid choppy whipsaws.",
+                    "reason": msg,
                     "exits": exits,
                 }
 
@@ -2144,6 +2173,8 @@ class OptionsEngine:
             if secs_since_exit < required_cooldown:
                 cls._refresh_prescan_bg(max_lot_cost=max_affordable)
                 remaining = int(required_cooldown - secs_since_exit)
+                msg = f"Cooldown after {latest_exit.symbol} ({latest_exit.exit_reason}) — {remaining}s left before next scan."
+                cls._set_live_status(user_id, "COOLDOWN", msg, latest_exit.symbol)
                 return {
                     "status": "COOLDOWN",
                     "reason": f"Post-exit cooldown active after {latest_exit.symbol} ({latest_exit.exit_reason}); {remaining}s remaining",
@@ -2178,9 +2209,11 @@ class OptionsEngine:
         # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately with AI learning adjustments
         insights = cls.get_options_ai_insights(db, user_id)
         if now_ist.hour in (insights.get("blocked_hours") or []):
+            msg = f"AI Win/Loss DNA paused entries during {now_ist.hour:02d}:00 IST (<=25% historical win rate)."
+            cls._set_live_status(user_id, "TOXIC_HOUR_SHIELD", msg)
             return {
                 "status": "TOXIC_HOUR_SHIELD",
-                "reason": f"AI Win/Loss DNA paused entries during {now_ist.hour:02d}:00 IST (historically <=25% win rate).",
+                "reason": msg,
                 "exits": exits,
             }
         learning_adj = insights.get("learning_adjustments") or {}
@@ -2204,6 +2237,9 @@ class OptionsEngine:
             cls._prescan_cache = best
             cls._prescan_ts = _time.time()
         if not best:
+            ban_note = f" | Banned: {', '.join(sorted(same_day_banned)[:4])}" if same_day_banned else ""
+            dir_note = f" | Paused dir: {', '.join(sorted(excluded_option_types))}" if excluded_option_types else ""
+            cls._set_live_status(user_id, "NO_SETUP", f"Scanning live NFO setups — waiting for clean entry{dir_note}{ban_note}")
             return {"status": "NO_SETUP", "exits": exits}
 
         expiry_date, _ = cls.get_upcoming_expiry()

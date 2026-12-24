@@ -456,6 +456,12 @@ export interface OptionsPortfolio {
   total_trades: number;
   winning_trades: number;
   losing_trades: number;
+  autopilot_live_status?: {
+    status: string;
+    message: string;
+    symbol?: string | null;
+    updated_at: string;
+  } | null;
 }
 
 export interface SegmentPerformance {

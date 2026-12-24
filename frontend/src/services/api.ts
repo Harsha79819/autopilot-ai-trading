@@ -643,8 +643,8 @@ export const api = {
     return res.json();
   },
 
-  async holdOptionPosition(positionId: number, minutes: number = 5): Promise<{ position_id: number; hold_until: string | null; hold_remaining_seconds: number; message: string }> {
-    const res = await authFetch(`${BASE_URL}/options/positions/${positionId}/hold?minutes=${minutes}`, {
+  async holdOptionPosition(positionId: number, minutes: number = 5, extend: boolean = false): Promise<{ position_id: number; hold_until: string | null; hold_remaining_seconds: number; message: string }> {
+    const res = await authFetch(`${BASE_URL}/options/positions/${positionId}/hold?minutes=${minutes}&extend=${extend ? 'true' : 'false'}`, {
       method: 'POST',
     });
     if (!res.ok) {
