@@ -452,12 +452,18 @@ class DailySchedulerService:
                 chat_id=tg_chat_id,
                 message=text_message,
             )
-            if slot_key == "WEEKEND_EVENING" and opt_port:
-                try:
-                    from backend.app.services.weekly_pdf_report import send_weekly_pdf_to_telegram
-                    results["weekly_pdf"] = send_weekly_pdf_to_telegram(db, opt_port.user_id, days=7)
-                except Exception as pdf_err:
-                    logger.warning(f"Weekly PDF Telegram dispatch skipped: {pdf_err}")
+            is_friday_close = slot_key == "MARKET_CLOSE" and datetime.now(timezone(timedelta(hours=5, minutes=30))).weekday() == 4
+            if slot_key in ("WEEKEND_EVENING",) or is_friday_close:
+                if opt_port:
+                    try:
+                        from backend.app.services.weekly_pdf_report import send_weekly_pdf_to_telegram
+                        pdf_res = send_weekly_pdf_to_telegram(db, opt_port.user_id, days=7)
+                        results["weekly_pdf"] = pdf_res
+                        if not pdf_res.get("success"):
+                            logger.error(f"Weekly PDF dispatch failed on {slot_key}: {pdf_res}")
+                    except Exception as pdf_err:
+                        logger.error(f"Weekly PDF Telegram dispatch exception on {slot_key}: {pdf_err}")
+                        results["weekly_pdf"] = {"success": False, "error": str(pdf_err)}
         if phone_id and token and phone:
             res = WhatsAppAlertService.send_meta_cloud_api(
                 phone=phone,

@@ -55,6 +55,7 @@ import { TaxAndChargesModal } from './TaxAndChargesModal';
 import { MobileOptionsChainCard } from './MobileOptionsChainCard';
 import { OptionsLiveChartCard, ManualOptionOrderInput } from './OptionsLiveChartCard';
 import { DipBuyScannerCard } from './DipBuyScannerCard';
+import { AiThinkingView } from './AiThinkingView';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 
 const OPT_PORTFOLIO_CACHE_KEY = 'autopilot_options_portfolio_cache';
@@ -62,9 +63,10 @@ const OPT_COMPARISON_CACHE_KEY = 'autopilot_options_comparison_cache';
 const OPT_CHAIN_CACHE_KEY = 'autopilot_options_chain_cache';
 const OPT_TAB_ORDER_KEY = 'autopilot_options_desk_tab_order_v1';
 
-type DeskTabId = 'chart' | 'scanner' | 'chain' | 'trades' | 'vault' | 'pcr' | 'spreads' | 'challenge' | 'telemetry';
+type DeskTabId = 'chart' | 'scanner' | 'chain' | 'trades' | 'vault' | 'pcr' | 'spreads' | 'challenge' | 'telemetry' | 'thinking';
 const DEFAULT_DESK_TAB_ORDER: DeskTabId[] = [
   'chart',
+  'thinking',
   'scanner',
   'chain',
   'trades',
@@ -963,6 +965,7 @@ export const OptionsDeskView: React.FC = () => {
             spreads: { id: 'spreads', label: t('🛡️ స్ప్రెడ్స్', '🛡️ Spreads') },
             challenge: { id: 'challenge', label: t('🏆 30D ఛాలెంజ్', '🏆 Challenge') },
             telemetry: { id: 'telemetry', label: t('⚖️ టెలిమెట్రీ', '⚖️ Telemetry') },
+            thinking: { id: 'thinking', label: t('🧠 ఏఐ ఆలోచన', '🧠 AI Thinking') },
           };
           return deskTabOrder.map((tabId) => {
             const tab = tabMeta[tabId];
@@ -993,6 +996,9 @@ export const OptionsDeskView: React.FC = () => {
       </div>
 
       {/* 3b. Live Candlestick Chart & Intraday Low/High */}
+      {activeDeskTab === 'thinking' && (
+        <AiThinkingView />
+      )}
       {activeDeskTab === 'chart' && (
         <div className="bg-slate-900/90 border border-cyan-500/30 rounded-2xl p-3 sm:p-4 shadow-lg">
           <OptionsLiveChartCard

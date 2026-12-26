@@ -1900,6 +1900,100 @@ class OptionsEngine:
                 f"Golden Profit Window: {gh_lbl} delivered >=65% historical win rate."
             )
 
+        # Per-Strategy Recency-Weighted Learning (Step 3 + Step 8)
+        MIN_STRATEGY_TRADES = 5
+        strat_buckets: Dict[str, Dict[str, Any]] = {}
+        daily_buckets: Dict[str, Dict[str, Any]] = {}
+        now_utc_for_w = datetime.utcnow()
+        for t in trades:
+            pnl = float(t.realized_pnl or 0.0)
+            strat = (getattr(t, "strategy_used", None) or "LEGACY_UNKNOWN").strip() or "LEGACY_UNKNOWN"
+            sb = strat_buckets.setdefault(
+                strat,
+                {
+                    "strategy": strat,
+                    "trades": 0,
+                    "wins": 0,
+                    "losses": 0,
+                    "win_pnls": [],
+                    "loss_pnls": [],
+                    "net_pnl": 0.0,
+                    "w_sum": 0.0,
+                    "w_wins": 0.0,
+                    "w_pnl": 0.0,
+                },
+            )
+            days_ago = max(0.0, (now_utc_for_w - t.exit_time).total_seconds() / 86400.0) if t.exit_time else 30.0
+            recency_w = 0.5 ** (days_ago / 14.0)  # 14-day half-life: recent market regimes weigh more
+            sb["trades"] += 1
+            sb["net_pnl"] = round(sb["net_pnl"] + pnl, 2)
+            sb["w_sum"] += recency_w
+            sb["w_pnl"] += recency_w * pnl
+            if pnl > 0:
+                sb["wins"] += 1
+                sb["win_pnls"].append(pnl)
+                sb["w_wins"] += recency_w
+            elif pnl < 0:
+                sb["losses"] += 1
+                sb["loss_pnls"].append(pnl)
+            if t.exit_time:
+                d_key = to_ist_datetime(t.exit_time).strftime("%Y-%m-%d")
+                dbk = daily_buckets.setdefault(d_key, {"date": d_key, "trades": 0, "wins": 0, "win_pnls": [], "max_loss": 0.0, "net_pnl": 0.0})
+                dbk["trades"] += 1
+                dbk["net_pnl"] = round(dbk["net_pnl"] + pnl, 2)
+                if pnl > 0:
+                    dbk["wins"] += 1
+                    dbk["win_pnls"].append(pnl)
+                elif pnl < dbk["max_loss"]:
+                    dbk["max_loss"] = round(pnl, 2)
+
+        strategy_stats: List[Dict[str, Any]] = []
+        strategy_adjustments: Dict[str, float] = {}
+        for strat, sb in strat_buckets.items():
+            cnt = sb["trades"]
+            wr = round((sb["wins"] / cnt) * 100.0, 1) if cnt > 0 else 0.0
+            rec_wr = round((sb["w_wins"] / sb["w_sum"]) * 100.0, 1) if sb["w_sum"] > 0 else 0.0
+            avg_win = round(sum(sb["win_pnls"]) / len(sb["win_pnls"]), 2) if sb["win_pnls"] else 0.0
+            avg_loss = round(sum(sb["loss_pnls"]) / len(sb["loss_pnls"]), 2) if sb["loss_pnls"] else 0.0
+            qualified = cnt >= MIN_STRATEGY_TRADES
+            adj = 0.0
+            # Backtest-gated self-learning: only boost/penalize if sample >= 5 AND recency-weighted expectancy supports it
+            if qualified and strat != "LEGACY_UNKNOWN":
+                if rec_wr >= 60.0 and sb["w_pnl"] > 0:
+                    adj = 10.0
+                elif rec_wr >= 50.0 and sb["w_pnl"] > 0:
+                    adj = 5.0
+                elif rec_wr < 35.0 and sb["w_pnl"] < 0:
+                    adj = -12.0
+                strategy_adjustments[strat] = adj
+            strategy_stats.append({
+                "strategy": strat,
+                "trades": cnt,
+                "wins": sb["wins"],
+                "losses": sb["losses"],
+                "win_rate_pct": wr,
+                "recency_weighted_win_rate_pct": rec_wr,
+                "avg_win": avg_win,
+                "avg_loss": avg_loss,
+                "net_pnl": sb["net_pnl"],
+                "qualified": qualified,
+                "min_trades_required": MIN_STRATEGY_TRADES,
+                "weight_adjustment": adj,
+            })
+        strategy_stats.sort(key=lambda x: (-x["trades"], -x["net_pnl"]))
+
+        daily_metrics = [
+            {
+                "date": d["date"],
+                "trades": d["trades"],
+                "win_rate_pct": round((d["wins"] / d["trades"]) * 100.0, 1) if d["trades"] else 0.0,
+                "avg_win": round(sum(d["win_pnls"]) / len(d["win_pnls"]), 2) if d["win_pnls"] else 0.0,
+                "max_loss": d["max_loss"],
+                "net_pnl": d["net_pnl"],
+            }
+            for d in sorted(daily_buckets.values(), key=lambda x: x["date"], reverse=True)[:14]
+        ]
+
         return {
             "total_trades": total,
             "wins": wins,
@@ -1908,6 +2002,16 @@ class OptionsEngine:
             "net_pnl": round(net_pnl, 2),
             "total_fees": round(total_fees, 2),
             "learning_adjustments": learning_adjustments,
+            "strategy_adjustments": strategy_adjustments,
+            "strategy_stats": strategy_stats,
+            "min_strategy_trades": MIN_STRATEGY_TRADES,
+            "daily_metrics": daily_metrics,
+            "safety_locks": {
+                "paper_trading_locked": True,
+                "hard_sl_locked": True,
+                "error_stop_locked": True,
+                "note": "AI cannot alter paper trading lock, loss limits, or error-stop rules.",
+            },
             "active_penalties": active_penalties,
             "active_boosts": active_boosts,
             "blocked_hours": blocked_hours,
@@ -2115,6 +2219,13 @@ class OptionsEngine:
            Enforces post-exit cooldowns to avoid immediate re-entry churn, then
            scans remaining underlyings and executes top AI option trade with >= 72% conviction!
         """
+        # Step 4 Safety Guard: if DB (e.g. Supabase Postgres) is unreachable, pause trading cleanly without crashing
+        from backend.app.database import check_database_health
+        if not check_database_health():
+            msg = "Database temporarily unreachable — trading safely paused."
+            cls._set_live_status(user_id, "DB_UNAVAILABLE", msg)
+            return {"status": "DB_UNAVAILABLE", "reason": msg, "exits": []}
+
         portfolio = cls.get_or_create_portfolio(db, user_id)
 
         # 1. First, enforce risk exits

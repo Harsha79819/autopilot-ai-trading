@@ -226,11 +226,8 @@ def send_weekly_pdf_to_telegram(db: Session, user_id: int, days: int = 7) -> Dic
 
     pdf_bytes, filename, summary = generate_weekly_pdf_bytes(db, user_id, days=days)
     caption = (
-        f"📄 AutoPilot AI Weekly Audit PDF\n"
-        f"🆔 User: {summary['public_user_id']}\n"
-        f"📊 Trades: {summary['trades_count']} | Win Rate: {summary['win_rate']}%\n"
-        f"💰 Weekly Net P&L: ₹{summary['weekly_pnl']:+,.2f}\n"
-        f"🔐 Activity Logs: {summary['sessions_count']} session events"
+        f"📄 Weekly Audit PDF ({summary['public_user_id']}) | PnL Rs.{summary['weekly_pnl']:+,.2f}\n"
+        f"Trades: {summary['trades_count']} | Win Rate: {summary['win_rate']}% | Logs: {summary['sessions_count']}"
     )
     res = WhatsAppAlertService.send_telegram_document(
         bot_token=tg_token,
@@ -239,4 +236,8 @@ def send_weekly_pdf_to_telegram(db: Session, user_id: int, days: int = 7) -> Dic
         file_bytes=pdf_bytes,
         caption=caption,
     )
+    if not res.get("success"):
+        logger.error(f"Weekly PDF Telegram send FAILED for user {user_id}: {res}")
+    else:
+        logger.info(f"Weekly PDF Telegram send OK for user {user_id}: {filename} ({len(pdf_bytes)} bytes)")
     return {**res, **summary}

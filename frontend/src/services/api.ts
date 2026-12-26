@@ -654,6 +654,28 @@ export const api = {
     return res.json();
   },
 
+  async getAiThinking(): Promise<any> {
+    const res = await authFetch(`${BASE_URL}/options/ai-thinking`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to load AI thinking report');
+    }
+    return res.json();
+  },
+
+  async askAiThinking(question: string): Promise<{ answer: string; matched_trade: any }> {
+    const res = await authFetch(`${BASE_URL}/options/ai-thinking/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to query AI thinking');
+    }
+    return res.json();
+  },
+
   async toggleOptionsAutopilot(): Promise<{ status: string; is_autopilot_enabled: boolean; message: string }> {
     const res = await authFetch(`${BASE_URL}/options/autopilot/toggle`, {
       method: 'POST',

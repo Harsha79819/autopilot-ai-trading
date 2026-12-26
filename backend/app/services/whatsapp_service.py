@@ -68,31 +68,17 @@ class WhatsAppAlertService:
         reason: str = "AI Momentum Signal",
         strategy: str = "NAKED"
     ) -> str:
-        """Format an easy-to-read, crystal-clear Telugu + English trade entry WhatsApp message."""
-        opt_name = "కాల్ ఆప్షన్ (CE)" if option_type.upper() == "CE" else "పుట్ ఆప్షన్ (PE)"
+        """Format a concise trade entry alert with a single leading system icon."""
+        opt_name = "CE" if option_type.upper() == "CE" else "PE"
         strike_fmt = int(strike) if isinstance(strike, (int, float)) and float(strike).is_integer() else strike
         time_str = cls.get_ist_time_str()
-
-        target_gain_rs = max(0.0, (target - premium) * quantity)
         sl_risk_rs = max(0.0, (premium - stop_loss) * quantity)
-
-        strat_badge = "🛡️ Hedged Spread" if strategy != "NAKED" else "⚡ 1-Lot Naked Buy"
-
         return (
-            f"🟪 [OPTIONS DESK] • NEW ORDER 🟢\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"📌 *Strategy:* {strat_badge}\n\n"
-            f"📊 *Underlying:* *{underlying}* ({opt_name} @ {strike_fmt})\n"
-            f"🏷️ *Contract:* `{symbol}`\n"
-            f"💵 *Fill Premium:* ₹{premium:.2f}\n"
-            f"📦 *Lot Size:* {quantity} shares (1 Lot)\n"
-            f"💼 *Capital Deployed:* ₹{margin:,.2f}\n\n"
-            f"🎯 *Profit Target (+40%):* ₹{target:.2f} (+₹{target_gain_rs:,.2f} projected gain)\n"
-            f"🛑 *Stop-Loss Protection (-12%):* ₹{stop_loss:.2f} (max risk: -₹{sl_risk_rs:,.2f})\n\n"
-            f"💡 *AI Thesis:* {reason}\n"
-            f"⏰ *Timestamp:* {time_str}\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"🛡️ _Autonomous Risk Rule: Mandatory EOD square-off at 15:10 IST._"
+            f"🔧 BUY {symbol} @ Rs.{premium:.2f} (Qty {quantity}, Margin Rs.{margin:,.0f})\n"
+            f"Underlying: {underlying} {strike_fmt}{opt_name} | Strategy: {strategy}\n"
+            f"SL: Rs.{stop_loss:.2f} (-Rs.{sl_risk_rs:,.0f}) | Target: Rs.{target:.2f}\n"
+            f"Reason: {reason}\n"
+            f"Time: {time_str}"
         )
 
     @classmethod
@@ -106,38 +92,18 @@ class WhatsAppAlertService:
         current_balance: Optional[float] = None,
         entry_price: Optional[float] = None
     ) -> str:
-        """Format an exit / profit booking / stop-loss WhatsApp message in professional English."""
+        """Format a concise exit alert with ONE leading icon (✅ profit / ❌ loss) and P&L on line 1."""
         is_profit = realized_pnl >= 0
-        icon = "🎉" if is_profit else "🛑"
-        sign = "+" if is_profit else ""
+        lead = "✅" if is_profit else "❌"
+        label = "PROFIT" if is_profit else "LOSS"
+        sign = "+" if is_profit else "-"
         time_str = cls.get_ist_time_str()
-
-        reason_display = {
-            "TARGET_HIT": "🎯 Target Attained (+40%) - Full Profit Booked",
-            "STOP_LOSS_HIT": "🛑 Stop-Loss Triggered - Capital Shield Activated",
-            "TRAILING_STOP_HIT": "🟡 Trailing Stop-Loss Hit - Maximum Profit Locked",
-            "INTRADAY_SQUARE_OFF": "⚡ 15:10 IST Mandatory Square-Off - Zero Overnight Exposure",
-            "MANUAL_EXIT": "👤 User Initiated Manual Exit"
-        }.get(exit_reason, exit_reason)
-
-        header = "🟢 PROFIT BOOKED 💰" if is_profit else "🔴 LOSS CLOSED 🛡️"
-        pnl_badge = f"🟢 *PROFIT:* +₹{realized_pnl:,.2f} (+{return_pct:.1f}%)" if is_profit else f"🔴 *LOSS:* -₹{abs(realized_pnl):,.2f} ({return_pct:.1f}%)"
-
-        entry_line = f"📥 *Entry Fill:* ₹{entry_price:.2f}\n" if entry_price is not None else ""
-        bal_line = f"💼 *Available Cash Balance:* ₹{current_balance:,.2f}\n" if current_balance else ""
-
+        entry_str = f"Entry Rs.{entry_price:.2f} -> " if entry_price is not None else ""
+        bal_line = f"\nCash: Rs.{current_balance:,.2f}" if current_balance is not None else ""
         return (
-            f"🟪 [OPTIONS DESK] • {header}\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"📊 *Contract:* `{symbol}`\n"
-            f"{entry_line}"
-            f"📤 *Exit Fill Price:* ₹{exit_price:.2f}\n"
-            f"{pnl_badge}\n\n"
-            f"📋 *Trigger Reason:* {reason_display}\n"
-            f"{bal_line}"
-            f"⏰ *Timestamp:* {time_str}\n"
-            f"🌐 *Terminal:* https://autopilot-ai-trading.onrender.com\n"
-            f"━━━━━━━━━━━━━━━━━━"
+            f"{lead} {label} {sign}Rs.{abs(realized_pnl):,.2f} ({return_pct:+.1f}%) | {symbol}\n"
+            f"{entry_str}Exit Rs.{exit_price:.2f} | Reason: {exit_reason}{bal_line}\n"
+            f"Time: {time_str}"
         )
 
     @classmethod
@@ -148,15 +114,11 @@ class WhatsAppAlertService:
         current_premium: float,
         profit_pct: float
     ) -> str:
-        """Format a trailing stop loss elevation alert in professional English."""
+        """Format a concise trailing SL update with single leading icon."""
         time_str = cls.get_ist_time_str()
         return (
-            f"🟪 [OPTIONS DESK] • 🟡 TRAILING SL RAISED 📈\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"⚡ *Contract:* `{symbol}`\n"
-            f"🚀 *Current Market Premium:* ₹{current_premium:.2f} (+{profit_pct:.1f}% gain)\n"
-            f"🔒 *Elevated Stop-Loss Floor:* ₹{new_sl:.2f}\n"
-            f"⏰ *Timestamp:* {time_str}"
+            f"🔧 SL LOCK {symbol} -> Rs.{new_sl:.2f} (LTP Rs.{current_premium:.2f}, {profit_pct:+.1f}%)\n"
+            f"Time: {time_str}"
         )
 
     @classmethod
@@ -667,10 +629,18 @@ class WhatsAppAlertService:
                     f'Content-Disposition: form-data; name="caption"\r\n\r\n'
                     f"{caption}\r\n".encode("utf-8")
                 )
+            lower_name = filename.lower()
+            if lower_name.endswith(".pdf"):
+                content_type = "application/pdf"
+            elif lower_name.endswith(".csv"):
+                content_type = "text/csv"
+            else:
+                content_type = "application/json"
+
             parts.append(
                 f"--{boundary}\r\n"
                 f'Content-Disposition: form-data; name="document"; filename="{filename}"\r\n'
-                f"Content-Type: application/json\r\n\r\n".encode("utf-8")
+                f"Content-Type: {content_type}\r\n\r\n".encode("utf-8")
                 + file_bytes
                 + b"\r\n"
             )
@@ -684,11 +654,21 @@ class WhatsAppAlertService:
                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=15.0) as resp:
+            with urllib.request.urlopen(req, timeout=25.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
+                if not data.get("ok"):
+                    logger.error(f"Telegram sendDocument rejected ({filename}): {data}")
                 return {"success": bool(data.get("ok")), "provider": "TELEGRAM_BOT", "response": data}
+        except urllib.error.HTTPError as http_err:
+            err_body = ""
+            try:
+                err_body = http_err.read().decode("utf-8", "replace")[:400]
+            except Exception:
+                pass
+            logger.error(f"Telegram sendDocument HTTP {http_err.code} ({filename}): {err_body}")
+            return {"success": False, "provider": "TELEGRAM_BOT", "error": f"HTTP {http_err.code}: {err_body}"}
         except Exception as exc:
-            logger.warning(f"Telegram document upload error: {exc}")
+            logger.error(f"Telegram document upload error ({filename}): {exc}")
             return {"success": False, "provider": "TELEGRAM_BOT", "error": str(exc)}
 
     @classmethod

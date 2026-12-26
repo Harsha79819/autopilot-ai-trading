@@ -57,6 +57,16 @@ def get_db():
         db.close()
 
 
+def check_database_health() -> bool:
+    """Safely verify database connectivity (SQLite or Supabase Postgres). Never crashes app."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
 def auto_migrate_columns():
     """Ensure missing columns are automatically added to existing tables."""
     bool_type = "BOOLEAN DEFAULT 0" if IS_SQLITE else "BOOLEAN DEFAULT FALSE"

@@ -311,6 +311,118 @@ def get_nfo_pricing_status():
     }
 
 
+@router.get("/ai-thinking")
+def get_ai_thinking_report(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Step 7 & 8: Return saved trade decisions (winners vs losers), strategy learning stats, and daily metrics."""
+    from backend.app.models.options_models import OptionTrade
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    insights = OptionsEngine.get_options_ai_insights(db, current_user.id)
+    trades = (
+        db.query(OptionTrade)
+        .filter(OptionTrade.portfolio_id == portfolio.id)
+        .order_by(OptionTrade.exit_time.desc())
+        .limit(100)
+        .all()
+    )
+
+    def _serialize(t: OptionTrade) -> dict:
+        reason = (getattr(t, "entry_reason", None) or "").strip()
+        return {
+            "id": t.id,
+            "symbol": t.symbol,
+            "underlying": t.underlying,
+            "option_type": t.option_type,
+            "entry_premium": round(float(t.entry_premium or 0.0), 2),
+            "exit_premium": round(float(t.exit_premium or 0.0), 2),
+            "realized_pnl": round(float(t.realized_pnl or 0.0), 2),
+            "return_pct": round(float(t.return_pct or 0.0), 2),
+            "exit_reason": t.exit_reason,
+            "exit_time": t.exit_time.isoformat() if t.exit_time else None,
+            "strategy_used": getattr(t, "strategy_used", "") or "",
+            "signal_confidence": getattr(t, "signal_confidence", None),
+            "entry_reason": reason if reason else "ఈ ట్రేడ్‌కి కారణం సేవ్ కాలేదు",
+            "has_saved_reason": bool(reason),
+            "market_context": getattr(t, "market_context", "") or "",
+        }
+
+    serialized = [_serialize(t) for t in trades]
+    return {
+        "insights": insights,
+        "winners": [x for x in serialized if x["realized_pnl"] > 0][:30],
+        "losers": [x for x in serialized if x["realized_pnl"] < 0][:30],
+        "all_trades": serialized,
+    }
+
+
+@router.post("/ai-thinking/ask")
+def ask_ai_thinking(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Grounded Q&A: answer strictly from saved trade records; never hallucinate missing reasons."""
+    from backend.app.models.options_models import OptionTrade
+    question = str((payload or {}).get("question") or "").strip()
+    if not question:
+        return {"answer": "దయచేసి ఏదైనా ట్రేడ్ లేదా షేర్ పేరు అడగండి (ఉదా: 'RELIANCE ఎందుకు కొన్నావు?').", "matched_trade": None}
+
+    q_up = question.upper()
+    portfolio = OptionsEngine.get_or_create_portfolio(db, current_user.id)
+    trades = (
+        db.query(OptionTrade)
+        .filter(OptionTrade.portfolio_id == portfolio.id)
+        .order_by(OptionTrade.exit_time.desc())
+        .limit(150)
+        .all()
+    )
+    matched = None
+    for t in trades:
+        sym = (t.symbol or "").upper()
+        und = (t.underlying or "").upper()
+        if (sym and sym in q_up) or (und and und in q_up):
+            matched = t
+            break
+
+    if not matched:
+        return {
+            "answer": "మీ ప్రశ్నకు సరిపోయే ట్రేడ్ సేవ్ అయిన రికార్డులలో కనిపించలేదు. దయచేసి షేర్ పేరు సరిగ్గా రాయండి (ఉదా: TCS, RELIANCE, NIFTY).",
+            "matched_trade": None,
+        }
+
+    reason = (getattr(matched, "entry_reason", None) or "").strip()
+    strat = (getattr(matched, "strategy_used", None) or "").strip()
+    conf = getattr(matched, "signal_confidence", None)
+    ctx = (getattr(matched, "market_context", None) or "").strip()
+    pnl = float(matched.realized_pnl or 0.0)
+    sign = "+" if pnl >= 0 else "-"
+
+    if not reason:
+        return {
+            "answer": (
+                f"ఈ ట్రేడ్‌కి కారణం సేవ్ కాలేదు.\n"
+                f"ట్రేడ్: {matched.symbol} | ఎంట్రీ: ₹{matched.entry_premium:.2f} | ఎగ్జిట్: ₹{matched.exit_premium:.2f} | "
+                f"ఫలితం: {sign}₹{abs(pnl):,.2f} ({matched.return_pct:+.1f}%) | ఎగ్జిట్ కారణం: {matched.exit_reason}"
+            ),
+            "matched_trade": {"id": matched.id, "symbol": matched.symbol, "has_saved_reason": False},
+        }
+
+    conf_str = f" | సిగ్నల్ బలం: {conf:.1f}%" if conf is not None else ""
+    strat_str = f" | స్ట్రాటజీ: {strat}" if strat else ""
+    ctx_str = f"\nమార్కెట్ పరిస్థితి: {ctx}" if ctx else ""
+    return {
+        "answer": (
+            f"ట్రేడ్: {matched.symbol}{strat_str}{conf_str}\n"
+            f"కొన్న కారణం: {reason}{ctx_str}\n"
+            f"ఎంట్రీ: ₹{matched.entry_premium:.2f} → ఎగ్జిట్: ₹{matched.exit_premium:.2f} | "
+            f"ఫలితం: {sign}₹{abs(pnl):,.2f} ({matched.return_pct:+.1f}%) | ఎగ్జిట్: {matched.exit_reason}"
+        ),
+        "matched_trade": {"id": matched.id, "symbol": matched.symbol, "has_saved_reason": True},
+    }
+
+
 @router.post("/autopilot/toggle")
 def toggle_autopilot(
     current_user: User = Depends(get_current_user),
