@@ -62,6 +62,10 @@ class OptionPosition(Base):
     trailing_stop_premium = Column(Float, nullable=False)
     trailing_activated = Column(Boolean, default=False, nullable=False)
     is_open = Column(Boolean, default=True, nullable=False)
+    strategy_used = Column(String(60), default="MANUAL", nullable=True)
+    signal_confidence = Column(Float, default=None, nullable=True)
+    entry_reason = Column(String(500), default="", nullable=True)
+    market_context = Column(String(1000), default="", nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -97,5 +101,9 @@ class OptionTrade(Base):
     exit_time = Column(DateTime, default=datetime.utcnow, nullable=False)
     exit_reason = Column(String(50), nullable=False)  # "TARGET_HIT", "STOP_LOSS_HIT", "INTRADAY_SQUARE_OFF", "MANUAL_EXIT"
     trade_notes = Column(String(255), default="", nullable=True)
+    strategy_used = Column(String(60), default="", nullable=True)
+    signal_confidence = Column(Float, default=None, nullable=True)
+    entry_reason = Column(String(500), default="", nullable=True)
+    market_context = Column(String(1000), default="", nullable=True)
 
     portfolio = relationship("OptionsPortfolio", back_populates="trades")

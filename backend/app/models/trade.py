@@ -39,6 +39,10 @@ class Trade(Base):
     executed_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     is_archived = Column(Boolean, default=False, nullable=False)
     trade_notes = Column(String(255), default="", nullable=True)
+    strategy_used = Column(String(60), default="", nullable=True)
+    signal_confidence = Column(Float, default=None, nullable=True)
+    entry_reason = Column(String(500), default="", nullable=True)
+    market_context = Column(String(1000), default="", nullable=True)
 
     # Relationships
     order = relationship("Order", back_populates="trade")

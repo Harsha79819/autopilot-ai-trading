@@ -95,6 +95,10 @@ class OptionTradeSchema(BaseModel):
     exit_time: datetime
     exit_reason: str
     trade_notes: Optional[str] = ""
+    strategy_used: Optional[str] = ""
+    signal_confidence: Optional[float] = None
+    entry_reason: Optional[str] = ""
+    market_context: Optional[str] = ""
 
 
 class OptionsPortfolioResponse(BaseModel):

@@ -751,7 +751,11 @@ class OptionsEngine:
         expiry_date: str,
         quantity: Optional[int] = None,
         underlying: str = "NIFTY",
-        enforce_market_hours: bool = False
+        enforce_market_hours: bool = False,
+        strategy_used: str = "MANUAL",
+        signal_confidence: Optional[float] = None,
+        entry_reason: str = "",
+        market_context: str = "",
     ) -> Dict[str, Any]:
         """
         Execute simulated option buy order with strict risk controls.
@@ -866,6 +870,16 @@ class OptionsEngine:
         assert portfolio.cash_balance >= 0.0, f"Critical constraint violated: negative cash balance {portfolio.cash_balance}"
         portfolio.total_fees = round(portfolio.total_fees + entry_fee, 2)
 
+        import json as _ctx_json
+        try:
+            ctx_obj = _ctx_json.loads(market_context) if market_context else {}
+        except Exception:
+            ctx_obj = {"raw": str(market_context)}
+        ctx_obj.setdefault("spot_price", round(float(spot), 2))
+        ctx_obj.setdefault("price_source", price_source)
+        ctx_obj.setdefault("risk_mode", str(getattr(portfolio, "risk_mode", "SAFE_GUARD") or "SAFE_GUARD"))
+        ctx_serialized = _ctx_json.dumps(ctx_obj)[:1000]
+
         position = OptionPosition(
             portfolio_id=portfolio.id,
             symbol=symbol,
@@ -882,7 +896,11 @@ class OptionsEngine:
             target_premium=target_premium,
             trailing_stop_premium=sl_premium,
             trailing_activated=False,
-            is_open=True
+            is_open=True,
+            strategy_used=str(strategy_used or "MANUAL")[:60],
+            signal_confidence=float(signal_confidence) if signal_confidence is not None else None,
+            entry_reason=str(entry_reason or "")[:500],
+            market_context=ctx_serialized,
         )
 
         db.add(position)
@@ -1062,7 +1080,11 @@ class OptionsEngine:
             entry_time=position.created_at,
             exit_time=datetime.utcnow(),
             exit_reason=exit_reason,
-            trade_notes=f"Exited {position.symbol} at ₹{exit_premium:.2f} ({return_pct:+.1f}%)"
+            trade_notes=f"Exited {position.symbol} at ₹{exit_premium:.2f} ({return_pct:+.1f}%)",
+            strategy_used=getattr(position, "strategy_used", "") or "",
+            signal_confidence=getattr(position, "signal_confidence", None),
+            entry_reason=getattr(position, "entry_reason", "") or "",
+            market_context=getattr(position, "market_context", "") or "",
         )
 
         cls._consecutive_spike_counts.pop(position_id, None)
@@ -2267,6 +2289,14 @@ class OptionsEngine:
         expiry_str = expiry_date.strftime("%d-%b-%Y").upper()
 
         try:
+            import json as _auto_json
+            auto_ctx = _auto_json.dumps({
+                "spot_price": best.get("spot_price"),
+                "spot_change_pct": best.get("change_pct"),
+                "bias": best.get("bias"),
+                "dip_zone": best.get("dip_zone"),
+                "range_pct": best.get("range_pct"),
+            })
             order_res = cls.place_order(
                 db=db,
                 user_id=user_id,
@@ -2274,7 +2304,11 @@ class OptionsEngine:
                 strike_price=best["recommended_strike"],
                 option_type=best["recommended_type"],
                 expiry_date=expiry_str,
-                underlying=best["underlying"]
+                underlying=best["underlying"],
+                strategy_used=str(best.get("entry_strategy") or "AUTOPILOT_TREND"),
+                signal_confidence=float(best["confidence_pct"]) if best.get("confidence_pct") is not None else None,
+                entry_reason=str(best.get("reason") or ""),
+                market_context=auto_ctx,
             )
             logger.info(f"AutoPilot Options Trade Executed: {order_res['message']}")
             return {"status": "ENTERED", "order": order_res, "exits": exits}

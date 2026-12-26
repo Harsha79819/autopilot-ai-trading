@@ -183,7 +183,11 @@ def get_options_portfolio(
             entry_time=t.entry_time,
             exit_time=t.exit_time,
             exit_reason=t.exit_reason,
-            trade_notes=t.trade_notes
+            trade_notes=t.trade_notes,
+            strategy_used=getattr(t, "strategy_used", "") or "",
+            signal_confidence=getattr(t, "signal_confidence", None),
+            entry_reason=getattr(t, "entry_reason", "") or "",
+            market_context=getattr(t, "market_context", "") or "",
         ) for t in recent_trades
     ]
 
