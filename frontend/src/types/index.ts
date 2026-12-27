@@ -460,6 +460,13 @@ export interface OptionsPortfolio {
     status: string;
     message: string;
     symbol?: string | null;
+    next_action?: string;
+    next_pick?: {
+      symbol?: string;
+      strategy?: string;
+      confidence_pct?: number;
+      reason?: string;
+    } | null;
     updated_at: string;
   } | null;
 }

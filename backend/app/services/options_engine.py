@@ -384,18 +384,48 @@ class OptionsEngine:
         return {"hold_until": hold_until.isoformat() + "Z", "hold_remaining_seconds": rem}
 
     @classmethod
-    def _set_live_status(cls, user_id: int, status: str, message: str, symbol: Optional[str] = None) -> None:
+    def _set_live_status(
+        cls,
+        user_id: int,
+        status: str,
+        message: str,
+        symbol: Optional[str] = None,
+        next_action: Optional[str] = None,
+    ) -> None:
         now_ist = to_ist_datetime(datetime.utcnow())
+        next_pick = None
+        if cls._prescan_cache and (_time.time() - cls._prescan_ts) < 300.0:
+            c = cls._prescan_cache
+            next_pick = {
+                "symbol": c.get("recommended_symbol"),
+                "strategy": c.get("entry_strategy") or "TREND",
+                "confidence_pct": c.get("confidence_pct"),
+                "reason": str(c.get("reason") or "")[:160],
+            }
         cls._last_cycle_status[user_id] = {
             "status": status,
             "message": message,
             "symbol": symbol,
+            "next_action": next_action or "",
+            "next_pick": next_pick,
             "updated_at": now_ist.strftime("%H:%M:%S IST"),
         }
 
     @classmethod
     def get_live_status(cls, user_id: int) -> Optional[Dict[str, Any]]:
-        return cls._last_cycle_status.get(user_id)
+        st = cls._last_cycle_status.get(user_id)
+        if not st:
+            return None
+        out = dict(st)
+        if not out.get("next_pick") and cls._prescan_cache and (_time.time() - cls._prescan_ts) < 300.0:
+            c = cls._prescan_cache
+            out["next_pick"] = {
+                "symbol": c.get("recommended_symbol"),
+                "strategy": c.get("entry_strategy") or "TREND",
+                "confidence_pct": c.get("confidence_pct"),
+                "reason": str(c.get("reason") or "")[:160],
+            }
+        return out
 
     @classmethod
     def set_position_hold(cls, position_id: int, minutes: int = 5, extend: bool = False) -> Dict[str, Any]:
@@ -2393,7 +2423,12 @@ class OptionsEngine:
         if not best:
             ban_note = f" | Banned: {', '.join(sorted(same_day_banned)[:4])}" if same_day_banned else ""
             dir_note = f" | Paused dir: {', '.join(sorted(excluded_option_types))}" if excluded_option_types else ""
-            cls._set_live_status(user_id, "NO_SETUP", f"Scanning live NFO setups — waiting for clean entry{dir_note}{ban_note}")
+            cls._set_live_status(
+                user_id,
+                "NO_SETUP",
+                f"Scanning live NFO setups — waiting for clean entry{dir_note}{ban_note}",
+                next_action="Will auto-buy the best setup passing >=78% primary / >=72% fallback + Hard Falling-Knife Shield.",
+            )
             return {"status": "NO_SETUP", "exits": exits}
 
         expiry_date, _ = cls.get_upcoming_expiry()

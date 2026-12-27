@@ -868,41 +868,77 @@ export const OptionsDeskView: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="bg-slate-900/80 border border-indigo-500/30 rounded-2xl p-4 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold rounded-lg font-mono">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              🟢 {t('లైవ్ పొజిషన్ మానిటర్', 'LIVE GUARDIAN MONITOR')}
-            </span>
-            <div>
-              <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                {t('స్టాండ్‌బై మోడ్: ఓపెన్ రిస్క్ లేదు (0 కాంట్రాక్ట్‌లు)', 'Standby Mode: Zero Open Risk (0 Contracts Active)')}
-              </div>
-              <div className="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
-                {portfolio?.autopilot_live_status ? (
-                  <>
+        <div className="bg-slate-900/80 border border-indigo-500/30 rounded-2xl p-4 shadow-lg space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold rounded-lg font-mono shrink-0">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                🟢 {t('లైవ్ AI మానిటర్', 'LIVE AI SCANNER')}
+              </span>
+              <div>
+                <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
+                  {t('స్టాండ్‌బై: ఓపెన్ రిస్క్ లేదు (0 పొజిషన్లు)', 'Standby Mode: Zero Open Risk (0 Active Positions)')}
+                  {portfolio?.autopilot_live_status?.status && (
                     <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-mono text-[10px] font-bold">
                       {portfolio.autopilot_live_status.status}
                     </span>
-                    <span className="text-slate-200 font-medium">{portfolio.autopilot_live_status.message}</span>
-                    <span className="text-slate-500 font-mono text-[10px]">({portfolio.autopilot_live_status.updated_at})</span>
-                  </>
-                ) : (
-                  <span>
-                    {t(
-                      'AI స్కానర్ నిరంతరం పర్యవేక్షిస్తోంది • మంచి setup రాగానే లైవ్ మానిటరింగ్ ఆటోమేటిక్‌గా మొదలవుతుంది',
-                      'AI actively scanning live NFO options • Live monitoring activates immediately when a clean setup triggers'
-                    )}
-                  </span>
-                )}
+                  )}
+                </div>
+                <div className="text-[11px] text-slate-300 mt-0.5">
+                  {portfolio?.autopilot_live_status ? (
+                    <>
+                      <span>{portfolio.autopilot_live_status.message}</span>
+                      <span className="text-slate-500 font-mono text-[10px] ml-1.5">({portfolio.autopilot_live_status.updated_at})</span>
+                    </>
+                  ) : (
+                    t(
+                      'AI స్కానర్ నిరంతరం లైవ్ NFO ఆప్షన్లను పర్యవేక్షిస్తోంది • మంచి setup రాగానే ఆటోమేటిక్‌గా కొంటుంది',
+                      'AI actively scanning live NFO options • Will auto-enter once a clean setup passes all safety shields'
+                    )
+                  )}
+                </div>
               </div>
             </div>
+            <div className="flex items-center gap-2 text-xs shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handleSelectDeskTab('thinking')}
+                className="px-2.5 py-1 bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/50 text-indigo-200 rounded-lg text-[11px] font-bold cursor-pointer transition"
+              >
+                🧠 {t('ఏఐ ఆలోచన', 'AI Thinking')}
+              </button>
+              <span className="px-2.5 py-1 bg-slate-950/70 border border-slate-800 text-slate-300 rounded-lg text-[11px] font-mono">
+                🛡️ {t('-8% SL • 14:55 / 15:10 EOD', '-8% SL • 14:55 / 15:10 EOD')}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-xs shrink-0">
-            <span className="px-2.5 py-1 bg-slate-950/70 border border-slate-800 text-slate-300 rounded-lg text-[11px] font-mono">
-              🛡️ {t('రక్షణ: -8% SL • 14:55 / 15:10 EOD', 'Guard: -8% Hard SL • 14:55 Entry / 15:10 EOD')}
-            </span>
-          </div>
+
+          {(portfolio?.autopilot_live_status?.next_pick || portfolio?.autopilot_live_status?.next_action) && (
+            <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+              {portfolio.autopilot_live_status.next_pick ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-amber-300 font-bold">{t('👀 తదుపరి చూస్తున్న ఆప్షన్:', '👀 Next Best Pick:')}</span>
+                  <span className="font-mono font-bold text-white">{portfolio.autopilot_live_status.next_pick.symbol}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono text-[10px]">
+                    {portfolio.autopilot_live_status.next_pick.strategy}
+                  </span>
+                  {typeof portfolio.autopilot_live_status.next_pick.confidence_pct === 'number' && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">
+                      {portfolio.autopilot_live_status.next_pick.confidence_pct.toFixed(0)}% conf
+                    </span>
+                  )}
+                  {portfolio.autopilot_live_status.next_pick.reason && (
+                    <span className="text-slate-400">• {portfolio.autopilot_live_status.next_pick.reason}</span>
+                  )}
+                </div>
+              ) : (
+                <span className="text-slate-300">
+                  <strong className="text-cyan-300">{t('తదుపరి చర్య:', 'Next Action:')}</strong>{' '}
+                  {portfolio.autopilot_live_status.next_action}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
 
