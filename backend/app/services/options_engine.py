@@ -2420,18 +2420,15 @@ class OptionsEngine:
             )
         }
         excluded_underlyings = {t.underlying.upper() for t in recent_exits if t.underlying} | same_day_banned
-        # Direction-Flip Shield: if a losing exit (SL/TIME_DECAY) happened in the last 15m,
-        # pause ONLY that failing direction (CE or PE) so the system flips with the market instead of repeating losses.
+        # Direction-Flip Shield: pause a direction (CE or PE) for 15m ONLY on a real STOP_LOSS_HIT
+        # (a small TIME_DECAY_EXIT already cools down that specific symbol for 45m — don't freeze the whole winning direction!)
         excluded_option_types = {
             str(t.option_type).upper()
             for t in today_trades
             if t.option_type
             and t.exit_time
             and (now_utc - t.exit_time).total_seconds() < 900
-            and (
-                "STOP_LOSS" in str(t.exit_reason or "")
-                or (str(t.exit_reason or "") == "TIME_DECAY_EXIT" and float(t.realized_pnl or 0.0) < 0)
-            )
+            and "STOP_LOSS" in str(t.exit_reason or "")
         }
 
         # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately with AI learning adjustments
