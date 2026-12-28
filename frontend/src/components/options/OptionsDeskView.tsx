@@ -849,7 +849,7 @@ export const OptionsDeskView: React.FC = () => {
             <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
               <div className="text-slate-400">{t('ప్రస్తుత ప్రీమియం (LTP)', 'Current LTP')}</div>
               <div className="text-white font-mono font-bold text-sm mt-0.5">₹{activePosition.current_premium.toFixed(2)}</div>
-              <div className="text-[11px] text-emerald-400">{t('బ్లాక్-స్కోల్స్ లైవ్ ధర', 'Live Pricing')}</div>
+              <div className="text-[11px] text-emerald-400">{t('Angel One లైవ్ ధర', 'Live NFO Pricing')}</div>
             </div>
 
             <div className="bg-slate-950/60 p-3 rounded-xl border border-rose-900/40">
@@ -866,6 +866,78 @@ export const OptionsDeskView: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Visual Risk:Reward Progress Bar (Exact Real-Time Rupee Math) */}
+          {(() => {
+            const sl = activePosition.stop_loss_premium;
+            const entry = activePosition.entry_premium;
+            const ltp = activePosition.current_premium;
+            const target = activePosition.target_premium;
+            const floor = Number((entry * 1.04).toFixed(2));
+            const trailSl = activePosition.trailing_stop_premium;
+            const span = Math.max(target - sl, 0.01);
+            const pctPos = (v: number) => Math.max(0, Math.min(100, ((v - sl) / span) * 100));
+            const ltpPos = pctPos(ltp);
+            const entryPos = pctPos(entry);
+            const floorPos = pctPos(floor);
+            const qty = activePosition.quantity;
+            const distToSlRs = (ltp - sl) * qty;
+            const distToTargetRs = (target - ltp) * qty;
+            const isGreen = ltp >= entry;
+            return (
+              <div className="mt-4 pt-3 border-t border-slate-800/70 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="text-rose-400">
+                    SL ₹{sl.toFixed(2)}{' '}
+                    <span className="text-slate-500">({distToSlRs >= 0 ? `+₹${distToSlRs.toFixed(0)} cushion` : `-₹${Math.abs(distToSlRs).toFixed(0)} past`})</span>
+                  </span>
+                  <span className={`font-bold ${isGreen ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    LTP ₹{ltp.toFixed(2)} {activePosition.trailing_activated ? `• Lock ₹${trailSl.toFixed(2)}` : ''}
+                  </span>
+                  <span className="text-emerald-400">
+                    T1 ₹{target.toFixed(2)}{' '}
+                    <span className="text-slate-500">({distToTargetRs >= 0 ? `+₹${distToTargetRs.toFixed(0)} left` : 'HIT'})</span>
+                  </span>
+                </div>
+                <div className="relative h-2.5 w-full rounded-full bg-slate-950 border border-slate-800 overflow-visible">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${ltpPos}%`,
+                      background: isGreen
+                        ? 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
+                        : 'linear-gradient(90deg, #f43f5e 0%, #fb7185 100%)',
+                    }}
+                  />
+                  {/* Entry marker */}
+                  <div
+                    title={`Entry ₹${entry.toFixed(2)}`}
+                    className="absolute top-[-3px] h-4 w-0.5 bg-slate-300/90"
+                    style={{ left: `${entryPos}%` }}
+                  />
+                  {/* Profit Floor (+4%) marker */}
+                  <div
+                    title={`Profit Floor ₹${floor.toFixed(2)} (+4.0%)`}
+                    className="absolute top-[-3px] h-4 w-0.5 bg-amber-400/90"
+                    style={{ left: `${floorPos}%` }}
+                  />
+                  {/* Live LTP dot */}
+                  <div
+                    className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 border-white shadow-lg transition-all duration-300 ${
+                      isGreen ? 'bg-emerald-400 shadow-emerald-500/50' : 'bg-rose-400 shadow-rose-500/50'
+                    }`}
+                    style={{ left: `${ltpPos}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono">
+                  <span>{t('SL (-8%)', 'Hard SL (-8%)')}</span>
+                  <span>{t('ఎంట్రీ', 'Entry')} ₹{entry.toFixed(2)}</span>
+                  <span className="text-amber-300/90">{t('ఫ్లోర్ (+4%)', 'Floor (+4%)')} ₹{floor.toFixed(2)}</span>
+                  <span>{t('టార్గెట్ (+18%)', 'Target (+18%)')}</span>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ) : (
         <div className="bg-slate-900/80 border border-indigo-500/30 rounded-2xl p-4 shadow-lg space-y-2.5">
@@ -1524,8 +1596,64 @@ export const OptionsDeskView: React.FC = () => {
         const filteredGross = filteredNet + filteredFees;
         const todayYmd = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
+        // Smart P&L Calendar Heatmap (exact IST date aggregation — click any day to filter)
+        const dailyMap: Record<string, { ymd: string; pnl: number; count: number; wins: number }> = {};
+        for (const tr of portfolio.recent_trades) {
+          const ymd = getIstYmd(tr.exit_time);
+          if (!ymd) continue;
+          if (!dailyMap[ymd]) dailyMap[ymd] = { ymd, pnl: 0, count: 0, wins: 0 };
+          dailyMap[ymd].pnl = Number((dailyMap[ymd].pnl + (tr.realized_pnl || 0)).toFixed(2));
+          dailyMap[ymd].count += 1;
+          if ((tr.realized_pnl || 0) > 0) dailyMap[ymd].wins += 1;
+        }
+        const heatmapDays = Object.values(dailyMap).sort((a, b) => a.ymd.localeCompare(b.ymd)).slice(-14);
+
         return (
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg space-y-3">
+          {heatmapDays.length > 0 && (
+            <div className="pb-2.5 border-b border-slate-800/80 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-slate-300">
+                  {t('📅 రోజువారీ P&L క్యాలెండర్ (ఫిల్టర్ చేయడానికి రోజు క్లిక్ చేయండి)', '📅 Daily P&L Heatmap (Click any day to filter)')}
+                </span>
+                {tradeDateFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setTradeDateFilter('')}
+                    className="text-cyan-300 hover:text-cyan-200 font-bold cursor-pointer"
+                  >
+                    {t('క్లియర్', 'Clear')} ({tradeDateFilter})
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {heatmapDays.map((d) => {
+                  const selected = tradeDateFilter === d.ymd;
+                  const win = d.pnl >= 0;
+                  const shortDate = d.ymd.slice(5);
+                  return (
+                    <button
+                      key={d.ymd}
+                      type="button"
+                      onClick={() => setTradeDateFilter(selected ? '' : d.ymd)}
+                      className={`shrink-0 px-2.5 py-1.5 rounded-xl border text-left font-mono transition cursor-pointer ${
+                        selected
+                          ? 'ring-2 ring-cyan-400 border-cyan-400 bg-slate-800'
+                          : win
+                          ? 'bg-emerald-500/15 border-emerald-500/40 hover:bg-emerald-500/25'
+                          : 'bg-rose-500/15 border-rose-500/40 hover:bg-rose-500/25'
+                      }`}
+                    >
+                      <div className="text-[10px] text-slate-300">{shortDate} • {d.count}t</div>
+                      <div className={`text-[11px] font-bold ${win ? 'text-emerald-300' : 'text-rose-300'}`}>
+                        {win ? '+' : ''}₹{Math.round(d.pnl)}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {/* Search & Filter Toolbar (Symbol, Date, Profit / Loss) */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
             <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
@@ -1923,6 +2051,28 @@ export const OptionsDeskView: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Floating Live Mini-Ticker Pill (Exact Live Money Always Visible Across All Tabs) */}
+      {activePosition && (
+        <div className="fixed bottom-16 sm:bottom-5 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-slate-950/95 backdrop-blur-md border border-slate-700/80 shadow-2xl flex items-center gap-3 text-xs whitespace-nowrap">
+          <span className={`w-2 h-2 rounded-full animate-pulse ${activePosition.unrealized_pnl >= 0 ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+          <span className="font-mono font-bold text-white">{activePosition.symbol}</span>
+          <span className="font-mono text-slate-300">₹{activePosition.current_premium.toFixed(2)}</span>
+          <span className={`font-mono font-black ${activePosition.unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+            {activePosition.unrealized_pnl >= 0 ? '+' : ''}₹{activePosition.unrealized_pnl.toFixed(2)}{' '}
+            <span className="font-normal text-[11px]">
+              ({activePosition.unrealized_pnl_pct >= 0 ? '+' : ''}{activePosition.unrealized_pnl_pct.toFixed(1)}%)
+            </span>
+          </span>
+          <button
+            type="button"
+            disabled={actionLoading}
+            onClick={() => handleSquareOff(activePosition.id)}
+            className="px-2.5 py-1 rounded-full bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer transition"
+          >
+            {t('Exit', 'Exit')}
+          </button>
         </div>
       )}
       </div>
