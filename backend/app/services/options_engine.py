@@ -423,17 +423,19 @@ class OptionsEngine:
         Dispatches deduplicated single-icon ⚠️ alerts to Telegram (30m cooldown per issue key).
         """
         now_t = _time.time()
-        if not force and (now_t - cls._watchdog_last_run.get(user_id, 0.0)) < 300.0:
+        if not force and (now_t - cls._watchdog_last_run.get(user_id, 0.0)) < 180.0:
             return {"status": "SKIPPED_INTERVAL", "issues": []}
+        now_ist = to_ist_datetime(datetime.utcnow())
+        in_market = (now_ist.weekday() < 5) and (
+            (now_ist.hour == 9 and now_ist.minute >= 15)
+            or (10 <= now_ist.hour <= 14)
+            or (now_ist.hour == 15 and now_ist.minute <= 15)
+        )
+        if not force and not in_market:
+            return {"status": "MARKET_CLOSED", "issues": []}
         cls._watchdog_last_run[user_id] = now_t
 
         issues: List[Dict[str, str]] = []
-        now_ist = to_ist_datetime(datetime.utcnow())
-        in_market = (now_ist.weekday() < 5) and (
-            (now_ist.hour == 9 and now_ist.minute >= 20)
-            or (10 <= now_ist.hour <= 14)
-            or (now_ist.hour == 15 and now_ist.minute <= 5)
-        )
 
         # 1. Duplicate open positions check
         portfolio = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == user_id).first()
