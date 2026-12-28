@@ -394,6 +394,7 @@ class OptionsEngine:
         message: str,
         symbol: Optional[str] = None,
         next_action: Optional[str] = None,
+        resume_at: Optional[str] = None,
     ) -> None:
         now_ist = to_ist_datetime(datetime.utcnow())
         next_pick = None
@@ -410,6 +411,7 @@ class OptionsEngine:
             "message": message,
             "symbol": symbol,
             "next_action": next_action or "",
+            "resume_at": resume_at,
             "next_pick": next_pick,
             "updated_at": now_ist.strftime("%H:%M:%S IST"),
         }
@@ -2515,11 +2517,13 @@ class OptionsEngine:
             secs_since_second_sl = (now_utc - today_trades[0].exit_time).total_seconds()
             if secs_since_second_sl < 1800:  # 30-minute choppy-market cooldown
                 rem_mins = max(1, int((1800 - secs_since_second_sl) // 60))
+                resume_iso = (today_trades[0].exit_time + timedelta(seconds=1800)).isoformat() + "Z"
                 msg = f"2 consecutive Stop-Losses — pausing {rem_mins}m to avoid choppy whipsaws."
-                cls._set_live_status(user_id, "CHOPPY_MARKET_PAUSE", msg)
+                cls._set_live_status(user_id, "CHOPPY_MARKET_PAUSE", msg, resume_at=resume_iso)
                 return {
                     "status": "CHOPPY_MARKET_PAUSE",
                     "reason": msg,
+                    "resume_at": resume_iso,
                     "exits": exits,
                 }
 
@@ -2546,11 +2550,13 @@ class OptionsEngine:
             if secs_since_exit < required_cooldown:
                 cls._refresh_prescan_bg(max_lot_cost=max_affordable)
                 remaining = int(required_cooldown - secs_since_exit)
+                resume_iso = (latest_exit.exit_time + timedelta(seconds=required_cooldown)).isoformat() + "Z"
                 msg = f"Cooldown after {latest_exit.symbol} ({latest_exit.exit_reason}) — {remaining}s left before next scan."
-                cls._set_live_status(user_id, "COOLDOWN", msg, latest_exit.symbol)
+                cls._set_live_status(user_id, "COOLDOWN", msg, latest_exit.symbol, resume_at=resume_iso)
                 return {
                     "status": "COOLDOWN",
                     "reason": f"Post-exit cooldown active after {latest_exit.symbol} ({latest_exit.exit_reason}); {remaining}s remaining",
+                    "resume_at": resume_iso,
                     "exits": exits,
                 }
 

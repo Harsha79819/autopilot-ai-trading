@@ -414,10 +414,11 @@ export const OptionsDeskView: React.FC = () => {
 
   useEffect(() => {
     const heldPos = (portfolio?.open_positions || []).find((p) => p.hold_until);
-    if (!heldPos?.hold_until) return;
+    const resumeAt = portfolio?.autopilot_live_status?.resume_at;
+    if (!heldPos?.hold_until && !resumeAt) return;
     const timer = window.setInterval(() => setHoldNowTs(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [portfolio?.open_positions]);
+  }, [portfolio?.open_positions, portfolio?.autopilot_live_status?.resume_at]);
 
   const handleToggleHold = async (positionId: number, currentlyHeld: boolean, addOneMin: boolean = false) => {
     setHoldLoading(true);
@@ -955,6 +956,19 @@ export const OptionsDeskView: React.FC = () => {
                       {portfolio.autopilot_live_status.status}
                     </span>
                   )}
+                  {(() => {
+                    const ra = portfolio?.autopilot_live_status?.resume_at;
+                    if (!ra) return null;
+                    const remSecs = Math.max(0, Math.ceil((new Date(ra).getTime() - holdNowTs) / 1000));
+                    if (remSecs <= 0) return null;
+                    const mm = Math.floor(remSecs / 60);
+                    const ss = String(remSecs % 60).padStart(2, '0');
+                    return (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-mono text-[10px] font-bold animate-pulse">
+                        ⏳ {t('మళ్ళీ స్టార్ట్:', 'Resumes in')} {mm}:{ss}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <div className="text-[11px] text-slate-300 mt-0.5">
                   {portfolio?.autopilot_live_status ? (

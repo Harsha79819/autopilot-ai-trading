@@ -461,6 +461,7 @@ export interface OptionsPortfolio {
     message: string;
     symbol?: string | null;
     next_action?: string;
+    resume_at?: string | null;
     next_pick?: {
       symbol?: string;
       strategy?: string;
