@@ -2365,11 +2365,14 @@ class OptionsEngine:
                     "exits": exits,
                 }
 
-        # Block recently exited stocks (30m) AND ban any underlying that already lost via SL/TIME_DECAY today
+        # Block recently exited stocks (30m) AND rest any underlying that lost via SL/TIME_DECAY for 45m
+        # (instead of permanently banning top liquid movers like NIFTY/FINNIFTY/TCS for the whole day)
         same_day_banned = {
             t.underlying.upper()
             for t in today_trades
             if t.underlying
+            and t.exit_time
+            and (now_utc - t.exit_time).total_seconds() < 2700
             and (
                 "STOP_LOSS" in str(t.exit_reason or "")
                 or (str(t.exit_reason or "") == "TIME_DECAY_EXIT" and float(t.realized_pnl or 0.0) < 0)
