@@ -3917,12 +3917,13 @@ class OptionsEngine:
         spot_span = max(spot_day_high - spot_day_low, 0.01)
         spot_range_pct = round(max(0.0, min(100.0, ((spot_cur - spot_day_low) / spot_span) * 100.0)), 1)
 
-        ce_cur = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "CE")
+        # Prefer real Angel One LIVE_NFO option LTP so chart CURRENT PRICE matches open position Current LTP!
+        ce_cur, _ce_src = cls.get_option_premium(sym, chart_strike, "CE", spot, t_years, iv_base)
         ce_day_open = round(candles_out[0]["ce_open"], 2) if candles_out else ce_cur
         ce_day_low = round(min([c["ce_low"] for c in candles_out] + [ce_cur]), 2)
         ce_day_high = round(max([c["ce_high"] for c in candles_out] + [ce_cur]), 2)
 
-        pe_cur = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "PE")
+        pe_cur, _pe_src = cls.get_option_premium(sym, chart_strike, "PE", spot, t_years, iv_base)
         pe_day_open = round(candles_out[0]["pe_open"], 2) if candles_out else pe_cur
         pe_day_low = round(min([c["pe_low"] for c in candles_out] + [pe_cur]), 2)
         pe_day_high = round(max([c["pe_high"] for c in candles_out] + [pe_cur]), 2)
