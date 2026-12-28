@@ -3932,13 +3932,39 @@ class OptionsEngine:
         spot_span = max(spot_day_high - spot_day_low, 0.01)
         spot_range_pct = round(max(0.0, min(100.0, ((spot_cur - spot_day_low) / spot_span) * 100.0)), 1)
 
-        # Prefer real Angel One LIVE_NFO option LTP so chart CURRENT PRICE matches open position Current LTP!
-        ce_cur, _ce_src = cls.get_option_premium(sym, chart_strike, "CE", spot, t_years, iv_base)
+        # Prefer real Angel One LIVE_NFO option LTP so chart CURRENT PRICE AND candles match open position Current LTP!
+        ce_cur, ce_src = cls.get_option_premium(sym, chart_strike, "CE", spot, t_years, iv_base)
+        pe_cur, pe_src = cls.get_option_premium(sym, chart_strike, "PE", spot, t_years, iv_base)
+
+        # Anchor theoretical BS intraday candle curve onto real LIVE_NFO LTP so every candle
+        # (including last close, day_open, day_low, day_high) aligns accurately with live exchange price.
+        if candles_out:
+            last_c = candles_out[-1]
+            if ce_src == "LIVE_NFO" and float(last_c.get("ce_close") or 0.0) > 0:
+                ce_ratio = ce_cur / float(last_c["ce_close"])
+                for row in candles_out:
+                    row["ce_open"] = round(float(row["ce_open"]) * ce_ratio, 2)
+                    row["ce_high"] = round(float(row["ce_high"]) * ce_ratio, 2)
+                    row["ce_low"] = round(float(row["ce_low"]) * ce_ratio, 2)
+                    row["ce_close"] = round(float(row["ce_close"]) * ce_ratio, 2)
+                last_c["ce_close"] = ce_cur
+                last_c["ce_high"] = max(last_c["ce_high"], ce_cur)
+                last_c["ce_low"] = min(last_c["ce_low"], ce_cur)
+            if pe_src == "LIVE_NFO" and float(last_c.get("pe_close") or 0.0) > 0:
+                pe_ratio = pe_cur / float(last_c["pe_close"])
+                for row in candles_out:
+                    row["pe_open"] = round(float(row["pe_open"]) * pe_ratio, 2)
+                    row["pe_high"] = round(float(row["pe_high"]) * pe_ratio, 2)
+                    row["pe_low"] = round(float(row["pe_low"]) * pe_ratio, 2)
+                    row["pe_close"] = round(float(row["pe_close"]) * pe_ratio, 2)
+                last_c["pe_close"] = pe_cur
+                last_c["pe_high"] = max(last_c["pe_high"], pe_cur)
+                last_c["pe_low"] = min(last_c["pe_low"], pe_cur)
+
         ce_day_open = round(candles_out[0]["ce_open"], 2) if candles_out else ce_cur
         ce_day_low = round(min([c["ce_low"] for c in candles_out] + [ce_cur]), 2)
         ce_day_high = round(max([c["ce_high"] for c in candles_out] + [ce_cur]), 2)
 
-        pe_cur, _pe_src = cls.get_option_premium(sym, chart_strike, "PE", spot, t_years, iv_base)
         pe_day_open = round(candles_out[0]["pe_open"], 2) if candles_out else pe_cur
         pe_day_low = round(min([c["pe_low"] for c in candles_out] + [pe_cur]), 2)
         pe_day_high = round(max([c["pe_high"] for c in candles_out] + [pe_cur]), 2)
