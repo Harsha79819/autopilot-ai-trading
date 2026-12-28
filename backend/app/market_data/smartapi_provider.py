@@ -684,7 +684,7 @@ class AngelOneSmartApiProvider(MarketDataProvider):
                 "X-PrivateKey": self._api_key,
                 "Authorization": f"Bearer {self._jwt_token}",
             }
-            payload = {"mode": "LTP", "exchangeTokens": {"NFO": [token]}}
+            payload = {"mode": "FULL", "exchangeTokens": {"NFO": [token]}}
             resp = httpx.post(
                 f"{self.BASE_URL}/rest/secure/angelbroking/market/v1/quote",
                 headers=headers,
@@ -694,16 +694,43 @@ class AngelOneSmartApiProvider(MarketDataProvider):
             data = resp.json()
             fetched = (data.get("data") or {}).get("fetched") or []
             if data.get("status") is True and fetched:
-                ltp = round(float(fetched[0].get("ltp") or 0.0), 2)
+                item = fetched[0]
+                ltp = round(float(item.get("ltp") or 0.0), 2)
                 if ltp > 0:
+                    if not hasattr(self, "_nfo_meta_cache"):
+                        self._nfo_meta_cache: Dict[str, tuple] = {}
+                    vol = int(float(item.get("tradeVolume") or 0))
+                    oi = int(float(item.get("opnInterest") or 0))
                     with self._nfo_lock:
                         self._nfo_ltp_cache[cache_key] = (now_t, ltp)
+                        self._nfo_meta_cache[cache_key] = (now_t, ltp, vol, oi)
                     return ltp
         except Exception as exc:
-            logger.debug(f"SmartAPI NFO LTP fetch failed for {underlying} {strike_price}{option_type}: {exc}")
+            logger.debug(f"SmartAPI NFO quote fetch failed for {underlying} {strike_price}{option_type}: {exc}")
         # Never drop back to fake Black-Scholes on a transient timeout/rate-limit if we have a recent real NFO LTP!
         if last_good and (now_t - last_good[0]) < 600.0:
             return last_good[1]
+        return None
+
+    def get_nfo_option_meta(
+        self,
+        underlying: str,
+        strike_price: float,
+        option_type: str,
+        expiry_date: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Return cached real Angel One NFO option LTP + volume + open interest (zero extra REST call if warm)."""
+        self._init_nfo_caches()
+        if not hasattr(self, "_nfo_meta_cache"):
+            self._nfo_meta_cache = {}
+        resolved = self._resolve_nfo_token(underlying, strike_price, option_type, expiry_date)
+        if not resolved:
+            return None
+        token, _ = resolved
+        with self._nfo_lock:
+            entry = self._nfo_meta_cache.get(token)
+        if entry:
+            return {"ltp": entry[1], "volume": entry[2], "oi": entry[3], "age_s": round(time.time() - entry[0], 1)}
         return None
 
     def get_nfo_status(self) -> Dict[str, Any]:

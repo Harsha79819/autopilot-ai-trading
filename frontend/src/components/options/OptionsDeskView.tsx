@@ -411,6 +411,7 @@ export const OptionsDeskView: React.FC = () => {
 
   const [holdNowTs, setHoldNowTs] = useState<number>(() => Date.now());
   const [holdLoading, setHoldLoading] = useState<boolean>(false);
+  const [showAiLiveScreen, setShowAiLiveScreen] = useState<boolean>(false);
 
   useEffect(() => {
     const heldPos = (portfolio?.open_positions || []).find((p) => p.hold_until);
@@ -988,6 +989,17 @@ export const OptionsDeskView: React.FC = () => {
             <div className="flex items-center gap-2 text-xs shrink-0 flex-wrap">
               <button
                 type="button"
+                onClick={() => setShowAiLiveScreen((prev) => !prev)}
+                className={`px-2.5 py-1 border rounded-lg text-[11px] font-bold cursor-pointer transition ${
+                  showAiLiveScreen
+                    ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-100'
+                    : 'bg-slate-950/70 hover:bg-slate-800 border-slate-700 text-cyan-200'
+                }`}
+              >
+                {showAiLiveScreen ? t('▲ AI స్క్రీన్ దాచు', '▲ Hide AI Screen') : t('▼ AI లైవ్ స్క్రీన్', '▼ AI Live Screen')}
+              </button>
+              <button
+                type="button"
                 onClick={() => handleSelectDeskTab('thinking')}
                 className="px-2.5 py-1 bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/50 text-indigo-200 rounded-lg text-[11px] font-bold cursor-pointer transition"
               >
@@ -998,6 +1010,52 @@ export const OptionsDeskView: React.FC = () => {
               </span>
             </div>
           </div>
+
+          {showAiLiveScreen && (
+            <div className="bg-slate-950/85 border border-cyan-500/30 rounded-xl p-3 space-y-2.5 text-[11px]">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="font-bold text-cyan-300">
+                  {t('⚡ AI లైవ్ డెసిషన్ ఇంజిన్ (ప్రస్తుతం వాడుతున్న ఫీచర్లు)', '⚡ AI Live Decision Engine (Active Signals & Guards)')}
+                </span>
+                {typeof portfolio?.autopilot_live_status?.vix_value === 'number' && (
+                  <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold border ${
+                    portfolio.autopilot_live_status.vix_value >= 18
+                      ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                  }`}>
+                    India VIX: {portfolio.autopilot_live_status.vix_value.toFixed(2)} {portfolio.autopilot_live_status.vix_value >= 18 ? '(Reduced 30%)' : '(Normal)'}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(portfolio?.autopilot_live_status?.active_features || [
+                  'LIVE_NFO',
+                  'MTF_5M_15M',
+                  'VOLUME_OI',
+                  'VIX_SIZING',
+                  'SMC_ORDER_BLOCK',
+                  'FALLING_KNIFE_SHIELD',
+                  'SL_8PCT_TRAIL_2PCT',
+                  'WATCHDOG_3M',
+                ]).map((feat) => (
+                  <span
+                    key={feat}
+                    className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 font-mono text-[10px]"
+                  >
+                    ● {feat}
+                  </span>
+                ))}
+              </div>
+              <div className="text-slate-300">
+                <strong className="text-white">{t('ప్రస్తుత స్థితి:', 'Current State:')}</strong>{' '}
+                {portfolio?.autopilot_live_status?.message || t('మార్కెట్ స్కాన్ చేస్తోంది...', 'Scanning market setups...')}
+              </div>
+              <div className="text-slate-400">
+                <strong className="text-cyan-300">{t('తదుపరి చర్య:', 'What AI Does Next:')}</strong>{' '}
+                {portfolio?.autopilot_live_status?.next_action || t('MTF 5m+15m + Order Block + Volume/OI అన్నీ మ్యాచ్ అయిన బెస్ట్ ఆప్షన్ ని ఆటోమేటిక్‌గా తీసుకుంటుంది.', 'Auto-selects the highest-scoring option matching MTF 5m+15m, Order Block, Volume/OI & Falling-Knife Shield.')}
+              </div>
+            </div>
+          )}
 
           {(portfolio?.autopilot_live_status?.next_pick || portfolio?.autopilot_live_status?.next_action) && (
             <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">

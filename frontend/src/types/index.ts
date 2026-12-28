@@ -462,6 +462,8 @@ export interface OptionsPortfolio {
     symbol?: string | null;
     next_action?: string;
     resume_at?: string | null;
+    vix_value?: number | null;
+    active_features?: string[];
     next_pick?: {
       symbol?: string;
       strategy?: string;

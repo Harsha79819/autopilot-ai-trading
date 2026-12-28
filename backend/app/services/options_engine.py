@@ -413,8 +413,93 @@ class OptionsEngine:
             "next_action": next_action or "",
             "resume_at": resume_at,
             "next_pick": next_pick,
+            "vix_value": getattr(cls, "_india_vix_cache", (0.0, None))[1],
+            "active_features": [
+                "LIVE_NFO",
+                "MTF_5M_15M",
+                "VOLUME_OI",
+                "VIX_SIZING",
+                "SMC_ORDER_BLOCK",
+                "FALLING_KNIFE_SHIELD",
+                "SL_8PCT_TRAIL_2PCT",
+                "WATCHDOG_3M",
+            ],
             "updated_at": now_ist.strftime("%H:%M:%S IST"),
         }
+
+    @classmethod
+    def get_india_vix(cls) -> Optional[float]:
+        """Fetch India VIX with a 5-minute cache for adaptive volatility sizing (never crashes)."""
+        now_t = _time.time()
+        cached = getattr(cls, "_india_vix_cache", (0.0, None))
+        if (now_t - cached[0]) < 300.0 and cached[1] is not None:
+            return cached[1]
+        try:
+            import urllib.request as _ureq
+            import json as _j
+            url = "https://query1.finance.yahoo.com/v8/finance/chart/%5EINDIAVIX?interval=5m&range=1d"
+            req = _ureq.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with _ureq.urlopen(req, timeout=3.0) as resp:
+                data = _j.loads(resp.read().decode("utf-8"))
+                meta = (((data.get("chart") or {}).get("result") or [{}])[0]).get("meta") or {}
+                v = meta.get("regularMarketPrice")
+                if v and float(v) > 0:
+                    val = round(float(v), 2)
+                    cls._india_vix_cache = (now_t, val)
+                    return val
+        except Exception:
+            pass
+        cls._india_vix_cache = (now_t, cached[1])
+        return cached[1]
+
+    @classmethod
+    def _check_mtf_15m_alignment(cls, sym: str, opt_type: str) -> tuple:
+        """
+        Smart 5m + 15m Multi-Timeframe Confirmation.
+        Returns (score_delta: float, note: str). Never crashes if 15m candles are unavailable.
+        """
+        try:
+            c15 = market_provider.get_historical_candles(sym, timeframe="15m", limit=12)
+            if not c15 or len(c15) < 4:
+                return 0.0, ""
+            last_close = float(c15[-1].close)
+            prev_close = float(c15[-4].close)
+            if prev_close <= 0:
+                return 0.0, ""
+            chg = (last_close - prev_close) / prev_close
+            if opt_type == "CE":
+                if chg > 0.0015:
+                    return 6.0, " • MTF 15m↑"
+                if chg < -0.0025:
+                    return -6.0, " • MTF 15m↓ oppose"
+            elif opt_type == "PE":
+                if chg < -0.0015:
+                    return 6.0, " • MTF 15m↓"
+                if chg > 0.0025:
+                    return -6.0, " • MTF 15m↑ oppose"
+        except Exception:
+            pass
+        return 0.0, ""
+
+    @classmethod
+    def _check_volume_oi_bonus(cls, sym: str, strike_price: float, opt_type: str) -> tuple:
+        """Read cached real Angel One NFO option volume & open interest (zero extra REST call)."""
+        try:
+            meta_fn = getattr(market_provider, "get_nfo_option_meta", None)
+            if not callable(meta_fn):
+                return 0.0, ""
+            meta = meta_fn(sym, strike_price, opt_type)
+            if not meta:
+                return 0.0, ""
+            vol = int(meta.get("volume") or 0)
+            oi = int(meta.get("oi") or 0)
+            if vol >= 50000 or oi >= 100000:
+                return 5.0, f" • Active OI/Vol ({vol//1000}k)"
+            if 0 < vol < 2000 and 0 < oi < 5000:
+                return -4.0, " • Thin Vol/OI"
+        except Exception:
+            pass
+        return 0.0, ""
 
     @classmethod
     def run_sentinel_watchdog(cls, db: Session, user_id: int, force: bool = False) -> Dict[str, Any]:
@@ -2335,9 +2420,12 @@ class OptionsEngine:
                         )
                     else:
                         dip_bonus = (100.0 - range_pct) * 0.25 if range_pct <= 45.0 else 0.0
-                        ob_pts, ob_note = _ob_adjustment(str(signal["recommended_type"]).upper())
-                        entry_score = float(signal["confidence_pct"]) + dip_bonus + adj_pts + ob_pts
-                        enriched_reason = str(signal.get("reason") or "") + ob_note
+                        opt_t_a = str(signal["recommended_type"]).upper()
+                        ob_pts, ob_note = _ob_adjustment(opt_t_a)
+                        mtf_pts, mtf_note = cls._check_mtf_15m_alignment(sym, opt_t_a)
+                        voi_pts, voi_note = cls._check_volume_oi_bonus(sym, float(signal["recommended_strike"]), opt_t_a)
+                        entry_score = float(signal["confidence_pct"]) + dip_bonus + adj_pts + ob_pts + mtf_pts + voi_pts
+                        enriched_reason = str(signal.get("reason") or "") + ob_note + mtf_note + voi_note
                         if signal["confidence_pct"] >= 78.0:
                             if entry_score > highest_score:
                                 highest_score = entry_score
@@ -2398,7 +2486,9 @@ class OptionsEngine:
                         and dip_info.get("rise_chance_pct", 0.0) >= 62.0
                     ):
                         ob_pts_b, ob_note_b = _ob_adjustment(opt_type)
-                        dip_entry_score = dip_info["dip_score"] + 12.0 + adj_pts + ob_pts_b
+                        mtf_pts_b, mtf_note_b = cls._check_mtf_15m_alignment(sym, opt_type)
+                        voi_pts_b, voi_note_b = cls._check_volume_oi_bonus(sym, float(dip_info["strike_price"]), opt_type)
+                        dip_entry_score = dip_info["dip_score"] + 12.0 + adj_pts + ob_pts_b + mtf_pts_b + voi_pts_b
                         if dip_entry_score > highest_score:
                             highest_score = dip_entry_score
                             best_candidate = {
@@ -2410,7 +2500,7 @@ class OptionsEngine:
                                 "recommended_strike": dip_info["strike_price"],
                                 "recommended_type": opt_type,
                                 "recommended_symbol": dip_info["symbol"],
-                                "reason": f"Least-Price Dip Setup: {dip_info['reason']}{ob_note_b}",
+                                "reason": f"Least-Price Dip Setup: {dip_info['reason']}{ob_note_b}{mtf_note_b}{voi_note_b}",
                                 "order_block_aligned": ob_pts_b > 0,
                                 "dip_zone": dip_info["dip_zone"],
                                 "range_pct": dip_info["range_pct"],
@@ -2473,6 +2563,11 @@ class OptionsEngine:
         preset = cls._get_risk_preset(portfolio)
         raw_avail = max(portfolio.cash_balance - 25.0, 0.0)
         max_cap_pct = float(preset["max_capital_pct"])
+        # Adaptive India VIX Volatility Sizing: when VIX >= 18, automatically tighten max risk per trade to 30%
+        vix_now = cls.get_india_vix()
+        if vix_now is not None and vix_now >= 18.0:
+            max_cap_pct = min(max_cap_pct, 0.30)
+            logger.info(f"India VIX elevated ({vix_now}) — tightening max capital per trade to {max_cap_pct*100:.0f}%")
         if max_cap_pct < 1.0 and raw_avail > 3500.0:
             max_affordable = max(raw_avail * max_cap_pct, 3500.0)
         else:
