@@ -1289,6 +1289,21 @@ class OptionsEngine:
                 cfg["iv_base"],
                 expiry_date=pos.expiry_date,
             )
+            # Hard Price-Source Consistency Guard: NEVER mix LIVE_NFO and BLACK_SCHOLES on the same position!
+            # Prevents transient SmartAPI timeouts from substituting a theoretical BS price (e.g., ₹51.65 -> ₹109.35 +111% fake TARGET_HIT).
+            if not is_eod_squareoff_time:
+                try:
+                    import json as _src_json
+                    _entry_ctx = _src_json.loads(getattr(pos, "market_context", "") or "{}")
+                    _entry_src = str(_entry_ctx.get("price_source") or "").upper()
+                except Exception:
+                    _entry_src = ""
+                if _entry_src in ("LIVE_NFO", "BLACK_SCHOLES") and _price_src != _entry_src:
+                    logger.warning(
+                        f"Skipping mixed-source tick on {pos.symbol}: entry_src={_entry_src} vs tick_src={_price_src} "
+                        f"(tick ₹{cur_price:.2f} ignored, keeping last ₹{pos.current_premium:.2f})"
+                    )
+                    continue
 
             # Check Mandatory 15:10 IST Intraday Square-off FIRST (bypasses sanity filter & manual Hold)
             if is_eod_squareoff_time:
