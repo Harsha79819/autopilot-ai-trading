@@ -1,12 +1,12 @@
 {
-  "short_name": "AutoPilot AI",
-  "name": "AutoPilot AI - Trading Intelligence Platform",
-  "description": "Autonomous AI-Powered NSE Equities, F&O Options & Reflect Journal Platform",
+  "short_name": "VORASH",
+  "name": "VORASH - Trading Platform",
+  "description": "VORASH Trading Platform: Live NSE Equities, F&O Options & AI Analytics",
   "icons": [
     {
-      "src": "/icon.svg",
-      "type": "image/svg+xml",
-      "sizes": "any",
+      "src": "/vorash-icon.jpg",
+      "type": "image/jpeg",
+      "sizes": "256x256",
       "purpose": "any maskable"
     }
   ],

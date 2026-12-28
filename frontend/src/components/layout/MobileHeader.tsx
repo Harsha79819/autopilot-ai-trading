@@ -21,14 +21,14 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAccount, onOpe
       {/* Brand & Market / AI Status */}
       <div className="flex items-center gap-2">
         <img
-          src="/icon.svg"
-          alt="AutoPilot AI Logo"
+          src="/vorash-icon.jpg"
+          alt="VORASH Logo"
           onClick={() => setActiveTab('ai-adviser')}
-          className="w-8 h-8 rounded-xl shadow-md shadow-cyan-500/25 border border-white/10 cursor-pointer"
+          className="w-8 h-8 rounded-xl object-cover shadow-md shadow-cyan-500/30 border border-white/15 cursor-pointer shrink-0"
         />
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-black text-white leading-tight tracking-tight">AutoPilot AI</span>
+            <span className="text-xs font-black text-white leading-tight tracking-[0.14em] whitespace-nowrap">VORASH</span>
             <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full border text-[8px] font-extrabold font-mono ${
               aiStatus?.status === 'PAUSED' || isStopped
                 ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'

@@ -883,6 +883,21 @@ const AppShell: React.FC = () => {
   return (
     <TradingProvider>
       <div className="min-h-screen bg-[#030014] text-[#f4f0ff] relative overflow-hidden flex flex-col reflect-dashboard">
+        {/* Subtle VORASH Ambient Logo Watermark Background (easy to toggle/remove) */}
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden"
+        >
+          <img
+            src="/vorash-logo.jpg"
+            alt=""
+            className="w-[460px] max-w-[90vw] opacity-[0.075] select-none rounded-full"
+            style={{
+              WebkitMaskImage: 'radial-gradient(circle, rgba(0,0,0,1) 35%, rgba(0,0,0,0) 75%)',
+              maskImage: 'radial-gradient(circle, rgba(0,0,0,1) 35%, rgba(0,0,0,0) 75%)',
+            }}
+          />
+        </div>
         {/* Obsidian Void + Sparse Stars */}
         <div className="reflect-stars" />
 

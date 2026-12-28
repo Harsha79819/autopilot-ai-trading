@@ -77,8 +77,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
         <div className="flex items-center justify-between h-16 gap-3">
           {/* Subtle Brand Left */}
           <div className="flex items-center gap-2.5 cursor-pointer shrink-0" onClick={() => setActiveTab('dashboard')}>
-            <img src="/icon.svg" alt="AutoPilot AI Logo" className="w-8 h-8 rounded-xl shadow-md shadow-cyan-500/20 border border-white/10" />
-            <span className="font-bold text-sm tracking-tight text-[#f4f0ff]">AutoPilot AI</span>
+            <img src="/vorash-icon.jpg" alt="VORASH Logo" className="w-8 h-8 rounded-xl object-cover shadow-md shadow-cyan-500/25 border border-white/15" />
+            <span className="font-bold text-sm tracking-[0.18em] text-[#f4f0ff]">VORASH</span>
           </div>
 
           {/* Centered Plain-Text Floating Pill Nav */}
