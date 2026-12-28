@@ -27,7 +27,14 @@
   </head>
   <body class="bg-[#030014] text-[#f4f0ff] antialiased selection:bg-[#9382ff]/50 selection:text-white min-h-screen">
     <div id="root">
-      <main style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:Inter,system-ui,sans-serif;line-height:1.6;">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#030014;color:#f4f0ff;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px;">
+        <img src="/icon.svg" alt="AutoPilot AI" width="52" height="52" style="border-radius:14px;box-shadow:0 0 28px rgba(34,211,238,0.28);" />
+        <h1 style="margin:0;font-size:18px;font-weight:700;letter-spacing:-0.01em;">AutoPilot AI Trading</h1>
+        <p style="margin:0;font-size:12px;color:#94a3b8;">Loading Live NSE &amp; Angel One NFO Terminal…</p>
+      </div>
+    </div>
+    <noscript>
+      <main style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:Inter,system-ui,sans-serif;line-height:1.6;color:#f4f0ff;background:#030014;">
         <h1>AutoPilot AI Trading — Live NSE &amp; F&amp;O Options Paper Trading</h1>
         <p>Practice NIFTY, BANKNIFTY, FINNIFTY and top Indian F&amp;O stocks risk-free using real-time Angel One SmartAPI NFO option prices.</p>
         <h2>Key Features</h2>
@@ -37,9 +44,8 @@
           <li>Intraday Dip Scanner, Option Chain, PCR / Max Pain &amp; Spreads Builder</li>
           <li>Capital Safety Vault, Trade Journal &amp; Instant Telegram Trade Alerts</li>
         </ul>
-        <p>Paper trading simulator for learning and strategy testing. Not SEBI-registered investment advice.</p>
       </main>
-    </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
