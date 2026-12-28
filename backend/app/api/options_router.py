@@ -1101,6 +1101,52 @@ def check_sentinel_watchdog(
     return OptionsEngine.run_sentinel_watchdog(db, current_user.id, force=True)
 
 
+@router.post("/audit/reconcile-cash")
+def reconcile_options_cash(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Owner-only ledger reconciliation: align cash_balance to initial_capital + realized_pnl - vault - open_margin."""
+    if (current_user.email or "").lower() != "demo@autopilot.ai":
+        raise HTTPException(status_code=403, detail="Owner access required.")
+    from backend.app.models.options_models import OptionsPortfolio, OptionPosition
+    from backend.app.models.audit_log import AuditLog
+
+    portfolio = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == current_user.id).first()
+    if not portfolio:
+        raise HTTPException(status_code=404, detail="Options portfolio not found.")
+
+    open_margin = sum(
+        float(p.entry_premium or 0.0) * int(p.quantity or 0)
+        for p in db.query(OptionPosition).filter(OptionPosition.portfolio_id == portfolio.id, OptionPosition.is_open == True).all()
+    )
+    old_cash = round(float(portfolio.cash_balance or 0.0), 2)
+    vault = round(float(getattr(portfolio, "profit_vault_locked", 0.0) or 0.0), 2)
+    expected_cash = round(float(portfolio.initial_capital or 5000.0) + float(portfolio.realized_pnl or 0.0) - vault - open_margin, 2)
+    diff = round(old_cash - expected_cash, 2)
+    portfolio.cash_balance = expected_cash
+    if portfolio.cash_balance < portfolio.peak_equity:
+        portfolio.peak_equity = max(float(portfolio.initial_capital or 5000.0), portfolio.cash_balance)
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        event_type="CASH_RECONCILED_AUDIT",
+        symbol="CASH",
+        decision="RECONCILED",
+        reason=f"Reconciled cash_balance from Rs.{old_cash:.2f} to Rs.{expected_cash:.2f} (diff Rs.{diff:+.2f})",
+    ))
+    db.commit()
+    db.refresh(portfolio)
+    return {
+        "status": "RECONCILED",
+        "old_cash_balance": old_cash,
+        "new_cash_balance": portfolio.cash_balance,
+        "adjustment": -diff,
+        "realized_pnl": portfolio.realized_pnl,
+        "initial_capital": portfolio.initial_capital,
+    }
+
+
 class BackupRestoreRequest(BaseModel):
     backup_date_ist: Optional[str] = None
     options_portfolio: Optional[Dict[str, Any]] = None
