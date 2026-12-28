@@ -1035,6 +1035,63 @@ def send_weekly_pdf_telegram(
     return res
 
 
+@router.delete("/audit/trades/{trade_id}")
+def delete_erroneous_option_trade(
+    trade_id: int,
+    reason: str = Query("Mixed price-source anomaly cleanup"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Owner-only audit cleanup: remove an erroneous OptionTrade and reconcile cash/realized P&L/fees atomically."""
+    if (current_user.email or "").lower() != "demo@autopilot.ai":
+        raise HTTPException(status_code=403, detail="Owner access required for audit trade cleanup.")
+    from backend.app.models.options_models import OptionsPortfolio, OptionTrade
+    from backend.app.models.audit_log import AuditLog
+
+    portfolio = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == current_user.id).first()
+    if not portfolio:
+        raise HTTPException(status_code=404, detail="Options portfolio not found.")
+
+    trade = (
+        db.query(OptionTrade)
+        .filter(OptionTrade.id == trade_id, OptionTrade.portfolio_id == portfolio.id)
+        .first()
+    )
+    if not trade:
+        raise HTTPException(status_code=404, detail=f"OptionTrade #{trade_id} not found.")
+
+    removed_pnl = round(float(trade.realized_pnl or 0.0), 2)
+    removed_fees = round(float(trade.fees or 0.0), 2)
+    removed_sym = trade.symbol
+
+    portfolio.cash_balance = round(float(portfolio.cash_balance or 0.0) - removed_pnl, 2)
+    portfolio.realized_pnl = round(float(portfolio.realized_pnl or 0.0) - removed_pnl, 2)
+    portfolio.total_fees = round(max(0.0, float(portfolio.total_fees or 0.0) - removed_fees), 2)
+    if portfolio.cash_balance < portfolio.peak_equity:
+        portfolio.peak_equity = max(float(portfolio.initial_capital or 5000.0), portfolio.cash_balance)
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        event_type="TRADE_REMOVED_AUDIT",
+        symbol=removed_sym,
+        decision="CLEANED",
+        reason=f"Removed erroneous trade #{trade_id} ({removed_sym}, pnl={removed_pnl:+.2f}, fees={removed_fees:.2f}): {reason}",
+    ))
+    db.delete(trade)
+    db.commit()
+    db.refresh(portfolio)
+
+    return {
+        "status": "DELETED",
+        "removed_trade_id": trade_id,
+        "removed_symbol": removed_sym,
+        "reversed_pnl": removed_pnl,
+        "reversed_fees": removed_fees,
+        "new_cash_balance": portfolio.cash_balance,
+        "new_realized_pnl": portfolio.realized_pnl,
+    }
+
+
 class BackupRestoreRequest(BaseModel):
     backup_date_ist: Optional[str] = None
     options_portfolio: Optional[Dict[str, Any]] = None
