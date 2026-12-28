@@ -64,17 +64,17 @@ export const PWAInstallBanner: React.FC = () => {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src="/icon.svg"
-            alt="AutoPilot AI"
-            className="w-9 h-9 rounded-xl border border-cyan-400/30 shadow-md shrink-0"
+            src="/vorash-icon.jpg"
+            alt="VORASH"
+            className="w-9 h-9 rounded-xl object-cover border border-cyan-400/30 shadow-md shrink-0"
           />
           <div className="min-w-0">
             <div className="text-xs font-extrabold text-white flex items-center gap-1.5 truncate">
-              <span>Install AutoPilot AI</span>
+              <span>Install VORASH</span>
               <Sparkles className="w-3 h-3 text-cyan-400 shrink-0" />
             </div>
             <div className="text-[11px] text-cyan-200/80 truncate">
-              Fast 4G App • Instant Home Screen Launch
+              Trading Platform • Instant Home Screen Launch
             </div>
           </div>
         </div>
