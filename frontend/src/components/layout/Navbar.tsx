@@ -29,6 +29,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useTrading } from '../../context/TradingContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { getEnabledMarkets, MARKETS_UPDATED_EVENT, EnabledMarketsConfig } from '../../utils/marketTabs';
 import { formatINR } from '../../utils/currency';
 import { AccountModal } from './AccountModal';
 import { WhatsAppSettingsModal } from '../options/WhatsAppSettingsModal';
@@ -45,6 +46,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
   const [showAccount, setShowAccount] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [enabledMarkets, setEnabledMarketsState] = useState<EnabledMarketsConfig>(() => getEnabledMarkets());
+
+  React.useEffect(() => {
+    const sync = () => setEnabledMarketsState(getEnabledMarkets());
+    window.addEventListener(MARKETS_UPDATED_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(MARKETS_UPDATED_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const isStopped = portfolio?.is_kill_switched || riskStatus?.is_emergency_stopped;
 
@@ -83,7 +95,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
                   : 'text-[#efedfd99] hover:text-[#f4f0ff]'
               }`}
             >
-              {t('మెయిన్ ట్రేడింగ్', 'Trading Desk')}
+              {t('ఈక్విటీ', 'Equity')}
             </button>
 
             <button
@@ -98,8 +110,59 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTour }) => {
                   : 'text-[#efedfd99] hover:text-[#f4f0ff]'
               }`}
             >
-              {t('ఆప్షన్స్ F&O', 'Options F&O')}
+              {t('ఆప్షన్స్', 'Options')}
             </button>
+
+            {enabledMarkets.crypto && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('crypto');
+                  setShowMoreMenu(false);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  activeTab === 'crypto'
+                    ? 'bg-amber-500/20 text-amber-200'
+                    : 'text-[#efedfd99] hover:text-[#f4f0ff]'
+                }`}
+              >
+                {t('క్రిప్టో', 'Crypto')}
+              </button>
+            )}
+
+            {enabledMarkets.forex && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('forex');
+                  setShowMoreMenu(false);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  activeTab === 'forex'
+                    ? 'bg-cyan-500/20 text-cyan-200'
+                    : 'text-[#efedfd99] hover:text-[#f4f0ff]'
+                }`}
+              >
+                {t('ఫారెక్స్', 'Forex')}
+              </button>
+            )}
+
+            {enabledMarkets.global && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('global');
+                  setShowMoreMenu(false);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  activeTab === 'global'
+                    ? 'bg-indigo-500/20 text-indigo-200'
+                    : 'text-[#efedfd99] hover:text-[#f4f0ff]'
+                }`}
+              >
+                {t('గ్లోబల్', 'Global')}
+              </button>
+            )}
 
             {/* More Tools Dropdown */}
             <div className="relative">

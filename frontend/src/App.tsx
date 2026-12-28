@@ -51,6 +51,7 @@ const DocumentsView = lazy(() => import('./components/views/DocumentsView').then
 const ReportsView = lazy(() => import('./components/views/ReportsView').then(m => ({ default: m.ReportsView })));
 const SettingsView = lazy(() => import('./components/views/SettingsView').then(m => ({ default: m.SettingsView })));
 const OrderBlockView = lazy(() => import('./components/views/OrderBlockView').then(m => ({ default: m.OrderBlockView })));
+const MarketDeskView = lazy(() => import('./components/views/MarketDeskView').then(m => ({ default: m.MarketDeskView })));
 const AiLearningView = lazy(() => import('./components/views/AiLearningView').then(m => ({ default: m.AiLearningView })));
 const OptionsDeskView = lazy(() => import('./components/options/OptionsDeskView').then(m => ({ default: m.OptionsDeskView })));
 import { ProductTourModal } from './components/onboarding/ProductTourModal';
@@ -366,7 +367,7 @@ const MainContent: React.FC = () => {
             }`}
           >
             <Activity className={`w-3.5 h-3.5 ${activeTab === 'dashboard' ? 'text-[#a78bfa]' : 'text-[#efedfd99]'}`} />
-            <span>{t('మెయిన్ ట్రేడింగ్ డెస్క్', 'Main Trading Desk')}</span>
+            <span>{t('ఈక్విటీ డెస్క్', 'Equity')}</span>
           </button>
 
           <button
@@ -379,7 +380,7 @@ const MainContent: React.FC = () => {
             }`}
           >
             <Zap className={`w-3.5 h-3.5 ${activeTab === 'options' ? 'text-[#a78bfa]' : 'text-[#efedfd99]'}`} />
-            <span>{t('ఆప్షన్స్ డెస్క్ (F&O)', 'Options Desk (F&O)')}</span>
+            <span>{t('ఆప్షన్స్ (F&O)', 'Options')}</span>
           </button>
         </div>
 
@@ -801,6 +802,15 @@ const MainContent: React.FC = () => {
         <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading AI Learning...</div>}>
           <div className="space-y-6 animate-fade-in">
             <AiLearningView />
+          </div>
+        </Suspense>
+      )}
+
+      {/* Optional Market Desks (Enabled via Settings) */}
+      {(activeTab === 'crypto' || activeTab === 'forex' || activeTab === 'global') && (
+        <Suspense fallback={<div className="py-16 text-center text-xs text-[#efedfd99]">Loading Market Desk...</div>}>
+          <div className="space-y-6 animate-fade-in">
+            <MarketDeskView market={activeTab} />
           </div>
         </Suspense>
       )}

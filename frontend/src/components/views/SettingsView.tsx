@@ -29,6 +29,7 @@ import { WhatsAppSettingsModal } from '../options/WhatsAppSettingsModal';
 import { TaxAndChargesModal } from '../options/TaxAndChargesModal';
 import { CapitalVaultManager } from '../options/CapitalVaultManager';
 import { exportTradeLogPdf } from '../../utils/pdfReport';
+import { getEnabledMarkets, setEnabledMarkets, EnabledMarketsConfig, OptionalMarketKey } from '../../utils/marketTabs';
 
 export const SettingsView: React.FC = () => {
   const { portfolio, resetCapital } = useTrading();
@@ -42,6 +43,15 @@ export const SettingsView: React.FC = () => {
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [showTaxModal, setShowTaxModal] = useState(false);
   const [showVaultPanel, setShowVaultPanel] = useState(false);
+  const [enabledMarkets, setEnabledMarketsState] = useState<EnabledMarketsConfig>(() => getEnabledMarkets());
+
+  const handleToggleOptionalMarket = (key: OptionalMarketKey) => {
+    setEnabledMarketsState((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      setEnabledMarkets(next);
+      return next;
+    });
+  };
 
   // Risk Protection Mode (PIN-locked)
   const [riskMode, setRiskMode] = useState<string>('SAFE_GUARD');
@@ -317,6 +327,63 @@ export const SettingsView: React.FC = () => {
       </div>
 
       <div className="space-y-4">
+        {/* Market Desks Toggle Card (Equity & Options always ON; Crypto/Forex/Global opt-in) */}
+        <div className="p-5 rounded-2xl bg-slate-900/85 border border-indigo-500/25 space-y-3 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Globe className="w-4 h-4 text-cyan-400" />
+                Market Desk Tabs (Optional Markets)
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Equity &amp; Options are always enabled. Toggle extra paper desks below to show/hide them in the top bar.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] font-bold">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Equity: Always ON
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Options: Always ON
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {([
+              { key: 'crypto' as const, label: 'Crypto (24/7)', desc: 'BTC, ETH, SOL, XRP • Live INR feed' },
+              { key: 'forex' as const, label: 'Forex (INR Pairs)', desc: 'USD/INR, EUR/INR, GBP/INR, JPY/INR' },
+              { key: 'global' as const, label: 'Global (US Stocks)', desc: 'NVDA, AAPL, MSFT, TSLA, SPY clock' },
+            ]).map((m) => {
+              const on = enabledMarkets[m.key];
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => handleToggleOptionalMarket(m.key)}
+                  className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                    on
+                      ? 'bg-cyan-500/15 border-cyan-400/50 text-white'
+                      : 'bg-slate-950/70 border-white/10 text-slate-300 hover:bg-slate-800/70'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-bold">{m.label}</div>
+                    <div className="text-[10px] text-slate-400">{m.desc}</div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      on ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {on ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* F&O Virtual Desk & Account Controls (Owner Only) */}
         {isOwnerDemo && (
         <div className="p-5 rounded-2xl bg-slate-900/85 border border-cyan-500/25 space-y-4 shadow-xl">
