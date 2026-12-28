@@ -2109,6 +2109,39 @@ class OptionsEngine:
 
             # Candidate A: High-conviction directional trend setup (never chase Day High peak!)
             candles_list = chart.get("candles") or [] if chart else []
+            # Order Block (SMC) confluence computed once per symbol from existing 5m candles (zero extra API cost)
+            ob_setup = None
+            if chart and not chart.get("is_synthetic", False) and len(candles_list) >= 20:
+                try:
+                    import pandas as _pd
+                    from backend.app.scanner.order_block_engine import OrderBlockEngine
+                    ob_df = _pd.DataFrame([
+                        {
+                            "open": float(c["open"]),
+                            "high": float(c["high"]),
+                            "low": float(c["low"]),
+                            "close": float(c["close"]),
+                            "volume": float(c.get("volume", 1000) or 1000),
+                        }
+                        for c in candles_list
+                    ])
+                    ob_setup = OrderBlockEngine(min_rr=1.5).analyze_symbol(sym, ob_df)
+                except Exception as ob_err:
+                    logger.debug(f"OrderBlock confluence skipped for {sym}: {ob_err}")
+
+            def _ob_adjustment(opt_t: str) -> tuple:
+                if not ob_setup:
+                    return 0.0, ""
+                ob_t = str(ob_setup.get("type") or "").upper()
+                aligned = (ob_t == "BULLISH" and opt_t == "CE") or (ob_t == "BEARISH" and opt_t == "PE")
+                opposing = (ob_t == "BULLISH" and opt_t == "PE") or (ob_t == "BEARISH" and opt_t == "CE")
+                if aligned:
+                    pts = 8.0 if ob_setup.get("vwap_aligned") else 5.0
+                    lbl = f" • SMC {ob_t} OB (Z ₹{ob_setup.get('zone_z', 0):.1f}, RR {ob_setup.get('rr_ratio', 0):.1f})"
+                    return pts, lbl
+                if opposing:
+                    return -6.0, f" • Opposes {ob_t} OB"
+                return 0.0, ""
             recent_spot_bullish = False
             recent_spot_bearish = False
             if len(candles_list) >= 3:
@@ -2156,23 +2189,29 @@ class OptionsEngine:
                         )
                     else:
                         dip_bonus = (100.0 - range_pct) * 0.25 if range_pct <= 45.0 else 0.0
-                        entry_score = float(signal["confidence_pct"]) + dip_bonus + adj_pts
+                        ob_pts, ob_note = _ob_adjustment(str(signal["recommended_type"]).upper())
+                        entry_score = float(signal["confidence_pct"]) + dip_bonus + adj_pts + ob_pts
+                        enriched_reason = str(signal.get("reason") or "") + ob_note
                         if signal["confidence_pct"] >= 78.0:
                             if entry_score > highest_score:
                                 highest_score = entry_score
                                 best_candidate = {
                                     **signal,
+                                    "reason": enriched_reason,
+                                    "order_block_aligned": ob_pts > 0,
                                     "dip_zone": dip_info["dip_zone"] if dip_info else "MID_MOMENTUM",
                                     "range_pct": range_pct,
-                                    "entry_strategy": "TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM",
+                                    "entry_strategy": "SMC_OB_CONFLUENCE" if ob_pts >= 8.0 else ("TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM"),
                                 }
                         elif entry_score > fallback_score:
                             fallback_score = entry_score
                             fallback_candidate = {
                                 **signal,
+                                "reason": enriched_reason,
+                                "order_block_aligned": ob_pts > 0,
                                 "dip_zone": dip_info["dip_zone"] if dip_info else "MID_MOMENTUM",
                                 "range_pct": range_pct,
-                                "entry_strategy": "ADAPTIVE_FALLBACK",
+                                "entry_strategy": "SMC_OB_CONFLUENCE" if ob_pts >= 8.0 else "ADAPTIVE_FALLBACK",
                             }
 
             # Candidate B: Least-Price Dip Bounce setup (ONLY on real intraday candles, never synthetic fallback!)
@@ -2212,7 +2251,8 @@ class OptionsEngine:
                         and dip_info["swing_room_pct"] >= 18.0
                         and dip_info.get("rise_chance_pct", 0.0) >= 62.0
                     ):
-                        dip_entry_score = dip_info["dip_score"] + 12.0 + adj_pts
+                        ob_pts_b, ob_note_b = _ob_adjustment(opt_type)
+                        dip_entry_score = dip_info["dip_score"] + 12.0 + adj_pts + ob_pts_b
                         if dip_entry_score > highest_score:
                             highest_score = dip_entry_score
                             best_candidate = {
@@ -2224,10 +2264,11 @@ class OptionsEngine:
                                 "recommended_strike": dip_info["strike_price"],
                                 "recommended_type": opt_type,
                                 "recommended_symbol": dip_info["symbol"],
-                                "reason": f"Least-Price Dip Setup: {dip_info['reason']}",
+                                "reason": f"Least-Price Dip Setup: {dip_info['reason']}{ob_note_b}",
+                                "order_block_aligned": ob_pts_b > 0,
                                 "dip_zone": dip_info["dip_zone"],
                                 "range_pct": dip_info["range_pct"],
-                                "entry_strategy": "LEAST_DIP_BUY",
+                                "entry_strategy": "SMC_OB_DIP_BUY" if ob_pts_b > 0 else "LEAST_DIP_BUY",
                             }
 
         if best_candidate:
