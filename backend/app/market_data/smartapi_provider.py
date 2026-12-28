@@ -661,17 +661,17 @@ class AngelOneSmartApiProvider(MarketDataProvider):
         if not resolved:
             return None
         token, _tr_sym = resolved
-        cache_key = (
-            underlying.upper().strip(),
-            str(expiry_date or "").upper().replace("-", "").strip(),
-            int(round(float(strike_price))),
-            option_type.upper().strip(),
-        )
+        # Key cache by unique Angel One NFO token so chart (expiry_date=None) and
+        # portfolio/monitor (explicit expiry_date) ALWAYS share the exact same live LTP cache!
+        cache_key = token
         now_t = time.time()
+        last_good = None
         with self._nfo_lock:
             cached = self._nfo_ltp_cache.get(cache_key)
-            if cached and (now_t - cached[0]) < 3.0:
-                return cached[1]
+            if cached:
+                last_good = cached
+                if (now_t - cached[0]) < 4.0:
+                    return cached[1]
         try:
             headers = {
                 "Content-Type": "application/json",
@@ -701,6 +701,9 @@ class AngelOneSmartApiProvider(MarketDataProvider):
                     return ltp
         except Exception as exc:
             logger.debug(f"SmartAPI NFO LTP fetch failed for {underlying} {strike_price}{option_type}: {exc}")
+        # Never drop back to fake Black-Scholes on a transient timeout/rate-limit if we have a recent real NFO LTP!
+        if last_good and (now_t - last_good[0]) < 600.0:
+            return last_good[1]
         return None
 
     def get_nfo_status(self) -> Dict[str, Any]:
