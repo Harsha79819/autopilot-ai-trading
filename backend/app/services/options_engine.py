@@ -335,6 +335,7 @@ class OptionsEngine:
     _spot_refresh_lock = threading.Lock()
     _spot_refreshing: bool = False
     _prescan_lock = threading.Lock()
+    _order_exec_lock = threading.Lock()  # Prevents duplicate concurrent open positions for the same user
     _prescan_running: bool = False
     _prescan_cache: Optional[Dict[str, Any]] = None
     _prescan_ts: float = 0.0
@@ -772,6 +773,43 @@ class OptionsEngine:
 
     @classmethod
     def place_order(
+        cls,
+        db: Session,
+        user_id: int,
+        symbol: str,
+        strike_price: float,
+        option_type: str,
+        expiry_date: str,
+        quantity: Optional[int] = None,
+        underlying: str = "NIFTY",
+        enforce_market_hours: bool = False,
+        strategy_used: str = "MANUAL",
+        signal_confidence: Optional[float] = None,
+        entry_reason: str = "",
+        market_context: str = "",
+    ) -> Dict[str, Any]:
+        """
+        Execute simulated option buy order with strict risk controls (serialized via _order_exec_lock).
+        """
+        with cls._order_exec_lock:
+            return cls._place_order_locked(
+                db=db,
+                user_id=user_id,
+                symbol=symbol,
+                strike_price=strike_price,
+                option_type=option_type,
+                expiry_date=expiry_date,
+                quantity=quantity,
+                underlying=underlying,
+                enforce_market_hours=enforce_market_hours,
+                strategy_used=strategy_used,
+                signal_confidence=signal_confidence,
+                entry_reason=entry_reason,
+                market_context=market_context,
+            )
+
+    @classmethod
+    def _place_order_locked(
         cls,
         db: Session,
         user_id: int,
