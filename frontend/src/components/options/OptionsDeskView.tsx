@@ -686,18 +686,18 @@ export const OptionsDeskView: React.FC = () => {
           <div className="text-xs text-slate-400 font-medium">
             {t('సక్రియ కాంట్రాక్ట్ (Active Contract)', 'Active 1-Lot Position')}
           </div>
-          <div className="text-base md:text-lg font-bold font-mono mt-1 truncate">
+          <div className="text-sm md:text-lg font-bold font-mono mt-1 leading-snug">
             {activePosition ? (
               <span className={activePosition.unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                 {activePosition.symbol} ({activePosition.unrealized_pnl >= 0 ? '+' : ''}₹{activePosition.unrealized_pnl.toFixed(2)})
               </span>
             ) : (
-              <span className="text-slate-400 font-normal">{t('ఓపెన్ ట్రేడ్లు లేవు', 'No Open Positions')}</span>
+              <span className="text-slate-300 font-normal">{t('ఓపెన్ ట్రేడ్లు లేవు', 'No Open Positions')}</span>
             )}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
             {activePosition ? (
-              <span className="text-amber-400">{t('గరిష్ట రిస్క్: -20% SL', 'Max Risk: -20% Hard SL')}</span>
+              <span className="text-amber-400">{t('గరిష్ట రిస్క్: -8% SL', 'Max Risk: -8% Hard SL')}</span>
             ) : (
               <span>{t('మంచి ఆపర్చునిటీ కోసం వెయిటింగ్', 'AI Scanning Opportunities')}</span>
             )}
@@ -709,7 +709,7 @@ export const OptionsDeskView: React.FC = () => {
           <div className="text-xs text-slate-400 font-medium">
             {t('AI మొమెంటం సిగ్నల్', 'AI Momentum Bias')}
           </div>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex flex-wrap items-center gap-1.5 mt-1">
             <span className={`px-2 py-0.5 rounded text-xs font-bold font-mono ${
               signal?.bias === 'BULLISH'
                 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
@@ -719,8 +719,8 @@ export const OptionsDeskView: React.FC = () => {
             }`}>
               {signal?.bias || 'NEUTRAL'}
             </span>
-            <span className="text-xs text-slate-400 font-mono">
-              {signal?.confidence_pct || 50}% {t('కాన్ఫిడెన్స్', 'Confidence')}
+            <span className="text-[11px] sm:text-xs text-slate-400 font-mono">
+              {signal?.confidence_pct || 50}% {t('కాన్ఫిడెన్స్', 'Conf')}
             </span>
           </div>
           <div className="text-[11px] text-slate-400 mt-1 truncate">
@@ -944,8 +944,8 @@ export const OptionsDeskView: React.FC = () => {
       ) : (
         <div className="bg-slate-900/80 border border-indigo-500/30 rounded-2xl p-4 shadow-lg space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start sm:items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold rounded-lg font-mono shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+              <span className="inline-flex self-start sm:self-auto items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold rounded-lg font-mono shrink-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                 🟢 {t('లైవ్ AI మానిటర్', 'LIVE AI SCANNER')}
               </span>
