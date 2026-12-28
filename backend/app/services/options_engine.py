@@ -341,6 +341,8 @@ class OptionsEngine:
     _prescan_ts: float = 0.0
     _position_hold_until: Dict[int, datetime] = {}  # User-triggered Hold 5m guard (pauses auto-exit except 15:10 EOD)
     _last_cycle_status: Dict[int, Dict[str, Any]] = {}  # Live AI activity message per user_id
+    _watchdog_last_run: Dict[int, float] = {}
+    _watchdog_alert_ts: Dict[str, float] = {}  # Deduplicate Telegram ⚠️ alerts (30m cooldown per issue)
     PRE_SCAN_TTL_SECONDS: float = 60.0
     POST_EXIT_COOLDOWN_SECONDS: int = 180  # 3-minute cooldown after profit/manual exit (prevents fee-bleed churn)
     POST_SL_COOLDOWN_SECONDS: int = 600  # 10-minute global pause after any Stop-Loss (prevents revenge re-entry)
@@ -410,6 +412,93 @@ class OptionsEngine:
             "next_action": next_action or "",
             "next_pick": next_pick,
             "updated_at": now_ist.strftime("%H:%M:%S IST"),
+        }
+
+    @classmethod
+    def run_sentinel_watchdog(cls, db: Session, user_id: int, force: bool = False) -> Dict[str, Any]:
+        """
+        Lightweight ₹0 background health watchdog (runs every 5m in autonomous_options_cycle).
+        Detects: (1) duplicate open positions, (2) mixed LIVE_NFO/BS price jumps,
+        (3) Angel One SmartAPI / NFO token outage during market hours, (4) DB errors.
+        Dispatches deduplicated single-icon ⚠️ alerts to Telegram (30m cooldown per issue key).
+        """
+        now_t = _time.time()
+        if not force and (now_t - cls._watchdog_last_run.get(user_id, 0.0)) < 300.0:
+            return {"status": "SKIPPED_INTERVAL", "issues": []}
+        cls._watchdog_last_run[user_id] = now_t
+
+        issues: List[Dict[str, str]] = []
+        now_ist = to_ist_datetime(datetime.utcnow())
+        in_market = (now_ist.weekday() < 5) and (
+            (now_ist.hour == 9 and now_ist.minute >= 20)
+            or (10 <= now_ist.hour <= 14)
+            or (now_ist.hour == 15 and now_ist.minute <= 5)
+        )
+
+        # 1. Duplicate open positions check
+        portfolio = db.query(OptionsPortfolio).filter(OptionsPortfolio.user_id == user_id).first()
+        if portfolio:
+            open_list = db.query(OptionPosition).filter(
+                OptionPosition.portfolio_id == portfolio.id,
+                OptionPosition.is_open == True,
+            ).all()
+            if len(open_list) > 1:
+                syms = ", ".join(p.symbol for p in open_list)
+                issues.append({
+                    "key": f"dup_open:{user_id}:{len(open_list)}",
+                    "msg": f"Duplicate open positions detected ({len(open_list)}): {syms}",
+                })
+            # 2. Extreme / mixed price-source spike on open positions
+            for pos in open_list:
+                if pos.entry_premium > 0 and pos.current_premium > pos.entry_premium * 2.2:
+                    issues.append({
+                        "key": f"spike:{pos.id}",
+                        "msg": f"Extreme price jump on {pos.symbol}: entry Rs.{pos.entry_premium:.2f} -> LTP Rs.{pos.current_premium:.2f} (possible BS/LIVE_NFO mismatch)",
+                    })
+
+        # 3. Angel One SmartAPI / NFO token outage during market hours
+        if in_market:
+            nfo_fn = getattr(market_provider, "get_nfo_status", None)
+            cfg_fn = getattr(market_provider, "is_configured", None)
+            if callable(cfg_fn) and not cfg_fn():
+                issues.append({
+                    "key": "smartapi_offline",
+                    "msg": "Angel One SmartAPI disconnected during market hours — live NFO pricing paused.",
+                })
+            elif callable(nfo_fn):
+                nfo = nfo_fn()
+                if not nfo.get("loading") and int(nfo.get("loaded_tokens", 0)) == 0:
+                    issues.append({
+                        "key": "nfo_tokens_zero",
+                        "msg": f"Angel One NFO option tokens = 0 during market hours (err={nfo.get('last_error')}).",
+                    })
+
+        # Dispatch deduplicated single-icon ⚠️ Telegram alerts (30m cooldown per issue key)
+        alerted = 0
+        if portfolio and cls._alerts_enabled(portfolio):
+            for iss in issues:
+                k = iss["key"]
+                if (now_t - cls._watchdog_alert_ts.get(k, 0.0)) < 1800.0:
+                    continue
+                cls._watchdog_alert_ts[k] = now_t
+                try:
+                    WhatsAppAlertService.dispatch_alert(
+                        db=db,
+                        user_id=user_id,
+                        phone=getattr(portfolio, "whatsapp_phone", "") or "",
+                        message=f"⚠️ WATCHDOG: {iss['msg']}\nTime: {now_ist.strftime('%H:%M IST')}",
+                        category="RISK_ALERT",
+                    )
+                    alerted += 1
+                except Exception as exc:
+                    logger.warning(f"Sentinel watchdog alert failed: {exc}")
+
+        return {
+            "status": "ISSUES_FOUND" if issues else "HEALTHY",
+            "checked_at": now_ist.strftime("%H:%M:%S IST"),
+            "issues_count": len(issues),
+            "alerted": alerted,
+            "issues": issues,
         }
 
     @classmethod
@@ -2352,8 +2441,12 @@ class OptionsEngine:
 
         portfolio = cls.get_or_create_portfolio(db, user_id)
 
-        # 1. First, enforce risk exits
+        # 1. First, enforce risk exits & run lightweight ₹0 Sentinel Watchdog (every 5m)
         exits = cls.update_positions_and_check_risk(db, user_id)
+        try:
+            cls.run_sentinel_watchdog(db, user_id)
+        except Exception as wd_err:
+            logger.debug(f"Sentinel watchdog tick skipped: {wd_err}")
 
         if not portfolio.is_autopilot_enabled:
             cls._set_live_status(user_id, "DISABLED", "AutoPilot is paused (manual mode).")

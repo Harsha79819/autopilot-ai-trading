@@ -1092,6 +1092,15 @@ def delete_erroneous_option_trade(
     }
 
 
+@router.get("/audit/watchdog")
+def check_sentinel_watchdog(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Run the ₹0 Auto-Sentinel Watchdog on demand and return live health checks."""
+    return OptionsEngine.run_sentinel_watchdog(db, current_user.id, force=True)
+
+
 class BackupRestoreRequest(BaseModel):
     backup_date_ist: Optional[str] = None
     options_portfolio: Optional[Dict[str, Any]] = None
