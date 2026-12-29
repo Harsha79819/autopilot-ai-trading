@@ -343,7 +343,7 @@ class OptionsEngine:
     _last_cycle_status: Dict[int, Dict[str, Any]] = {}  # Live AI activity message per user_id
     _watchdog_last_run: Dict[int, float] = {}
     _watchdog_alert_ts: Dict[str, float] = {}  # Deduplicate Telegram ⚠️ alerts (30m cooldown per issue)
-    PRE_SCAN_TTL_SECONDS: float = 60.0
+    PRE_SCAN_TTL_SECONDS: float = 45.0  # Keep next setup warm every 45s so post-exit handoff is instant
     POST_EXIT_COOLDOWN_SECONDS: int = 180  # 3-minute cooldown after profit/manual exit (prevents fee-bleed churn)
     POST_SL_COOLDOWN_SECONDS: int = 600  # 10-minute global pause after any Stop-Loss (prevents revenge re-entry)
     SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30  # Never revisit the same stock within 30 minutes
@@ -2314,6 +2314,10 @@ class OptionsEngine:
             if max_lot_cost is not None:
                 lot_margin = live_prem * lot_sz
                 est_fee = round(FLAT_BROKERAGE_PER_ORDER + (0.00003 * lot_margin) + (0.0003503 * lot_margin) + (0.18 * FLAT_BROKERAGE_PER_ORDER), 2)
+                # Minimum margin guard (>= ₹1,000 when account has >= ₹2,000) prevents tiny fee-eaten trades
+                if max_lot_cost >= 2000.0 and lot_margin < 1000.0:
+                    logger.debug(f"Skipping {label} (lot margin ₹{lot_margin:.2f} < ₹1,000 min fee-protection floor)")
+                    return False
                 if (lot_margin + est_fee) > max_lot_cost:
                     logger.debug(f"Skipping {label} (1 lot cost ₹{lot_margin + est_fee:.2f} > available ₹{max_lot_cost:.2f})")
                     return False
@@ -2510,6 +2514,13 @@ class OptionsEngine:
         if best_candidate:
             return best_candidate
         if fallback_candidate:
+            now_ist_fb = to_ist_datetime(datetime.utcnow())
+            # Block weak ADAPTIVE_FALLBACK (72-77%) after 13:30 IST to avoid late-day chop losses
+            if now_ist_fb.hour > 13 or (now_ist_fb.hour == 13 and now_ist_fb.minute >= 30):
+                logger.info(
+                    f"Skipping late-day ADAPTIVE_FALLBACK {fallback_candidate.get('recommended_symbol')} after 13:30 IST (primary/LEAST_DIP_BUY/SMC_OB still active until 14:55 IST)"
+                )
+                return None
             logger.info(
                 f"Adaptive Fallback selected {fallback_candidate.get('recommended_symbol')} "
                 f"(confidence={fallback_candidate.get('confidence_pct')}% — all safety shields passed)"
