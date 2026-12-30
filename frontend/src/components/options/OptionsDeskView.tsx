@@ -152,8 +152,17 @@ export const OptionsDeskView: React.FC = () => {
   const [isWeeklyArchiveModalOpen, setIsWeeklyArchiveModalOpen] = useState<boolean>(false);
   const [weeklyArchives, setWeeklyArchives] = useState<Array<{ week: string; filename: string; trade_count: number; file_size_kb: number; modified_at: string }>>([]);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [isScrolledPastHero, setIsScrolledPastHero] = useState<boolean>(false);
+  const [dismissedTickerPosId, setDismissedTickerPosId] = useState<number | null>(null);
   const isFetchingRef = useRef<boolean>(false);
   const activeUnderlyingRef = useRef<string>(selectedUnderlying);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolledPastHero(window.scrollY > 280);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleOpenWeeklyArchives = async () => {
     setIsWeeklyArchiveModalOpen(true);
@@ -2125,10 +2134,10 @@ export const OptionsDeskView: React.FC = () => {
           </div>
         </div>
       )}
-      {/* Floating Live Mini-Ticker Pill (Exact Live Money Always Visible Across All Tabs) */}
-      {activePosition && (
-        <div className="fixed bottom-16 sm:bottom-5 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-slate-950/95 backdrop-blur-md border border-slate-700/80 shadow-2xl flex items-center gap-3 text-xs whitespace-nowrap">
-          <span className={`w-2 h-2 rounded-full animate-pulse ${activePosition.unrealized_pnl >= 0 ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+      {/* Floating Live Mini-Ticker Pill (Shown only when scrolled past main card; dismissible per trade) */}
+      {activePosition && isScrolledPastHero && dismissedTickerPosId !== activePosition.id && (
+        <div className="fixed bottom-16 sm:bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-1rem)] px-3 py-1.5 rounded-full bg-slate-950/90 backdrop-blur-md border border-slate-700/70 shadow-2xl flex items-center gap-2.5 text-xs whitespace-nowrap transition-opacity">
+          <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${activePosition.unrealized_pnl >= 0 ? 'bg-emerald-400' : 'bg-rose-400'}`} />
           <span className="font-mono font-bold text-white">{activePosition.symbol}</span>
           <span className="font-mono text-slate-300">₹{activePosition.current_premium.toFixed(2)}</span>
           <span className={`font-mono font-black ${activePosition.unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -2141,9 +2150,17 @@ export const OptionsDeskView: React.FC = () => {
             type="button"
             disabled={actionLoading}
             onClick={() => handleSquareOff(activePosition.id)}
-            className="px-2.5 py-1 rounded-full bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer transition"
+            className="px-2.5 py-1 rounded-full bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer transition shrink-0"
           >
             {t('Exit', 'Exit')}
+          </button>
+          <button
+            type="button"
+            aria-label={t('ఈ బార్ మూసివేయండి', 'Dismiss live ticker')}
+            onClick={() => setDismissedTickerPosId(activePosition.id)}
+            className="p-1 -mr-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800/80 transition cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
