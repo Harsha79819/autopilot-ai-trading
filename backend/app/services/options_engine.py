@@ -2117,12 +2117,12 @@ class OptionsEngine:
                 top_losers.append(row)
 
             # Reinforcement learning adjustments for scan_all_options_opportunities
-            if cnt >= 3 and wr == 0.0 and row["net_pnl"] < 0:
+            if cnt >= 6 and wr == 0.0 and row["net_pnl"] < 0:
                 learning_adjustments[u] = -18.0
                 active_penalties[u] = -18.0
             elif cnt >= 3 and (wr < 35.0 or row["net_pnl"] < -1000.0):
-                learning_adjustments[u] = -12.0
-                active_penalties[u] = -12.0
+                learning_adjustments[u] = -10.0
+                active_penalties[u] = -10.0
             elif cnt >= 3 and wr >= 65.0 and row["net_pnl"] > 0:
                 learning_adjustments[u] = 12.0
                 active_boosts[u] = 12.0
@@ -2164,7 +2164,7 @@ class OptionsEngine:
             h_cnt = hrow["trades"]
             h_wr = round((hrow["wins"] / h_cnt) * 100.0, 1) if h_cnt > 0 else 0.0
             hrow["win_rate_pct"] = h_wr
-            if h_cnt >= 3 and h_wr <= 25.0 and hrow["net_pnl"] < 0:
+            if h_cnt >= 8 and h_wr <= 20.0 and hrow["net_pnl"] < 0:
                 blocked_hours.append(h)
             elif h_cnt >= 2 and h_wr >= 65.0 and hrow["net_pnl"] > 0:
                 golden_hours.append(h)
@@ -2719,7 +2719,7 @@ class OptionsEngine:
         # Use fresh 3-min pre-scanned candidate if valid & not excluded, else scan immediately with AI learning adjustments
         insights = cls.get_options_ai_insights(db, user_id)
         if now_ist.hour in (insights.get("blocked_hours") or []):
-            msg = f"AI Win/Loss DNA paused entries during {now_ist.hour:02d}:00 IST (<=25% historical win rate)."
+            msg = f"AI Win/Loss DNA paused entries during {now_ist.hour:02d}:00 IST (<=20% historical win rate over >=8 trades)."
             cls._set_live_status(user_id, "TOXIC_HOUR_SHIELD", msg)
             return {
                 "status": "TOXIC_HOUR_SHIELD",
