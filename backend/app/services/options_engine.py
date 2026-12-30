@@ -573,6 +573,14 @@ class OptionsEngine:
                         "msg": f"Angel One NFO option tokens = 0 during market hours (err={nfo.get('last_error')}).",
                     })
 
+        # 4. AutoPilot stuck in SKIPPED (e.g., Insufficient margin or entry error)
+        live_st = cls.get_live_status(user_id)
+        if live_st and str(live_st.get("status") or "").upper() == "SKIPPED":
+            issues.append({
+                "key": f"autopilot_skipped:{user_id}",
+                "msg": f"AutoPilot entry SKIPPED: {str(live_st.get('message') or 'unknown error')[:160]}",
+            })
+
         # Dispatch deduplicated single-icon ⚠️ Telegram alerts (30m cooldown per issue key)
         alerted = 0
         if portfolio and cls._alerts_enabled(portfolio):
