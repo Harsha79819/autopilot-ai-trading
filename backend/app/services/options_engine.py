@@ -4035,38 +4035,62 @@ class OptionsEngine:
                     pe_c = prev_pe_close
                     pe_src = base_payload.get("pe_summary", {}).get("price_source", pe_src)
 
-                last_c["ce_close"] = ce_c
-                last_c["ce_high"] = max(float(last_c["ce_high"]), ce_c)
-                last_c["ce_low"] = min(float(last_c["ce_low"]), ce_c)
-                last_c["pe_close"] = pe_c
-                last_c["pe_high"] = max(float(last_c["pe_high"]), pe_c)
-                last_c["pe_low"] = min(float(last_c["pe_low"]), pe_c)
-                cached_candles[-1] = last_c
-                base_payload["candles"] = cached_candles
+                # If cached history was built on un-anchored BLACK_SCHOLES (e.g. transient timeout)
+                # and we now have real LIVE_NFO (or a huge >1.8x mismatch), rebuild candles so the
+                # entire curve (day_open, day_low, day_high, ce_open/ce_low) aligns with LIVE_NFO.
+                cached_ce_src = base_payload.get("ce_summary", {}).get("price_source")
+                cached_pe_src = base_payload.get("pe_summary", {}).get("price_source")
+                needs_reanchor = False
+                if ce_src == "LIVE_NFO" and (
+                    cached_ce_src != "LIVE_NFO"
+                    or (prev_ce_open > 0 and (ce_c < prev_ce_open * 0.55 or ce_c > prev_ce_open * 1.80))
+                ):
+                    needs_reanchor = True
+                if pe_src == "LIVE_NFO" and (
+                    cached_pe_src != "LIVE_NFO"
+                    or (prev_pe_open > 0 and (pe_c < prev_pe_open * 0.55 or pe_c > prev_pe_open * 1.80))
+                ):
+                    needs_reanchor = True
 
-                ce_sum = dict(base_payload["ce_summary"])
-                ce_sum["current"] = ce_c
-                ce_sum["price_source"] = ce_src
-                ce_sum["day_high"] = round(max(float(ce_sum["day_high"]), ce_c), 2)
-                ce_sum["day_low"] = round(min(float(ce_sum["day_low"]), ce_c), 2)
-                ce_sum["projected_max"] = round(max(ce_sum["day_high"], ce_c * 1.40), 2)
-                ce_sum["stop_loss"] = round(ce_c * 0.80, 2)
-                base_payload["ce_summary"] = ce_sum
+                if not needs_reanchor:
+                    last_c["ce_close"] = ce_c
+                    last_c["ce_high"] = max(float(last_c["ce_high"]), ce_c)
+                    last_c["ce_low"] = min(float(last_c["ce_low"]), ce_c)
+                    last_c["pe_close"] = pe_c
+                    last_c["pe_high"] = max(float(last_c["pe_high"]), pe_c)
+                    last_c["pe_low"] = min(float(last_c["pe_low"]), pe_c)
+                    cached_candles[-1] = last_c
+                    base_payload["candles"] = cached_candles
 
-                pe_sum = dict(base_payload["pe_summary"])
-                pe_sum["current"] = pe_c
-                pe_sum["price_source"] = pe_src
-                pe_sum["day_high"] = round(max(float(pe_sum["day_high"]), pe_c), 2)
-                pe_sum["day_low"] = round(min(float(pe_sum["day_low"]), pe_c), 2)
-                pe_sum["projected_max"] = round(max(pe_sum["day_high"], pe_c * 1.40), 2)
-                pe_sum["stop_loss"] = round(pe_c * 0.80, 2)
-                base_payload["pe_summary"] = pe_sum
+                    ce_sum = dict(base_payload["ce_summary"])
+                    ce_sum["current"] = ce_c
+                    ce_sum["price_source"] = ce_src
+                    ce_sum["day_high"] = round(max(float(ce_sum["day_high"]), ce_c), 2)
+                    ce_sum["day_low"] = round(min(float(ce_sum["day_low"]), ce_c), 2)
+                    ce_sum["projected_max"] = round(max(ce_sum["day_high"], ce_c * 1.40), 2)
+                    ce_sum["stop_loss"] = round(ce_c * 0.80, 2)
+                    base_payload["ce_summary"] = ce_sum
 
+                    pe_sum = dict(base_payload["pe_summary"])
+                    pe_sum["current"] = pe_c
+                    pe_sum["price_source"] = pe_src
+                    pe_sum["day_high"] = round(max(float(pe_sum["day_high"]), pe_c), 2)
+                    pe_sum["day_low"] = round(min(float(pe_sum["day_low"]), pe_c), 2)
+                    pe_sum["projected_max"] = round(max(pe_sum["day_high"], pe_c * 1.40), 2)
+                    pe_sum["stop_loss"] = round(pe_c * 0.80, 2)
+                    base_payload["pe_summary"] = pe_sum
+
+                    base_payload["spot_current"] = round(spot, 2)
+                    base_payload["spot_change_pct"] = change_pct
+                    base_payload["spot_day_high"] = round(max(float(base_payload["spot_day_high"]), spot), 2)
+                    base_payload["spot_day_low"] = round(min(float(base_payload["spot_day_low"]), spot), 2)
+                    return base_payload
+            else:
                 base_payload["spot_current"] = round(spot, 2)
                 base_payload["spot_change_pct"] = change_pct
                 base_payload["spot_day_high"] = round(max(float(base_payload["spot_day_high"]), spot), 2)
                 base_payload["spot_day_low"] = round(min(float(base_payload["spot_day_low"]), spot), 2)
-            return base_payload
+                return base_payload
 
         yt = INDEX_YAHOO_TICKERS.get(sym) or NSE_STOCKS.get(sym, {}).get("yahoo_ticker") or f"{sym}.NS"
         period_map = {"1m": "1d", "5m": "2d", "15m": "5d"}
@@ -4291,7 +4315,9 @@ class OptionsEngine:
             },
             "candles": candles_out,
         }
-        cls._chart_cache[cache_key] = (now_ts, payload)
+        # Only cache for full 25s when anchored to LIVE_NFO; expire transient BS fallback in ~3s
+        cache_ts = now_ts if (ce_src == "LIVE_NFO" and pe_src == "LIVE_NFO") else (now_ts - 22.0)
+        cls._chart_cache[cache_key] = (cache_ts, payload)
         return payload
 
 
