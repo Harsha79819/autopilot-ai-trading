@@ -2317,8 +2317,12 @@ class OptionsEngine:
         blocked_types = {str(t).upper() for t in excluded_option_types} if excluded_option_types else set()
         _, t_years = cls.get_upcoming_expiry()
 
-        def _is_eligible_contract(spot_val: float, strike_val: float, iv_val: float, lot_sz: int, opt_t: str, label: str) -> bool:
-            live_prem = black_scholes_price(spot_val, strike_val, t_years, 0.07, iv_val, opt_t)
+        def _is_eligible_contract(spot_val: float, strike_val: float, iv_val: float, lot_sz: int, opt_t: str, label: str, underlying_sym: str = "") -> bool:
+            # Always check affordability using real Angel One LIVE_NFO premium (not theoretical BS which underprices 1-DTE options!)
+            if underlying_sym and underlying_sym in SUPPORTED_UNDERLYINGS:
+                live_prem, _ = cls.get_option_premium(underlying_sym, strike_val, opt_t, spot_val, t_years, iv_val)
+            else:
+                live_prem = black_scholes_price(spot_val, strike_val, t_years, 0.07, iv_val, opt_t)
             if live_prem < cls.MIN_AUTOPILOT_PREMIUM:
                 logger.info(f"Skipping {label} (premium ₹{live_prem:.2f} < ₹{cls.MIN_AUTOPILOT_PREMIUM:.2f} fee-churn floor)")
                 return False
@@ -2409,6 +2413,7 @@ class OptionsEngine:
                     cfg["lot_size"],
                     signal["recommended_type"],
                     str(signal.get("recommended_symbol")),
+                    sym,
                 ):
                     dip_info = cls._analyze_contract_dip(chart, signal["recommended_type"], float(signal["change_pct"])) if chart else None
                     range_pct = dip_info["range_pct"] if dip_info else 50.0
@@ -2477,6 +2482,7 @@ class OptionsEngine:
                         cfg["lot_size"],
                         opt_type,
                         dip_info["symbol"],
+                        sym,
                     ):
                         continue
                     # Hard Falling-Knife Shield on Candidate B too (no dead-cat-bounce buys on crashed options!)
@@ -2747,33 +2753,61 @@ class OptionsEngine:
         expiry_date, _ = cls.get_upcoming_expiry()
         expiry_str = expiry_date.strftime("%d-%b-%Y").upper()
 
-        try:
-            import json as _auto_json
-            auto_ctx = _auto_json.dumps({
-                "spot_price": best.get("spot_price"),
-                "spot_change_pct": best.get("change_pct"),
-                "bias": best.get("bias"),
-                "dip_zone": best.get("dip_zone"),
-                "range_pct": best.get("range_pct"),
-            })
-            order_res = cls.place_order(
-                db=db,
-                user_id=user_id,
-                symbol=best["recommended_symbol"],
-                strike_price=best["recommended_strike"],
-                option_type=best["recommended_type"],
-                expiry_date=expiry_str,
-                underlying=best["underlying"],
-                strategy_used=str(best.get("entry_strategy") or "AUTOPILOT_TREND"),
-                signal_confidence=float(best["confidence_pct"]) if best.get("confidence_pct") is not None else None,
-                entry_reason=str(best.get("reason") or ""),
-                market_context=auto_ctx,
-            )
-            logger.info(f"AutoPilot Options Trade Executed: {order_res['message']}")
-            return {"status": "ENTERED", "order": order_res, "exits": exits}
-        except Exception as e:
-            logger.warning(f"AutoPilot options entry skipped: {e}")
-            return {"status": "SKIPPED", "reason": str(e), "exits": exits}
+        import json as _auto_json
+        last_err_msg = ""
+        for _attempt in range(3):
+            if not best:
+                best = cls.scan_all_options_opportunities(
+                    excluded_underlyings=excluded_underlyings,
+                    max_lot_cost=max_affordable,
+                    learning_adjustments=learning_adj,
+                    excluded_option_types=excluded_option_types,
+                )
+                cls._prescan_cache = best
+                cls._prescan_ts = _time.time()
+            if not best:
+                break
+            try:
+                auto_ctx = _auto_json.dumps({
+                    "spot_price": best.get("spot_price"),
+                    "spot_change_pct": best.get("change_pct"),
+                    "bias": best.get("bias"),
+                    "dip_zone": best.get("dip_zone"),
+                    "range_pct": best.get("range_pct"),
+                })
+                order_res = cls.place_order(
+                    db=db,
+                    user_id=user_id,
+                    symbol=best["recommended_symbol"],
+                    strike_price=best["recommended_strike"],
+                    option_type=best["recommended_type"],
+                    expiry_date=expiry_str,
+                    underlying=best["underlying"],
+                    strategy_used=str(best.get("entry_strategy") or "AUTOPILOT_TREND"),
+                    signal_confidence=float(best["confidence_pct"]) if best.get("confidence_pct") is not None else None,
+                    entry_reason=str(best.get("reason") or ""),
+                    market_context=auto_ctx,
+                )
+                logger.info(f"AutoPilot Options Trade Executed: {order_res['message']}")
+                return {"status": "ENTERED", "order": order_res, "exits": exits}
+            except Exception as e:
+                err_str = str(e)
+                last_err_msg = err_str
+                logger.warning(f"AutoPilot options entry skipped ({best.get('recommended_symbol')}): {err_str}")
+                cls._prescan_cache = None
+                if "Insufficient margin" in err_str or "నగదు సరిపోదు" in err_str:
+                    # Skip unaffordable contract immediately and retry next affordable setup in the same cycle!
+                    if best.get("underlying"):
+                        excluded_underlyings.add(str(best["underlying"]).upper())
+                    best = None
+                    continue
+                cls._set_live_status(user_id, "SKIPPED", err_str[:180])
+                return {"status": "SKIPPED", "reason": err_str, "exits": exits}
+
+        if last_err_msg:
+            cls._set_live_status(user_id, "SKIPPED", last_err_msg[:180])
+            return {"status": "SKIPPED", "reason": last_err_msg, "exits": exits}
+        return {"status": "NO_SETUP", "exits": exits}
 
     @classmethod
     def get_comparison_metrics(cls, db: Session, user_id: int) -> Dict[str, Any]:
