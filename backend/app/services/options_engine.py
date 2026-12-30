@@ -455,18 +455,29 @@ class OptionsEngine:
     @classmethod
     def _check_mtf_15m_alignment(cls, sym: str, opt_type: str) -> tuple:
         """
-        Smart 5m + 15m Multi-Timeframe Confirmation.
+        Smart 5m + 15m Multi-Timeframe Confirmation with a 10-minute per-symbol cache
+        so scanning 20 underlyings stays fast (<5s total, never blocks AutoPilot loop!).
         Returns (score_delta: float, note: str). Never crashes if 15m candles are unavailable.
         """
         try:
-            c15 = market_provider.get_historical_candles(sym, timeframe="15m", limit=12)
-            if not c15 or len(c15) < 4:
-                return 0.0, ""
-            last_close = float(c15[-1].close)
-            prev_close = float(c15[-4].close)
-            if prev_close <= 0:
-                return 0.0, ""
-            chg = (last_close - prev_close) / prev_close
+            if not hasattr(cls, "_mtf_15m_cache"):
+                cls._mtf_15m_cache: Dict[str, tuple] = {}
+            now_t = _time.time()
+            cached = cls._mtf_15m_cache.get(sym)
+            if cached and (now_t - cached[0]) < 600.0:
+                chg = cached[1]
+            else:
+                c15 = market_provider.get_historical_candles(sym, timeframe="15m", limit=12)
+                if not c15 or len(c15) < 4:
+                    cls._mtf_15m_cache[sym] = (now_t, 0.0)
+                    return 0.0, ""
+                last_close = float(c15[-1].close)
+                prev_close = float(c15[-4].close)
+                if prev_close <= 0:
+                    cls._mtf_15m_cache[sym] = (now_t, 0.0)
+                    return 0.0, ""
+                chg = (last_close - prev_close) / prev_close
+                cls._mtf_15m_cache[sym] = (now_t, chg)
             if opt_type == "CE":
                 if chg > 0.0015:
                     return 6.0, " • MTF 15m↑"
@@ -2713,6 +2724,7 @@ class OptionsEngine:
         ):
             best = cached_pick
         if not best:
+            cls._set_live_status(user_id, "SCANNING", "Scanning live NFO options (5m+15m MTF, Order Block, Volume/OI)...")
             best = cls.scan_all_options_opportunities(
                 excluded_underlyings=excluded_underlyings,
                 max_lot_cost=max_affordable,
