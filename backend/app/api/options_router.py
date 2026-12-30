@@ -1101,6 +1101,17 @@ def check_sentinel_watchdog(
     return OptionsEngine.run_sentinel_watchdog(db, current_user.id, force=True)
 
 
+@router.post("/audit/run-cycle")
+def trigger_options_cycle_once(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Owner-only diagnostic: run one autonomous_options_cycle synchronously and return its exact status."""
+    if (current_user.email or "").lower() != "demo@autopilot.ai":
+        raise HTTPException(status_code=403, detail="Owner access required.")
+    return OptionsEngine.autonomous_options_cycle(db, current_user.id)
+
+
 @router.post("/audit/reconcile-cash")
 def reconcile_options_cash(
     current_user: User = Depends(get_current_user),
