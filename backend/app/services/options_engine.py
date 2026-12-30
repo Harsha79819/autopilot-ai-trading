@@ -4013,8 +4013,28 @@ class OptionsEngine:
                 last_c["close"] = round(spot, 2)
                 last_c["high"] = round(max(float(last_c["high"]), spot), 2)
                 last_c["low"] = round(min(float(last_c["low"]), spot), 2)
-                ce_c = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "CE")
-                pe_c = black_scholes_price(spot, chart_strike, t_years, 0.07, iv_base, "PE")
+                ce_c, ce_src = cls.get_option_premium(sym, chart_strike, "CE", spot, t_years, iv_base)
+                pe_c, pe_src = cls.get_option_premium(sym, chart_strike, "PE", spot, t_years, iv_base)
+
+                # Guard: never let a transient BLACK_SCHOLES fallback poison a LIVE_NFO anchored chart
+                prev_ce_close = float(last_c.get("ce_close") or 0.0)
+                prev_ce_open = float(last_c.get("ce_open") or 0.0)
+                if ce_src != "LIVE_NFO" and prev_ce_close > 0 and (
+                    base_payload.get("ce_summary", {}).get("price_source") == "LIVE_NFO"
+                    or (prev_ce_open > 0 and (ce_c < prev_ce_open * 0.55 or ce_c > prev_ce_open * 1.80))
+                ):
+                    ce_c = prev_ce_close
+                    ce_src = base_payload.get("ce_summary", {}).get("price_source", ce_src)
+
+                prev_pe_close = float(last_c.get("pe_close") or 0.0)
+                prev_pe_open = float(last_c.get("pe_open") or 0.0)
+                if pe_src != "LIVE_NFO" and prev_pe_close > 0 and (
+                    base_payload.get("pe_summary", {}).get("price_source") == "LIVE_NFO"
+                    or (prev_pe_open > 0 and (pe_c < prev_pe_open * 0.55 or pe_c > prev_pe_open * 1.80))
+                ):
+                    pe_c = prev_pe_close
+                    pe_src = base_payload.get("pe_summary", {}).get("price_source", pe_src)
+
                 last_c["ce_close"] = ce_c
                 last_c["ce_high"] = max(float(last_c["ce_high"]), ce_c)
                 last_c["ce_low"] = min(float(last_c["ce_low"]), ce_c)
@@ -4026,6 +4046,7 @@ class OptionsEngine:
 
                 ce_sum = dict(base_payload["ce_summary"])
                 ce_sum["current"] = ce_c
+                ce_sum["price_source"] = ce_src
                 ce_sum["day_high"] = round(max(float(ce_sum["day_high"]), ce_c), 2)
                 ce_sum["day_low"] = round(min(float(ce_sum["day_low"]), ce_c), 2)
                 ce_sum["projected_max"] = round(max(ce_sum["day_high"], ce_c * 1.40), 2)
@@ -4034,6 +4055,7 @@ class OptionsEngine:
 
                 pe_sum = dict(base_payload["pe_summary"])
                 pe_sum["current"] = pe_c
+                pe_sum["price_source"] = pe_src
                 pe_sum["day_high"] = round(max(float(pe_sum["day_high"]), pe_c), 2)
                 pe_sum["day_low"] = round(min(float(pe_sum["day_low"]), pe_c), 2)
                 pe_sum["projected_max"] = round(max(pe_sum["day_high"], pe_c * 1.40), 2)
@@ -4255,6 +4277,7 @@ class OptionsEngine:
                 "day_high": ce_day_high,
                 "projected_max": round(max(ce_day_high, ce_cur * 1.40), 2),
                 "stop_loss": round(ce_cur * 0.80, 2),
+                "price_source": ce_src,
             },
             "pe_summary": {
                 "symbol": f"{sym}{chart_strike}PE",
@@ -4264,6 +4287,7 @@ class OptionsEngine:
                 "day_high": pe_day_high,
                 "projected_max": round(max(pe_day_high, pe_cur * 1.40), 2),
                 "stop_loss": round(pe_cur * 0.80, 2),
+                "price_source": pe_src,
             },
             "candles": candles_out,
         }
