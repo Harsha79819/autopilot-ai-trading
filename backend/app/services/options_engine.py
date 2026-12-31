@@ -338,14 +338,15 @@ class OptionsEngine:
     _order_exec_lock = threading.Lock()  # Prevents duplicate concurrent open positions for the same user
     _prescan_running: bool = False
     _prescan_cache: Optional[Dict[str, Any]] = None
+    _prescan_queue: List[Dict[str, Any]] = []  # Ranked ready-to-buy queue so next trade executes with zero re-scan wait
     _prescan_ts: float = 0.0
     _position_hold_until: Dict[int, datetime] = {}  # User-triggered Hold 5m guard (pauses auto-exit except 15:10 EOD)
     _last_cycle_status: Dict[int, Dict[str, Any]] = {}  # Live AI activity message per user_id
     _watchdog_last_run: Dict[int, float] = {}
     _watchdog_alert_ts: Dict[str, float] = {}  # Deduplicate Telegram ⚠️ alerts (30m cooldown per issue)
     PRE_SCAN_TTL_SECONDS: float = 45.0  # Keep next setup warm every 45s so post-exit handoff is instant
-    POST_EXIT_COOLDOWN_SECONDS: int = 180  # 3-minute cooldown after profit/manual exit (prevents fee-bleed churn)
-    POST_SL_COOLDOWN_SECONDS: int = 600  # 10-minute global pause after any Stop-Loss (prevents revenge re-entry)
+    POST_EXIT_COOLDOWN_SECONDS: int = 60  # Fast 1-minute handoff after profit/manual exit using ranked queue
+    POST_SL_COOLDOWN_SECONDS: int = 300  # 5-minute pause after Stop-Loss (protects against revenge re-entry without wasting the day)
     SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30  # Never revisit the same stock within 30 minutes
     MIN_AUTOPILOT_PREMIUM: float = 3.00
 
@@ -623,6 +624,19 @@ class OptionsEngine:
                 "confidence_pct": c.get("confidence_pct"),
                 "reason": str(c.get("reason") or "")[:160],
             }
+        if cls._prescan_queue and (_time.time() - cls._prescan_ts) < 300.0:
+            out["queue"] = [
+                {
+                    "symbol": item.get("recommended_symbol"),
+                    "underlying": item.get("underlying"),
+                    "option_type": item.get("recommended_type"),
+                    "strategy": item.get("entry_strategy") or "TREND",
+                    "confidence_pct": item.get("confidence_pct"),
+                    "range_pct": item.get("range_pct"),
+                    "order_block_aligned": bool(item.get("order_block_aligned")),
+                }
+                for item in cls._prescan_queue[:6]
+            ]
         return out
 
     @classmethod
@@ -2321,6 +2335,8 @@ class OptionsEngine:
         highest_score = 0.0
         fallback_candidate: Optional[Dict[str, Any]] = None
         fallback_score = 0.0
+        ranked_primary: List[tuple] = []
+        ranked_fallback: List[tuple] = []
         blocked = {s.upper() for s in excluded_underlyings} if excluded_underlyings else set()
         blocked_types = {str(t).upper() for t in excluded_option_types} if excluded_option_types else set()
         _, t_years = cls.get_upcoming_expiry()
@@ -2455,19 +2471,20 @@ class OptionsEngine:
                         entry_score = float(signal["confidence_pct"]) + dip_bonus + adj_pts + ob_pts + mtf_pts + voi_pts
                         enriched_reason = str(signal.get("reason") or "") + ob_note + mtf_note + voi_note
                         if signal["confidence_pct"] >= 78.0:
+                            cand_a = {
+                                **signal,
+                                "reason": enriched_reason,
+                                "order_block_aligned": ob_pts > 0,
+                                "dip_zone": dip_info["dip_zone"] if dip_info else "MID_MOMENTUM",
+                                "range_pct": range_pct,
+                                "entry_strategy": "SMC_OB_CONFLUENCE" if ob_pts >= 8.0 else ("TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM"),
+                            }
+                            ranked_primary.append((entry_score, cand_a))
                             if entry_score > highest_score:
                                 highest_score = entry_score
-                                best_candidate = {
-                                    **signal,
-                                    "reason": enriched_reason,
-                                    "order_block_aligned": ob_pts > 0,
-                                    "dip_zone": dip_info["dip_zone"] if dip_info else "MID_MOMENTUM",
-                                    "range_pct": range_pct,
-                                    "entry_strategy": "SMC_OB_CONFLUENCE" if ob_pts >= 8.0 else ("TREND_PULLBACK" if range_pct <= 45.0 else "TREND_MOMENTUM"),
-                                }
-                        elif entry_score > fallback_score:
-                            fallback_score = entry_score
-                            fallback_candidate = {
+                                best_candidate = cand_a
+                        else:
+                            cand_fb = {
                                 **signal,
                                 "reason": enriched_reason,
                                 "order_block_aligned": ob_pts > 0,
@@ -2475,6 +2492,10 @@ class OptionsEngine:
                                 "range_pct": range_pct,
                                 "entry_strategy": "SMC_OB_CONFLUENCE" if ob_pts >= 8.0 else "ADAPTIVE_FALLBACK",
                             }
+                            ranked_fallback.append((entry_score, cand_fb))
+                            if entry_score > fallback_score:
+                                fallback_score = entry_score
+                                fallback_candidate = cand_fb
 
             # Candidate B: Least-Price Dip Bounce setup (ONLY on real intraday candles, never synthetic fallback!)
             if chart and not chart.get("is_synthetic", False):
@@ -2502,50 +2523,60 @@ class OptionsEngine:
                             f"Skipping Candidate B {dip_info.get('symbol')} (Hard Falling-Knife Shield: ₹{dip_info['current_premium']:.2f} is >45% below open ₹{dip_info['day_open']:.2f})"
                         )
                         continue
-                    # Never buy counter-trend PE into a green market or CE into a red market
-                    if (opt_type == "CE" and (spot_chg < -0.15 or recent_spot_bearish)) or (
-                        opt_type == "PE" and (spot_chg > 0.15 or recent_spot_bullish)
+                    # Green/Flat (>=0%) -> CE, Red (<0%) -> PE; never buy counter-trend
+                    if (opt_type == "CE" and (spot_chg < -0.10 or recent_spot_bearish)) or (
+                        opt_type == "PE" and (spot_chg > 0.10 or recent_spot_bullish)
                     ):
                         continue
+                    # Simple near-Day-Low rule (<=55% range) with Order Block boost & Hard Falling-Knife Shield above
                     if (
-                        dip_info["dip_zone"] in ("LEAST_DIP_BUY", "VALUE_PULLBACK")
-                        and dip_info["range_pct"] <= 45.0
-                        and dip_info["is_bouncing"]
-                        and dip_info["swing_room_pct"] >= 18.0
-                        and dip_info.get("rise_chance_pct", 0.0) >= 62.0
+                        dip_info["range_pct"] <= 55.0
+                        and dip_info["swing_room_pct"] >= 12.0
+                        and dip_info.get("rise_chance_pct", 0.0) >= 55.0
+                        and (dip_info["is_bouncing"] or dip_info["range_pct"] <= 35.0)
                     ):
                         ob_pts_b, ob_note_b = _ob_adjustment(opt_type)
                         mtf_pts_b, mtf_note_b = cls._check_mtf_15m_alignment(sym, opt_type)
                         voi_pts_b, voi_note_b = cls._check_volume_oi_bonus(sym, float(dip_info["strike_price"]), opt_type)
                         dip_entry_score = dip_info["dip_score"] + 12.0 + adj_pts + ob_pts_b + mtf_pts_b + voi_pts_b
+                        cand_b = {
+                            "underlying": sym,
+                            "spot_price": dip_info["spot_price"],
+                            "change_pct": spot_chg,
+                            "bias": "BULLISH" if opt_type == "CE" else "BEARISH",
+                            "confidence_pct": min(round(max(72.0, dip_info["dip_score"]), 1), 95.0),
+                            "recommended_strike": dip_info["strike_price"],
+                            "recommended_type": opt_type,
+                            "recommended_symbol": dip_info["symbol"],
+                            "reason": f"Near Day-Low {'CE (Green)' if opt_type == 'CE' else 'PE (Red)'} Setup: {dip_info['reason']}{ob_note_b}{mtf_note_b}{voi_note_b}",
+                            "order_block_aligned": ob_pts_b > 0,
+                            "dip_zone": dip_info["dip_zone"],
+                            "range_pct": dip_info["range_pct"],
+                            "entry_strategy": "SMC_OB_DIP_BUY" if ob_pts_b > 0 else "LEAST_DIP_BUY",
+                        }
+                        ranked_primary.append((dip_entry_score, cand_b))
                         if dip_entry_score > highest_score:
                             highest_score = dip_entry_score
-                            best_candidate = {
-                                "underlying": sym,
-                                "spot_price": dip_info["spot_price"],
-                                "change_pct": spot_chg,
-                                "bias": "BULLISH" if opt_type == "CE" else "BEARISH",
-                                "confidence_pct": min(round(max(72.0, dip_info["dip_score"]), 1), 95.0),
-                                "recommended_strike": dip_info["strike_price"],
-                                "recommended_type": opt_type,
-                                "recommended_symbol": dip_info["symbol"],
-                                "reason": f"Least-Price Dip Setup: {dip_info['reason']}{ob_note_b}{mtf_note_b}{voi_note_b}",
-                                "order_block_aligned": ob_pts_b > 0,
-                                "dip_zone": dip_info["dip_zone"],
-                                "range_pct": dip_info["range_pct"],
-                                "entry_strategy": "SMC_OB_DIP_BUY" if ob_pts_b > 0 else "LEAST_DIP_BUY",
-                            }
+                            best_candidate = cand_b
+
+        # Persist deduplicated ranked queue (top 6 ready picks) so post-exit handoff is instant!
+        seen_syms = set()
+        combined_ranked = sorted(ranked_primary, key=lambda x: x[0], reverse=True) + sorted(ranked_fallback, key=lambda x: x[0], reverse=True)
+        new_queue: List[Dict[str, Any]] = []
+        for _sc, item in combined_ranked:
+            u_key = str(item.get("underlying") or "").upper()
+            if not u_key or u_key in seen_syms:
+                continue
+            seen_syms.add(u_key)
+            new_queue.append(item)
+            if len(new_queue) >= 6:
+                break
+        if new_queue:
+            cls._prescan_queue = new_queue
 
         if best_candidate:
             return best_candidate
         if fallback_candidate:
-            now_ist_fb = to_ist_datetime(datetime.utcnow())
-            # Block weak ADAPTIVE_FALLBACK (72-77%) after 13:30 IST to avoid late-day chop losses
-            if now_ist_fb.hour > 13 or (now_ist_fb.hour == 13 and now_ist_fb.minute >= 30):
-                logger.info(
-                    f"Skipping late-day ADAPTIVE_FALLBACK {fallback_candidate.get('recommended_symbol')} after 13:30 IST (primary/LEAST_DIP_BUY/SMC_OB still active until 14:55 IST)"
-                )
-                return None
             logger.info(
                 f"Adaptive Fallback selected {fallback_candidate.get('recommended_symbol')} "
                 f"(confidence={fallback_candidate.get('confidence_pct')}% — all safety shields passed)"
@@ -2728,10 +2759,23 @@ class OptionsEngine:
             }
         learning_adj = insights.get("learning_adjustments") or {}
         best = None
+        if (_time.time() - cls._prescan_ts) < max(cls.PRE_SCAN_TTL_SECONDS, 180.0):
+            # Pick the top valid ready setup from the ranked queue (instant post-exit handoff!)
+            for q_item in list(cls._prescan_queue):
+                q_u = str(q_item.get("underlying", "")).upper()
+                q_t = str(q_item.get("recommended_type", "")).upper()
+                if (
+                    q_u not in excluded_underlyings
+                    and q_t not in excluded_option_types
+                    and float(learning_adj.get(q_u, 0.0)) > -18.0
+                ):
+                    best = q_item
+                    break
         cached_pick = cls._prescan_cache
         if (
-            cached_pick
-            and (_time.time() - cls._prescan_ts) < cls.PRE_SCAN_TTL_SECONDS
+            not best
+            and cached_pick
+            and (_time.time() - cls._prescan_ts) < max(cls.PRE_SCAN_TTL_SECONDS, 180.0)
             and str(cached_pick.get("underlying", "")).upper() not in excluded_underlyings
             and str(cached_pick.get("recommended_type", "")).upper() not in excluded_option_types
             and float(learning_adj.get(str(cached_pick.get("underlying", "")).upper(), 0.0)) > -18.0

@@ -637,7 +637,46 @@ export const OptionsDeskView: React.FC = () => {
         )}
       </div>
 
-      {/* 2. Top Metric Cards (Virtual Cash Balance & Live Account Metrics at the very top) */}
+      {/* 2. Multi-Underlying Asset Selector Bar (Moved to top per request — Drives Chart, Day Low/High, PCR & Option Chain) */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+            <TrendingUp className="w-4 h-4 text-amber-400" />
+            {t('స్టాక్ లేదా ఇండెక్స్ ఎంచుకోండి:', 'Select Underlying Asset (Index / Stock):')}
+          </span>
+          <span className="text-[11px] text-slate-400 hidden sm:inline">
+            {t('చిన్న & పెద్ద అన్ని స్టాక్స్ ఆప్షన్స్ చైన్లు', 'All large & mid-cap F&O options chains available')}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto touch-scroll no-scrollbar py-1">
+          {underlyings.map((u) => {
+            const isSelected = selectedUnderlying === u.symbol;
+            return (
+              <button
+                key={u.symbol}
+                type="button"
+                onClick={() => handleSelectUnderlying(u.symbol)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  isSelected
+                    ? 'bg-amber-500/25 text-amber-200 border border-amber-400 shadow-md ring-1 ring-amber-400/50'
+                    : 'bg-slate-950/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
+                }`}
+              >
+                <span>{u.symbol}</span>
+                <span className="text-[11px] font-mono text-slate-300">₹{u.spot_price.toLocaleString('en-IN')}</span>
+                <span className={`text-[10px] px-1 py-0.2 rounded font-mono ${
+                  u.change_pct >= 0 ? 'text-emerald-400 bg-emerald-500/10' : 'text-rose-400 bg-rose-500/10'
+                }`}>
+                  {u.change_pct >= 0 ? `+${u.change_pct}%` : `${u.change_pct}%`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Top Metric Cards (Virtual Cash Balance & Live Account Metrics) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Cash Balance */}
         <div className="reflect-card rounded-xl p-3 sm:p-4 min-w-0">
@@ -1094,45 +1133,6 @@ export const OptionsDeskView: React.FC = () => {
           )}
         </div>
       )}
-
-      {/* 3a. Multi-Underlying Asset Selector Bar (Drives Chart, Day Low/High, PCR & Option Chain) */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-            <TrendingUp className="w-4 h-4 text-amber-400" />
-            {t('స్టాక్ లేదా ఇండెక్స్ ఎంచుకోండి:', 'Select Underlying Asset (Index / Stock):')}
-          </span>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">
-            {t('చిన్న & పెద్ద అన్ని స్టాక్స్ ఆప్షన్స్ చైన్లు', 'All large & mid-cap F&O options chains available')}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto touch-scroll no-scrollbar py-1">
-          {underlyings.map((u) => {
-            const isSelected = selectedUnderlying === u.symbol;
-            return (
-              <button
-                key={u.symbol}
-                type="button"
-                onClick={() => handleSelectUnderlying(u.symbol)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  isSelected
-                    ? 'bg-amber-500/25 text-amber-200 border border-amber-400 shadow-md ring-1 ring-amber-400/50'
-                    : 'bg-slate-950/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
-                }`}
-              >
-                <span>{u.symbol}</span>
-                <span className="text-[11px] font-mono text-slate-300">₹{u.spot_price.toLocaleString('en-IN')}</span>
-                <span className={`text-[10px] px-1 py-0.2 rounded font-mono ${
-                  u.change_pct >= 0 ? 'text-emerald-400 bg-emerald-500/10' : 'text-rose-400 bg-rose-500/10'
-                }`}>
-                  {u.change_pct >= 0 ? `+${u.change_pct}%` : `${u.change_pct}%`}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Horizontal 1-Row Section Tabs — MRU ordered: last opened tab moves to 1st place */}
       <div
