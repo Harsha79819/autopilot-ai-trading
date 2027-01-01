@@ -344,9 +344,9 @@ class OptionsEngine:
     _last_cycle_status: Dict[int, Dict[str, Any]] = {}  # Live AI activity message per user_id
     _watchdog_last_run: Dict[int, float] = {}
     _watchdog_alert_ts: Dict[str, float] = {}  # Deduplicate Telegram ⚠️ alerts (30m cooldown per issue)
-    PRE_SCAN_TTL_SECONDS: float = 45.0  # Keep next setup warm every 45s so post-exit handoff is instant
-    POST_EXIT_COOLDOWN_SECONDS: int = 60  # Fast 1-minute handoff after profit/manual exit using ranked queue
-    POST_SL_COOLDOWN_SECONDS: int = 300  # 5-minute pause after Stop-Loss (protects against revenge re-entry without wasting the day)
+    PRE_SCAN_TTL_SECONDS: float = 20.0  # Keep next setup queue constantly warm every 20s in background
+    POST_EXIT_COOLDOWN_SECONDS: int = 0  # Zero-second gap after profit/manual exit — instant handoff from ranked queue!
+    POST_SL_COOLDOWN_SECONDS: int = 120  # Brief 2-minute safety pause only after a real Stop-Loss
     SAME_UNDERLYING_COOLDOWN_MINUTES: int = 30  # Never revisit the same stock within 30 minutes
     MIN_AUTOPILOT_PREMIUM: float = 3.00
 
