@@ -624,7 +624,7 @@ class OptionsEngine:
                 "confidence_pct": c.get("confidence_pct"),
                 "reason": str(c.get("reason") or "")[:160],
             }
-        if cls._prescan_queue and (_time.time() - cls._prescan_ts) < 300.0:
+        if cls._prescan_queue and (_time.time() - cls._prescan_ts) < 900.0:
             out["queue"] = [
                 {
                     "symbol": item.get("recommended_symbol"),
@@ -2641,8 +2641,10 @@ class OptionsEngine:
             max_affordable = raw_avail
 
         if open_pos:
-            # Pre-scan next setup every 3 minutes in background while holding so post-exit re-entry is instant
-            cls._refresh_prescan_bg(max_lot_cost=max_affordable)
+            # Pre-scan using FULL capital that will free up when the open position exits (not just leftover cash!)
+            locked_margin = float(open_pos.entry_premium or 0.0) * int(open_pos.quantity or 0)
+            prescan_budget = max_affordable + (locked_margin * max_cap_pct if max_cap_pct < 1.0 else locked_margin)
+            cls._refresh_prescan_bg(max_lot_cost=prescan_budget)
             cls._set_live_status(user_id, "POSITION_HELD", f"Monitoring {open_pos.symbol} (LTP ₹{open_pos.current_premium:.2f})", open_pos.symbol)
             return {"status": "POSITION_HELD", "symbol": open_pos.symbol, "exits": exits}
 
