@@ -1266,6 +1266,15 @@ class OptionsEngine:
 
         if force_exit_premium is not None:
             exit_premium = force_exit_premium
+        elif (
+            exit_reason == "MANUAL_EXIT"
+            and position.current_premium
+            and float(position.current_premium) > 0.05
+        ):
+            # INSTANT MANUAL EXIT: execute immediately at the server-tracked live LTP (position.current_premium)
+            # instead of blocking 2–6s on fresh get_underlying_spot() + get_option_premium() REST calls!
+            exit_premium = round(float(position.current_premium), 2)
+            logger.info(f"Option INSTANT MANUAL EXIT {position.symbol}: ₹{exit_premium:.2f} (from live-tracked current_premium)")
         else:
             # Current exit price (REAL live Angel One NFO LTP when available, else Black-Scholes fallback)
             spot, _ = cls.get_underlying_spot(position.underlying)
